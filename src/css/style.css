@@ -2669,8 +2669,10 @@ html.preview, html.preview body {
     line-height: 36px;
     color: rgba(220, 224, 232, 0.75);
     pointer-events: none;
+    transition: opacity 220ms ease;
 }
 
+.hints.idle-hidden { opacity: 0; }
 .hints.hidden { display: none; }
 
 .hint {

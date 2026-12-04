@@ -1759,10 +1759,15 @@
         if (!home) return;
         if (idleFocusEl) idleFocusEl.classList.remove('idle-focus-hidden');
         idleFocusEl = null;
-        home.classList.remove('gear-idle-hidden');
+        home.classList.remove('home-idle', 'gear-idle-hidden');
+        var hints = $('hints');
+        if (hints) hints.classList.remove('idle-hidden');
         clearTimeout(gearIdleTimer);
         gearIdleTimer = setTimeout(function () {
             if (!UI.isVisible('home') || rearrange.active) return;
+            home.classList.add('home-idle');
+            var hints = $('hints');
+            if (hints) hints.classList.add('idle-hidden');
             var focused = home.querySelector('.focused');
             if (focused) {
                 focused.classList.add('idle-focus-hidden');
@@ -2827,12 +2832,8 @@
         });
         $('gear')._item = { kind: 'settings' };
 
-        document.addEventListener('keydown', function (e) {
-            if (!UI.isVisible('home')) return;
-            if (e.keyCode === KEY.UP || e.keyCode === KEY.DOWN ||
-                e.keyCode === KEY.LEFT || e.keyCode === KEY.RIGHT) {
-                resetGearIdleTimer();
-            }
+        document.addEventListener('keydown', function () {
+            if (UI.isVisible('home')) resetGearIdleTimer();
         });
 
         document.addEventListener('keyup', function (e) {
