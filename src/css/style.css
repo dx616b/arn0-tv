@@ -231,11 +231,7 @@ h1, h2 {
 
 /* Solo music stays compact and right-aligned beneath the optional system-stats line. */
 #home.music-only-header {
-    --solo-row-width: 384px;
-}
-
-html.tiles-compact #home.music-only-header {
-    --solo-row-width: 372px;
+    --solo-row-width: 524px;
 }
 
 #home.music-only-header .clock {

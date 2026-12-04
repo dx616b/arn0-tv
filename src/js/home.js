@@ -2535,30 +2535,6 @@
         var header = Prefs.get().homeHeader || {};
         home.classList.toggle('music-only-header', visible.length === 1 && visible[0] === $('music-bar'));
         home.classList.toggle('music-right-header', Number(header.music && header.music.position) === 3);
-        fitSoloHeaderRowToStats();
-    }
-
-    // Give the solo music row the stats row's natural width, without spreading its labels.
-    function fitSoloHeaderRowToStats() {
-        var home = $('home');
-        if (!home) return false;
-        if (!home.classList.contains('music-only-header')) {
-            home.style.removeProperty('--solo-row-width');
-            return false;
-        }
-        if (home.style.getPropertyValue('--solo-row-width')) return false;
-        var stats = $('home-system');
-        if (!stats || stats.classList.contains('hidden') || !stats.firstElementChild ||
-            !stats.lastElementChild) return false;
-        var stage = $('stage');
-        var scale = stage && stage.offsetWidth
-            ? stage.getBoundingClientRect().width / stage.offsetWidth : 1;
-        if (!scale) scale = 1;
-        var contentWidth = (stats.lastElementChild.getBoundingClientRect().right -
-            stats.firstElementChild.getBoundingClientRect().left) / scale;
-        if (contentWidth <= 0) return false;
-        home.style.setProperty('--solo-row-width', (contentWidth + 24).toFixed(2) + 'px');
-        return true;
     }
 
     // Shrinks a day's max/min text just enough to fit its column (Fahrenheit's 3-digit highs —
@@ -2631,8 +2607,6 @@
             'Storage: ' + (usable
                 ? SystemInfo.gbPair(unit.capacity - unit.availableCapacity, unit.capacity)
                 : 'n/a'));
-
-        if (fitSoloHeaderRowToStats() && window.Music && Music.renderBar) Music.renderBar();
 
         // Once, not every tick: tells us from a real device whether this TV's sandboxed
         // systeminfo supports these aspects at all (see Settings → Advanced → System for detail).
