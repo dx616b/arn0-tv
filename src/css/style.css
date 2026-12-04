@@ -235,6 +235,7 @@ h1, h2 {
 }
 
 #home.music-only-header .clock {
+    top: 76px;
     left: auto;
     right: calc(100% - var(--edge) - 1680px);
     width: var(--solo-row-width);
