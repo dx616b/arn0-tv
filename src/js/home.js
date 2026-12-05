@@ -2701,10 +2701,12 @@
     function fitHeaderClock() {
         var time = $('time');
         var suffix = $('time-suffix');
+        var date = $('date');
         var column = $('home-clock');
-        if (!time || !suffix || !column) return;
+        if (!time || !suffix || !date || !column) return;
         time.style.fontSize = '';
         suffix.style.fontSize = '';
+        date.style.fontSize = '';
         if (!$('home').classList.contains('header-pair') || !column.offsetWidth) return;
         var scale = column.getBoundingClientRect().width / column.offsetWidth;
         var range = document.createRange();
@@ -2712,10 +2714,19 @@
         var width = range.getBoundingClientRect().width / (scale || 1);
         // Reserve room on both sides for the optical offset and the centre divider.
         var available = column.clientWidth - 64;
-        if (width <= available || available <= 0) return;
-        var ratio = available / width;
-        time.style.fontSize = Math.floor(parseFloat(getComputedStyle(time).fontSize) * ratio) + 'px';
-        suffix.style.fontSize = Math.floor(parseFloat(getComputedStyle(suffix).fontSize) * ratio) + 'px';
+        if (available <= 0) return;
+        if (width > available) {
+            var ratio = available / width;
+            time.style.fontSize = Math.floor(parseFloat(getComputedStyle(time).fontSize) * ratio) + 'px';
+            suffix.style.fontSize = Math.floor(parseFloat(getComputedStyle(suffix).fontSize) * ratio) + 'px';
+        }
+        // Long localized dates need the same clearance as the digits. Keep both centred
+        // together rather than letting the date run across the divider.
+        range.selectNodeContents(date);
+        var dateWidth = range.getBoundingClientRect().width / (scale || 1);
+        if (dateWidth > available) {
+            date.style.fontSize = Math.floor(parseFloat(getComputedStyle(date).fontSize) * available / dateWidth) + 'px';
+        }
     }
 
     function updateClock() {
@@ -2764,8 +2775,8 @@
                 String(d.max).replace('°', '') + '/<span>' + d.min + '</span>';
             week.appendChild(day);
         });
-        fitWeekTemps();
         updateHeaderSeparators();
+        fitWeekTemps();
     }
 
     function updateHeaderSeparators() {
@@ -3234,6 +3245,14 @@
             });
         }
         renderLab();
+        function refreshHeaderMeasurements() {
+            fitHeaderClock();
+            alignMusicToStats();
+        }
+        window.addEventListener('resize', refreshHeaderMeasurements);
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(refreshHeaderMeasurements);
+        }
         if (window.LiveWallpaper && LiveWallpaper.onChange) {
             LiveWallpaper.onChange(refreshQuickPreviews);
         }
