@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Home
+- Choosing a live photo source from Quick picks no longer covers the screen with a loading overlay; photos load in the background
+
+### Background
+- The launcher frees its look-ahead photo cache while it is in the background, and no longer decodes the same upcoming photo more than once, which eases memory pressure on TVs with little RAM
+
 ## 0.9.7
 
 ### Home

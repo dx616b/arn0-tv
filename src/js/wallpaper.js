@@ -559,7 +559,10 @@
 
     function preloadUrl(url) {
         if (!url) return;
+        // Already loading or decoded: decoding the same photo again only costs memory.
+        if (preloadHold.some(function (held) { return held._url === url; })) return;
         var img = new Image();
+        img._url = url;
         img.decoding = 'async';
         img.src = url;
         if (typeof img.decode === 'function') {
@@ -572,6 +575,11 @@
     }
 
     // One URL only — decoding every fallback + thumb on each change stalls this SoC.
+    // Hidden launchers stay resident (background support), so drop the decoded look-ahead photos.
+    function releaseMemory() {
+        preloadHold = [];
+    }
+
     function preloadEntry(w) {
         if (!w) return;
         preloadUrl(w.file || w.fileFallback || w.thumb);
@@ -784,10 +792,11 @@
         return ms > 0 && Date.now() - p.lastChange >= ms;
     }
 
-    function ensureLive(thenApply) {
+    // quiet: never block the UI with the busy overlay; photos apply themselves as they land.
+    function ensureLive(thenApply, quiet) {
         if (!isLive() || !window.LiveWallpaper) return Promise.resolve(false);
         // Busy only when there is nothing cached to show yet.
-        var needBusy = !!thenApply && !LiveWallpaper.list().length;
+        var needBusy = !!thenApply && !quiet && !LiveWallpaper.list().length;
         if (needBusy) UI.busyShow();
         return LiveWallpaper.ensureDaily().then(function (changed) {
             if (needBusy) UI.busyHide();
@@ -912,7 +921,9 @@
         hydratePins: hydratePins,
         isLive: isLive,
         preloadAhead: preloadAhead,
-        ensureLive: function () { return ensureLive(true); }
+        ensureLive: function () { return ensureLive(true); },
+        ensureLiveQuiet: function () { return ensureLive(true, true); },
+        releaseMemory: releaseMemory
     };
 })();
 

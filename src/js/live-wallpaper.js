@@ -321,6 +321,7 @@
         MIX_PLAN_BOOT: MIX_PLAN_BOOT,
         MIX_PLAN_FULL: MIX_PLAN_FULL,
         preloadPickThumbs: preloadPickThumbs,
+        releaseThumbs: LiveSources.picker.releaseThumbs,
         find: find,
         ensureDaily: ensureDaily,
         clearCache: clearCache,
