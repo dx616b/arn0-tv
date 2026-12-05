@@ -357,6 +357,7 @@ html.tiles-compact #home.music-right-header:not(.music-only-header) .home-system
 #home.music-only-header .music-meta {
     flex: 1 1 0;
     width: 0;
+    min-height: 51px;
     margin-left: 16px;
 }
 
@@ -394,7 +395,7 @@ html.tiles-compact #home.music-right-header:not(.music-only-header) .home-system
     top: 36px;
     right: calc(100% - var(--edge) - 1680px);
     display: flex;
-    gap: 22px;
+    align-items: center;
     font-size: 17px;
     font-weight: 400;
     color: var(--muted);
@@ -421,16 +422,45 @@ html.tiles-compact #home.music-only-header .home-system {
 }
 
 .home-sys-item {
+    position: relative;
     white-space: nowrap;
+    padding: 0 16px;
 }
 
-/* Fixed columns keep each stat's start position stable as its value changes. */
-#home-sys-cpu { flex: 0 0 102px; }
-#home-sys-mem { flex: 0 0 164px; }
-#home-sys-storage { flex: 0 0 190px; }
+/* Text lines up with the container edges whichever side the row is anchored to. */
+.home-sys-item:first-child { padding-left: 0; }
+.home-sys-item:last-child { padding-right: 0; }
 
-.home-sys-item.warn { color: #e0a73e; }
-.home-sys-item.critical { color: #e05a4e; }
+/* Thin rule between stats, same as the header zone separators. */
+.home-sys-item + .home-sys-item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 18%;
+    bottom: 18%;
+    width: 1px;
+    background: rgba(220, 224, 232, 0.28);
+}
+
+.home-sys-label {
+    margin-right: 8px;
+    opacity: 0.7;
+}
+
+/* Quiet label, clear value. Each value keeps a minimum width so the stats don't shift as the
+   numbers change. */
+.home-sys-value {
+    display: inline-block;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+}
+
+#home-sys-cpu .home-sys-value { min-width: 3.4ch; }
+#home-sys-mem .home-sys-value { min-width: 6.2ch; }
+#home-sys-storage .home-sys-value { min-width: 8.6ch; }
+
+.home-sys-item.warn .home-sys-value { color: #e0a73e; }
+.home-sys-item.critical .home-sys-value { color: #e05a4e; }
 
 
 /* Clean vertical rules on every visible zone after the first. JS sorts these by the configured
@@ -871,6 +901,9 @@ html.tiles-compact #home.home-apps-multi .input .port {
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+/* USB shortcut whose port has no drive plugged in. */
+.usb-off .tile { opacity: 0.45; }
 
 .app.focused .tile {
     transform: scale(1.07);
@@ -1377,20 +1410,35 @@ html.tiles-compact .quick-home-badge {
     width: 300px;
     min-width: 0;
     box-sizing: border-box;
+    /* Two lines of height are always reserved; a lone title (no artist yet) sits in the middle,
+       level with the buttons, and the block never changes size as the text loads. */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 53px;
     /* Keep the controls in place as track titles change or marquee. */
     text-align: left;
 }
 
+/* Fixed line height, so the lines don't change size while the text loads or is drawn in a
+   fallback font. */
 .music-now-title {
+    min-height: 1.3em;
     font-size: 22px;
     font-weight: 600;
+    line-height: 1.3;
 }
 
 .music-now-artist {
     margin-top: 2px;
     font-size: 17px;
     font-weight: 500;
+    line-height: 1.3;
     color: var(--muted);
+}
+
+.music-now-artist:empty {
+    display: none;
 }
 
 /* Long now-playing lines: static ellipsis when paused; scroll only while playing. */

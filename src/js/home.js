@@ -356,6 +356,120 @@
         return wrap;
     }
 
+    // The look of a USB shortcut, keyed by physical port (e.g. "2-1"), is shared by every tile for
+    // that port. Its name is the plugged-in drive's own name, or plain "USB" while the port is empty.
+    function usbSlot(port, drive) {
+        var saved = (Prefs.get().usbSlots || {})[port] || {};
+        drive = drive || (window.USB ? USB.drive(port) : null);
+        var key = saved.brand === undefined ? 'usb' : saved.brand;
+        var base = key ? findBrand(key) : null;
+        return {
+            label: (drive && drive.name) || 'USB',
+            brand: base ? Object.assign({}, base, { bg: consoleTileBg(saved, base.bg) }) : null
+        };
+    }
+
+    function usbSlotItem(port, extra) {
+        var slot = usbSlot(port, extra && extra.drive);
+        return Object.assign({ kind: 'usb', id: 'arn0:usb:' + port, label: slot.label, brand: slot.brand }, extra);
+    }
+
+    // Drives get a tile automatically unless the shelf being shown already has a shortcut for their port.
+    function usbItems() {
+        var pinned = {};
+        (shelfMode() === 'quick' ? quickPicks() : inputs()).forEach(function (entry) {
+            if (entry.usb) pinned[entry.usb] = true;
+        });
+        return (window.USB ? USB.drives() : []).filter(function (drive) {
+            return !pinned[drive.port];
+        }).map(function (drive) {
+            return usbSlotItem(drive.port, { drive: drive, slotKey: drive.port });
+        });
+    }
+
+    function isAutoUsb(item) {
+        return !!item && item.kind === 'usb' && !item.usb;
+    }
+
+    // Hold OK on an automatic tile pins it to the shelf being shown and starts moving it,
+    // so from then on it behaves like every other entry (move, options, remove).
+    function pinAutoUsb(target) {
+        var item = target._item;
+        if (shelfMode() === 'hidden' || target.parentNode !== $('inputs-row')) return;
+        var port = item.drive.port;
+        var quick = target.classList.contains('quick-item');
+        if (quick) addQuickPick(usbQuickPick(port));
+        else addUsbToConsoleRow(port);
+        var pinned = UI.children($('inputs-row')).filter(function (tile) {
+            var entry = tile._item;
+            return entry && ((entry.kind === 'quick-pick' && entry.pick && entry.pick.usb === port) ||
+                (entry.kind === 'usb' && entry.usb === port));
+        })[0];
+        var idx = pinned ? rearrangeIndexFor(pinned) : -1;
+        if (idx >= 0) beginRearrange(quick ? 'quick' : 'input', idx);
+    }
+
+    function usbTile(item, port) {
+        var drive = item.drive || (window.USB && USB.drive(port));
+        var tile = consoleStyleEntryTile(item, drive
+            ? (drive.size ? 'Connected · ' + drive.size : 'Connected') : 'Not plugged in', !!drive);
+        if (!drive) tile.classList.add('usb-off');
+        return tile;
+    }
+
+    function usbSlotTile(entry) {
+        return usbTile(usbSlotItem(entry.usb, { usb: entry.usb }), entry.usb);
+    }
+
+    function usbPresent(port) {
+        return !!(window.USB && USB.drive(port));
+    }
+
+    function usbQuickPick(port) {
+        return { type: 'usb', usb: port, id: 'arn0:usb:' + port };
+    }
+
+    // Consoles row and Quick picks share this picker: choose the drive sitting in the port you want.
+    function pickUsbSlot(onPick) {
+        var drives = window.USB ? USB.drives() : [];
+        if (!drives.length) {
+            UI.toast('Plug a USB drive into the port you want first');
+            return;
+        }
+        UI.menu('USB port', drives.map(function (drive) {
+            return {
+                label: usbSlot(drive.port, drive).label,
+                value: [drive.size, 'port ' + drive.port].filter(Boolean).join(' · '),
+                run: function () { onPick(drive.port); }
+            };
+        }));
+    }
+
+    function addUsbToConsoleRow(port) {
+        var list = inputs().slice();
+        var label = usbSlot(port).label;
+        if (list.some(function (input) { return input.usb === port; })) {
+            UI.toast(label + ' is already in the Consoles row');
+            return;
+        }
+        list.push({ app: true, usb: port, id: 'arn0:usb:' + port });
+        setInputs(list);
+        UI.toast('Added ' + label + ' to the Consoles row');
+        if (window.Sound) Sound.play('ok');
+    }
+
+    function openUsb(item) {
+        var drive = item.usb ? (window.USB && USB.drive(item.usb)) : item.drive;
+        if (!drive) {
+            UI.toast(usbSlot(item.usb).label + ' is not plugged in');
+            if (window.Sound) Sound.play('edge');
+            return;
+        }
+        runLogged('USB ' + drive.path, USB.open(drive)).catch(function (err) {
+            UI.toast('Could not open USB: ' + DevLog.errorText(err));
+        });
+    }
+
     function liveProviderShortName(key) {
         return {
             bing: 'Bing', nasa: 'NASA', wikimedia: 'Wiki', wallhaven: 'Wallhaven',
@@ -372,6 +486,7 @@
         if (item.type === 'screensaver') return 'Screen Saver';
         if (item.type === 'samsung-home') return 'Samsung';
         if (item.type === 'tvsettings') return 'TV Settings';
+        if (item.type === 'usb') return usbSlot(item.usb).label;
         return item.label || 'Shortcut';
     }
 
@@ -392,6 +507,7 @@
         if (item.type === 'screensaver') return 'Screen Saver';
         if (item.type === 'samsung-home') return 'Samsung Home';
         if (item.type === 'tvsettings') return 'TV Settings';
+        if (item.type === 'usb') return 'USB · ' + usbSlot(item.usb).label;
         return item.label || 'Shortcut';
     }
 
@@ -410,7 +526,7 @@
         }
         if (item.type === 'screensaver') return '';
         if (item.type === 'samsung-home') return '';
-        if (item.type === 'tvsettings') return '';
+        if (item.type === 'tvsettings' || item.type === 'usb') return '';
         return 'SHORTCUT';
     }
 
@@ -469,11 +585,23 @@
                 consoleWord.style.color = brand.fg || '#fff';
                 face.appendChild(consoleWord);
             }
-        } else if (item.type === 'tvsettings') {
-            var settingsBrand = findBrand('tvsettings');
-            face = el('div', 'tile quick-tile quick-tile-tvsettings');
-            face.style.background = glassBg(settingsBrand.bg, 0.62);
-            face.appendChild(markEl(settingsBrand, { pad: true }));
+        } else if (item.type === 'tvsettings' || item.type === 'usb') {
+            var markBrand = item.type === 'usb' ? usbSlot(item.usb).brand : findBrand(item.type);
+            face = el('div', 'tile quick-tile quick-tile-' + item.type);
+            if (markBrand) {
+                face.style.background = glassBg(markBrand.bg, 0.62);
+                if (markBrand.text) {
+                    var markWord = el('div', 'wordmark', markBrand.text);
+                    markWord.style.color = markBrand.fg || '#fff';
+                    face.appendChild(markWord);
+                } else {
+                    face.appendChild(markEl(markBrand, { pad: true }));
+                }
+            } else {
+                face.style.background = glassBg('hsl(' + hue(quickPickLabel(item)) + ',32%,28%)', 0.62);
+                face.appendChild(el('div', 'mono', initials(quickPickLabel(item)).toUpperCase()));
+            }
+            if (item.type === 'usb' && !usbPresent(item.usb)) wrap.classList.add('usb-off');
         } else {
             face = el('div', 'tile quick-tile quick-tile-' + item.type);
             var somaIcon = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13a1 1 0 0 1 1-1c6.1 0 11 4.9 11 11a1 1 0 1 1-2 0c0-5-4-9-9-9a1 1 0 0 1-1-1z"/><path d="M3 8a1 1 0 0 1 1-1c8.8 0 16 7.2 16 16a1 1 0 1 1-2 0C18 15.6 11.4 9 3 9H3a1 1 0 0 1 0-1z"/><circle cx="4" cy="20" r="2"/></svg>';
@@ -601,36 +729,78 @@
         return wrap;
     }
 
-    function inputTile(input) {
-        var brand = findBrand(input.brand || '') || { bg: '#2a2f3a', fg: '#fff', mark: null };
-        var wrap = el('div', 'input');
-        var tile = el('div', 'tile');
-        // Stronger brand glass than before (0.38) so consoles sit closer to solid app tiles.
-        tile.style.background = glassBg(consoleTileBg(input, brand.bg), 0.62);
-        // Logo-led: large mark above, thin name / HDMI strip below.
-        var logo = el('div', 'input-logo');
+    function fillBrandLogo(logo, brand) {
         if (brand.mark) logo.appendChild(markEl(brand));
         else if (brand.text) {
             var word = el('div', 'wordmark', brand.text);
             word.style.color = brand.fg || '#fff';
             logo.appendChild(word);
         }
+    }
+
+    // Console-style tile: logo on top, name and a status line in a strip underneath.
+    // o: { bg, label, sub, dot (show the connected dot), fillLogo(logoEl) }
+    function consoleStyleTile(o) {
+        var wrap = el('div', 'input');
+        var tile = el('div', 'tile');
+        // Stronger brand glass than before (0.38) so consoles sit closer to solid app tiles.
+        tile.style.background = glassBg(o.bg, 0.62);
+        var logo = el('div', 'input-logo');
+        o.fillLogo(logo);
         tile.appendChild(logo);
         var meta = el('div', 'meta');
-        var name = el('div', 'name', input.label || '');
+        var name = el('div', 'name', o.label || '');
         meta.appendChild(name);
         var port = el('div', 'port');
         var dot = el('span', 'dot');
-        var portLabel = document.createTextNode('HDMI ' + input.hdmi);
-        port.appendChild(dot);
+        var portLabel = document.createTextNode(o.sub || '');
+        if (o.dot) port.appendChild(dot);
         port.appendChild(portLabel);
         meta.appendChild(port);
         tile.appendChild(meta);
         wrap.appendChild(tile);
-        wrap._item = { kind: 'input', hdmi: input.hdmi, label: input.label, method: input.method };
         wrap._dot = dot;
         wrap._portLabel = portLabel;
         wrap._name = name;
+        return wrap;
+    }
+
+    function inputTile(input) {
+        var brand = findBrand(input.brand || '') || { bg: '#2a2f3a', fg: '#fff', mark: null };
+        var wrap = consoleStyleTile({
+            bg: consoleTileBg(input, brand.bg),
+            label: input.label,
+            sub: 'HDMI ' + input.hdmi,
+            dot: true,
+            fillLogo: function (logo) { fillBrandLogo(logo, brand); }
+        });
+        wrap._item = { kind: 'input', hdmi: input.hdmi, label: input.label, method: input.method };
+        return wrap;
+    }
+
+    // An app or USB entry in the Consoles row, drawn like a console. `plugged`: true/false for USB.
+    function consoleStyleEntryTile(item, sub, plugged) {
+        var brand = item.brand;
+        var wrap = consoleStyleTile({
+            bg: brand ? brand.bg : 'hsl(' + hue(item.label) + ',32%,28%)',
+            label: item.label,
+            sub: sub,
+            dot: plugged != null,
+            fillLogo: function (logo) {
+                if (brand) {
+                    fillBrandLogo(logo, brand);
+                    return;
+                }
+                var mono = el('div', 'mono', initials(item.label).toUpperCase());
+                logo.appendChild(mono);
+                if (item.iconPath) tryIcon(logo, mono, item.iconPath, item.iconPad);
+            }
+        });
+        if (plugged) {
+            wrap._dot.classList.add('on');
+            wrap.classList.add('input-on');
+        }
+        wrap._item = item;
         return wrap;
     }
 
@@ -951,8 +1121,9 @@
 
     function consoleManageLi(input, index) {
         var li = el('li', 'setting-row setting-row-action');
-        li.appendChild(el('span', 'setting-label', input.label || ('HDMI ' + input.hdmi)));
-        li.appendChild(el('span', 'setting-value', input.app ? 'App'
+        li.appendChild(el('span', 'setting-label',
+            input.usb ? usbSlot(input.usb).label : (input.label || ('HDMI ' + input.hdmi))));
+        li.appendChild(el('span', 'setting-value', input.usb ? 'USB' : input.app ? 'App'
             : 'HDMI ' + input.hdmi + (input.hidden ? ' · hidden' : '')));
         li._item = { kind: 'console-manage', index: index };
         return li;
@@ -1165,6 +1336,7 @@
 
     // Consoles-row entries flagged app:true are apps; resolve them to a normal app item.
     function inputsRowAppItem(entry) {
+        if (entry.usb) return usbSlotItem(entry.usb, { usb: entry.usb });
         var plain = Object.assign({}, entry);
         delete plain.app;
         var item = Apps.curated(state.apps, { apps: [plain] })[0];
@@ -1200,6 +1372,13 @@
             if (isQuickAllApps(item)) row.appendChild(quickAllAppsTile(index));
             else row.appendChild(quickPickTile(item, index));
         });
+        if (!rearrange.active) {
+            usbItems().forEach(function (item) {
+                var tile = quickPickTile({ type: 'usb', usb: item.slotKey }, -1);
+                tile._item = { kind: 'usb', label: item.label, drive: item.drive };
+                row.appendChild(tile);
+            });
+        }
         if (quickPicks().length < quickCapacity()) row.appendChild(addQuickPickTile());
     }
 
@@ -1301,8 +1480,13 @@
         if (mode === 'consoles') {
             row2.className = 'row-track';
             visible.forEach(function (input) {
-                row2.appendChild(input.app ? appTile(inputsRowAppItem(input)) : inputTile(input));
+                row2.appendChild(input.usb ? usbSlotTile(input)
+                    : (input.app ? consoleStyleEntryTile(inputsRowAppItem(input), 'App')
+                        : inputTile(input)));
             });
+            if (!consoling) {
+                usbItems().forEach(function (item) { row2.appendChild(usbTile(item, item.slotKey)); });
+            }
         } else if (mode === 'quick') {
             row2.className = 'row-track quick-grid';
             appendQuickPicks(row2);
@@ -1335,9 +1519,13 @@
             row.appendChild(item.kind === 'input' ? inputTile(item) : appTile(item));
         });
         row.appendChild(allAppsTile());
+        if (mode === 'hidden' && !rearrange.active) {
+            usbItems().forEach(function (item) { row.appendChild(appTile(item)); });
+        }
         if (mode === 'consoles' && !empty && !consoling) row2.appendChild(addConsoleTile(false));
         if (reserveAdd) row.appendChild(addConsoleTile(true));
-        section2.classList.toggle('hidden', mode === 'hidden' || (mode === 'consoles' && empty));
+        section2.classList.toggle('hidden', mode === 'hidden' ||
+            (mode === 'consoles' && empty && !(usbItems().length && !consoling)));
         section2.classList.toggle('quick-picks', mode === 'quick');
         var mixed = visible.some(function (input) { return input.app; });
         section2.querySelector('h2').textContent = mode === 'quick' ? 'Quick picks'
@@ -1371,7 +1559,7 @@
 
     function canRearrange(item) {
         return item && (item.kind === 'app' || item.kind === 'tvsettings' ||
-            item.kind === 'input' || item.kind === 'quick-pick' || item.kind === 'quick-all-apps');
+            (item.kind === 'usb' && item.usb) || item.kind === 'input' || item.kind === 'quick-pick' || item.kind === 'quick-all-apps');
     }
 
     function rearrangeIndexFor(el) {
@@ -1453,6 +1641,10 @@
             holdDone = true;
             var target = holdEl;
             holdEl = null;
+            if (isAutoUsb(target && target._item)) {
+                pinAutoUsb(target);
+                return;
+            }
             var idx = rearrangeIndexFor(target);
             if (idx < 0) return;
             var kind = target._item.kind === 'quick-pick' || target._item.kind === 'quick-all-apps' ? 'quick'
@@ -1656,19 +1848,19 @@
         if (!rearrange.active || rearrange.kind === 'quick') return true;
         var item = rearrange.items[rearrange.index];
         if (!item) return true;
-        var isConsole = item.hdmi != null;
+        var isConsole = item.hdmi != null || !!item.usb;
         var fromApps = rearrange.kind === 'app';
         var options = [];
         if (isConsole) {
-            options.push({ label: 'Console options', kind: 'action', run: openConsoleOptions });
+            options.push({ label: item.usb ? 'USB options' : 'Console options', kind: 'action', run: openConsoleOptions });
         }
-        options.push({
+        if (!item.usb) options.push({
             label: fromApps ? 'Move to Consoles row' : 'Move to Apps row',
             kind: 'action',
             run: moveToOtherRow
         });
         options.push({ label: 'Cancel', kind: 'action', current: true });
-        UI.menu(item.label || 'Item', options);
+        UI.menu(item.usb ? usbSlot(item.usb).label : (item.label || 'Item'), options);
         return true;
     }
 
@@ -1714,6 +1906,20 @@
     function openConsoleOptionsForQuick() {
         if (!rearrange.active || rearrange.kind !== 'quick' || rearrange.index < 0) return true;
         var qitem = rearrange.items[rearrange.index];
+        if (qitem && qitem.type === 'usb' && window.SettingsConsoles) {
+            var usbIndex = rearrange.index;
+            SettingsConsoles.openUsbMenu(qitem.usb, {
+                onChange: renderHome,
+                onRemove: function () {
+                    rearrange.items.splice(usbIndex, 1);
+                    rearrange.index = pickVisibleIndex(rearrange.items, usbIndex);
+                    renderHome();
+                    if (rearrange.index >= 0) focusRearrangeTile();
+                    else if (UI.refreshHints) UI.refreshHints();
+                }
+            });
+            return true;
+        }
         if (!qitem || qitem.type !== 'console') return true;
         if (!window.SettingsConsoles || !SettingsConsoles.openMenu) return true;
         var consoles = inputs();
@@ -1841,6 +2047,9 @@
             { label: 'Screen Saver', value: 'Jump straight to it', run: function () {
                 addQuickPick({ type: 'screensaver', label: 'Screen Saver' });
             } },
+            { label: 'USB drive', value: 'Pick a port', run: function () {
+                pickUsbSlot(function (n) { addQuickPick(usbQuickPick(n)); });
+            } },
             { label: 'TV Settings', value: 'Open TV Settings', run: function () {
                 addQuickPick({ type: 'tvsettings', id: 'arn0:tvsettings', label: 'TV Settings' });
             } },
@@ -1899,6 +2108,7 @@
                 if (window.SettingsConsoles && SettingsConsoles.add) SettingsConsoles.add();
             } },
             { label: 'App', value: 'Browse', run: openAddAppToConsoleRow },
+            { label: 'USB drive', value: 'Pick a port', run: function () { pickUsbSlot(addUsbToConsoleRow); } },
             { label: 'Cancel', kind: 'action' }
         ]);
     }
@@ -2245,6 +2455,8 @@
             if (window.Screensaver && Screensaver.open) Screensaver.open();
         } else if (pick.type === 'tvsettings') {
             openTvSettings();
+        } else if (pick.type === 'usb') {
+            openUsb(pick);
         } else if (pick.type === 'samsung-home') {
             if (window.Settings && Settings.openSamsungHome) Settings.openSamsungHome();
         }
@@ -2255,6 +2467,7 @@
         else if (item.kind === 'tvsettings') openTvSettings();
         else if (item.kind === 'all' || item.kind === 'quick-all-apps') UI.show('all');
         else if (item.kind === 'input') openInput(item);
+        else if (item.kind === 'usb') openUsb(item);
         else if (item.kind === 'quick-pick') runQuickPick(item.pick);
         else if (item.kind === 'quick-pick-add') quickPickerRoot();
         else if (item.kind === 'add-console') openAddToConsoleRow();
@@ -2328,7 +2541,7 @@
         var grid = $('all-grid');
         grid.innerHTML = '';
         UI.resetScroll(grid);
-        var items = Apps.allSorted(state.apps, state.showEverything);
+        var items = Apps.allSorted(state.apps, state.showEverything, true);
         items.forEach(function (item) { grid.appendChild(appTile(item, true)); });
         $('all-count').textContent = items.length + ' apps';
     }
@@ -2411,6 +2624,10 @@
     }
 
     function launchApp(item) {
+        if (item.kind === 'tvsettings') {
+            openTvSettings();
+            return;
+        }
         runLogged('Launch ' + item.id, Apps.launch(item.id)).catch(function (err) {
             UI.toast('Could not open ' + item.label + ': ' + DevLog.errorText(err));
         });
@@ -2579,9 +2796,11 @@
         return '';
     }
 
-    function setSysItem(itemEl, fraction, text) {
+    function setSysItem(itemEl, fraction, label, value) {
         if (!itemEl) return;
-        itemEl.textContent = text;
+        itemEl.textContent = '';
+        itemEl.appendChild(el('span', 'home-sys-label', label));
+        itemEl.appendChild(el('span', 'home-sys-value', value));
         itemEl.className = 'home-sys-item' + (fraction != null ? (' ' + sysLevelClass(fraction)) : '');
     }
 
@@ -2590,13 +2809,13 @@
     function renderSystemStats(snap) {
         var cpu = snap.cpu;
         var cpuLoad = (cpu.ok && cpu.value && typeof cpu.value.load === 'number') ? cpu.value.load : null;
-        setSysItem($('home-sys-cpu'), cpuLoad, 'CPU: ' + (cpuLoad != null ? SystemInfo.pct(cpuLoad) : 'n/a'));
+        setSysItem($('home-sys-cpu'), cpuLoad, 'CPU', cpuLoad != null ? SystemInfo.pct(cpuLoad) : 'n/a');
 
         var mem = snap.memory;
         var status = mem.ok && mem.value && mem.value.status;
         var memLevel = status === 'CRITICAL' ? 1 : (status === 'WARNING' ? 0.7 : (status ? 0 : null));
-        setSysItem($('home-sys-mem'), memLevel,
-            'Memory: ' + (status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'n/a'));
+        setSysItem($('home-sys-mem'), memLevel, 'Memory',
+            status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'n/a');
 
         var units = (snap.storage.ok && snap.storage.value && snap.storage.value.units) || [];
         var unit = units[0];
@@ -2608,10 +2827,8 @@
         // yellow at 500 MB free, red at 100 MB free.
         var freeMB = usable ? unit.availableCapacity / (1024 * 1024) : null;
         var storageLevel = freeMB == null ? null : (freeMB <= 100 ? 1 : (freeMB <= 500 ? 0.7 : 0));
-        setSysItem($('home-sys-storage'), storageLevel,
-            'Storage: ' + (usable
-                ? SystemInfo.gbPair(unit.capacity - unit.availableCapacity, unit.capacity)
-                : 'n/a'));
+        setSysItem($('home-sys-storage'), storageLevel, 'Storage',
+            usable ? SystemInfo.gbPair(unit.capacity - unit.availableCapacity, unit.capacity) : 'n/a');
 
         // Once, not every tick: tells us from a real device whether this TV's sandboxed
         // systeminfo supports these aspects at all (see Settings → Advanced → System for detail).
@@ -2724,7 +2941,9 @@
                         moveHints.push(['▲', 'Options']);
                     } else if (rearrange.kind === 'quick' && rearrange.index >= 0) {
                         var pickMoving = rearrange.items[rearrange.index];
-                        if (pickMoving && pickMoving.type === 'console') moveHints.push(['▲', 'Options']);
+                        if (pickMoving && (pickMoving.type === 'console' || pickMoving.type === 'usb')) {
+                            moveHints.push(['▲', 'Options']);
+                        }
                     }
                     moveHints.push(['OK', 'Done'], ['Back', 'Cancel']);
                     return moveHints;
@@ -2748,6 +2967,7 @@
                     : (item && ['app', 'tvsettings', 'all'].indexOf(item.kind) >= 0 ? $('apps-row') : null);
                 if (shelfOverflows(rail)) hints.push(['◀▶', 'Browse']);
                 if (canRearrange(item)) hints.splice(1, 0, ['Hold OK', 'Options']);
+                else if (isAutoUsb(item)) hints.splice(1, 0, ['Hold OK', 'Pin']);
                 return hints;
             },
             rows: function () {
@@ -2789,7 +3009,7 @@
                         }
                         if (rearrange.kind === 'quick' && rearrange.index >= 0) {
                             var movingItem = rearrange.items[rearrange.index];
-                            if (movingItem && movingItem.type === 'console') {
+                            if (movingItem && (movingItem.type === 'console' || movingItem.type === 'usb')) {
                                 return openConsoleOptionsForQuick();
                             }
                         }
@@ -2804,7 +3024,9 @@
                 }
                 if (k === KEY.ENTER) {
                     var focused = document.querySelector('#home .focused');
-                    if (canRearrange(focused && focused._item) && rearrangeIndexFor(focused) >= 0) {
+                    var focusedItem = focused && focused._item;
+                    if (isAutoUsb(focusedItem) ||
+                            (canRearrange(focusedItem) && rearrangeIndexFor(focused) >= 0)) {
                         // Swallow repeats while the key is down / after a hold already fired.
                         if (holdTimer || holdDone) return true;
                         startHold(focused);
@@ -2846,7 +3068,7 @@
                 if (!fired) {
                     var item = target && target._item;
                     if (item && UI.isVisible('home') && !rearrange.active) activateHome(item);
-                    else if (item && UI.isVisible('all') && item.kind === 'app') launchApp(item);
+                    else if (item && UI.isVisible('all') && (item.kind === 'app' || item.kind === 'tvsettings')) launchApp(item);
                 }
             }
             holdDone = false;
@@ -2868,7 +3090,7 @@
                 if (k !== KEY.ENTER) return false;
                 var focused = document.querySelector('#all .focused');
                 var item = focused && focused._item;
-                if (!item || item.kind !== 'app') return false;
+                if (!item || (item.kind !== 'app' && item.kind !== 'tvsettings')) return false;
                 if (holdTimer || holdDone) return true;
                 startHoldAddHome(focused);
                 return true;
@@ -2949,6 +3171,10 @@
             });
         }
         renderLab();
+        if (window.USB) {
+            USB.onChange(function () { renderHome(); });
+            USB.start();
+        }
         var cached = readCache();
         if (cached && cached.length) setApps(cached);
         else renderHome();
@@ -2993,6 +3219,7 @@
         setHomeItems: setHomeItems,
         inputs: inputs,
         setInputs: setInputs,
+        usbSlotLabel: function (port) { return usbSlot(port).label; },
         appsVisible: appsVisible,
         setAppsVisible: setAppsVisible,
         shelfLabelsVisible: shelfLabelsVisible,
