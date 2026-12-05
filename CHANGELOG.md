@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.9
+
+### Home
+- Resource usage has larger, higher-contrast text, and the clock/weather pair sits slightly lower
+- Wide clock times and long dates fit within their column without crossing the divider; forecast temperatures are fitted after the header layout settles
+- Live-provider Quick picks update their thumbnail as photos arrive, without rebuilding the row or losing focus
+
 ## 0.9.8
 
 ### Home
