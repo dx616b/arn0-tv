@@ -60,6 +60,7 @@
     function renderHints(def) {
         var bar = $('hints');
         if (!bar) return;
+        bar.classList.remove('idle-hidden');
         var list = typeof def.hints === 'function' ? def.hints() : def.hints;
         if (!list && def.overlay) return;
         bar.innerHTML = '';
