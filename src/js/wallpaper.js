@@ -653,15 +653,15 @@
             if (t !== token) return;
             var mode = Prefs.get().wallpaper.mode;
             var reason = homeFitReason(ow, oh);
-            // Live / Rotate: auto-skip soft/small stills. Portraits stay — Home cover-crops them
-            // so exiting the screensaver on a tall shot does not jump to another landscape.
-            if (reason && reason !== 'portrait' && (mode === 'live' || mode === 'rotate')) {
+            // Enforce the portrait preference for cached photos too, not only at fetch time.
+            // Live / Rotate also skip images that are too small or unreadable.
+            if (reason && (mode === 'live' || mode === 'rotate')) {
                 if (w && w.key) unfitHomeKeys[w.key] = true;
                 DevLog.log('Home skipped (' + reason + '): ' + ((w && w.key) || url));
                 if (mode === 'live' && window.LiveHistory) LiveHistory.markFailed(w);
                 if (!homeSkipBusy) {
                     homeSkipBusy = true;
-                    next(function () { homeSkipBusy = false; });
+                    next(function () { homeSkipBusy = false; }, true);
                 }
                 return;
             }
@@ -747,7 +747,7 @@
     }
 
     // `done(w)` is called with the chosen entry (async for on-demand live sources).
-    function next(done) {
+    function next(done, quiet) {
         var p = Prefs.get().wallpaper;
         var finish = function (w) {
             if (typeof done === 'function') done(w || null);
@@ -756,9 +756,9 @@
         // Live: pull the next planned photo.
         if (isLive() && window.LiveWallpaper) {
             // Manual next (Settings / Green) passes done; timer rotation does not — no spinner then.
-            if (typeof done === 'function') UI.busyShow();
+            if (typeof done === 'function' && !quiet) UI.busyShow();
             LiveWallpaper.takeNext().then(function (w) {
-                if (typeof done === 'function') UI.busyHide();
+                if (typeof done === 'function' && !quiet) UI.busyHide();
                 if (!w) return finish(null);
                 p.lastChange = Date.now();
                 Prefs.save();
@@ -766,7 +766,7 @@
                 setTimeout(preloadAhead, 600);
                 finish(w);
             }, function () {
-                if (typeof done === 'function') UI.busyHide();
+                if (typeof done === 'function' && !quiet) UI.busyHide();
                 finish(null);
             });
             return null;
@@ -865,7 +865,7 @@
         // Live fetch / Mix warm after first paint so UI and remote stay responsive.
         afterPaint(function () {
             if (isLive()) {
-                ensureLive(true).then(function () {
+                ensureLive(true, true).then(function () {
                     var p = Prefs.get().wallpaper;
                     if (p.interval === 'open' || due()) next();
                 });
