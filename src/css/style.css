@@ -872,6 +872,9 @@ html.tiles-compact #home.home-apps-multi .input .port {
     text-overflow: ellipsis;
 }
 
+/* USB shortcut whose port has no drive plugged in. */
+.usb-off .tile { opacity: 0.45; }
+
 .app.focused .tile {
     transform: scale(1.07);
     box-shadow: 0 0 0 5px var(--ring), inset 0 1px 0 rgba(255, 255, 255, 0.28);

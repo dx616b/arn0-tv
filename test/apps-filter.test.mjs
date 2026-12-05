@@ -6,7 +6,14 @@ import test from 'node:test';
 const source = fs.readFileSync(new URL('../src/js/apps.js', import.meta.url), 'utf8');
 
 function appsApi() {
-    const sandbox = { window: {}, findBrand: function () { return null; } };
+    const sandbox = {
+        window: {},
+        findBrand: function (arg) {
+            const id = typeof arg === 'string' ? arg : arg.id;
+            if (/csfs/.test(id)) return { key: 'samsunghome', label: 'Samsung Home' };
+            return null;
+        }
+    };
     vm.runInNewContext(source, sandbox, { filename: 'apps.js' });
     return sandbox.window.Apps;
 }
@@ -32,4 +39,13 @@ test('system reverse-domain ids, hidden apps and noise stay out', () => {
     assert.equal(apps.isConsumer(app('com.samsung.tv.ep-dataservice-app', 'Data')), false);
     assert.equal(apps.isConsumer(app('org.omegatube.app', 'OmegaTube', false)), false);
     assert.equal(apps.isConsumer(app('org.example.updater-service', 'Updater Service')), false);
+});
+
+test('Samsung Home is listed under its brand name, and TV Settings only when built-ins are asked for', () => {
+    const apps = appsApi();
+    const installed = [app('com.samsung.tv.csfs', 'csfs'), app('org.omegatube.app', 'OmegaTube')];
+    const plain = apps.allSorted(installed, false);
+    assert.deepEqual(plain.map((i) => i.label), ['OmegaTube', 'Samsung Home']);
+    const withBuiltins = apps.allSorted(installed, false, true);
+    assert.deepEqual(withBuiltins.map((i) => i.kind).sort(), ['app', 'app', 'tvsettings']);
 });

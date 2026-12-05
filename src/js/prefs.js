@@ -125,6 +125,7 @@
             },
             home: null,                 // [{ id, label, brand }] once edited; null = config.js apps
             inputs: null,               // [{ hdmi, label, brand, color, method, hidden }] once edited; null = TV HDMI list
+            usbSlots: {},               // { n: { label, brand, color } } look of USB slot n (Nth drive)
             appsVisible: true,          // Home: show the Apps row
             shelfLabelsVisible: true,   // Home: show Apps / lower-shelf headings
             shelfMode: 'consoles',      // 'consoles' | 'quick' | 'hidden'; existing installs keep Consoles
@@ -227,6 +228,7 @@
                 }
                 if (Array.isArray(saved.home) && saved.home.length) prefs.home = saved.home;
                 if (Array.isArray(saved.inputs)) prefs.inputs = saved.inputs;
+                if (saved.usbSlots && typeof saved.usbSlots === 'object') prefs.usbSlots = saved.usbSlots;
                 if (typeof saved.appsVisible === 'boolean') prefs.appsVisible = saved.appsVisible;
                 if (typeof saved.shelfLabelsVisible === 'boolean') {
                     prefs.shelfLabelsVisible = saved.shelfLabelsVisible;

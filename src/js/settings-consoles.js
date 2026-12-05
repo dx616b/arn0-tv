@@ -11,6 +11,7 @@
         { key: 'hdmi2', label: 'HDMI 2' },
         { key: 'hdmi3', label: 'HDMI 3' },
         { key: 'hdmi4', label: 'HDMI 4' },
+        { key: 'usb', label: 'USB drive' },
         { key: 'playstation', label: 'PlayStation' },
         { key: 'xbox', label: 'Xbox' },
         { key: 'switch', label: 'Nintendo Switch' },
@@ -80,6 +81,115 @@
         return empty;
     }
 
+    // Logo / Color / Rename rows shared by console entries and USB slots.
+    // c: current values; set(fn): applies fn to the stored copy; sub/reopen: menu navigation.
+    function logoOption(c, set, sub, reopen) {
+        return {
+            label: 'Logo',
+            value: logoOf(c).label,
+            run: function () {
+                sub('Logo', LOGOS.map(function (logo) {
+                    return {
+                        label: logo.label,
+                        checked: logo.key === (c.brand || ''),
+                        mini: logoMini(logo, c),
+                        run: function () {
+                            set(function (t) { t.brand = logo.key; });
+                            reopen();
+                        }
+                    };
+                }));
+            }
+        };
+    }
+
+    function colorOption(c, set, sub, reopen) {
+        return {
+            label: 'Color',
+            value: colorOf(c).label,
+            run: function () {
+                sub('Color', CONSOLE_COLORS.map(function (color) {
+                    return {
+                        label: color.label,
+                        checked: color.key === (c.color || ''),
+                        mini: colorMini(color, c),
+                        run: function () {
+                            set(function (t) {
+                                if (color.key) t.color = color.key;
+                                else delete t.color;
+                            });
+                            reopen();
+                        }
+                    };
+                }));
+            }
+        };
+    }
+
+    // opts.followLogo: switch the logo to a matching preset (PlayStation, Xbox, …) when renamed.
+    function renameOption(c, set, reopen, opts) {
+        opts = opts || {};
+        return {
+            label: 'Rename',
+            kind: 'action',
+            run: function () {
+                SettingsCore.rename(c.label, function (name) {
+                    name = (name || '').slice(0, window.CONSOLE_NAME_MAX || 16);
+                    set(function (t) {
+                        t.label = name;
+                        var key = opts.followLogo ? brandKeyFromLabel(name) : '';
+                        if (key) t.brand = key;
+                    });
+                    reopen();
+                }, { maxLength: window.CONSOLE_NAME_MAX || 16, title: 'Console name' });
+            }
+        };
+    }
+
+    function removeOption(c, sub, reopen, onRemove) {
+        return {
+            label: 'Remove',
+            kind: 'danger',
+            run: function () {
+                sub('Remove ' + c.label + '?', [
+                    { label: 'Cancel', kind: 'action', current: true, run: reopen },
+                    { label: 'Remove', kind: 'danger', run: onRemove }
+                ]);
+            }
+        };
+    }
+
+    // A USB shortcut's look (logo, colour) lives in prefs.usbSlots[port], shared by every place
+    // that shows that port: Consoles row, Quick picks and the automatic tiles. Its name is the drive's.
+    // opts.onChange: re-render after an edit; opts.onRemove: adds a Remove row for this shortcut.
+    function openUsbMenu(n, opts) {
+        opts = opts || {};
+        var prefs = Prefs.get();
+        var stored = (prefs.usbSlots && prefs.usbSlots[n]) || {};
+        var c = {
+            label: Home.usbSlotLabel(n),
+            brand: stored.brand === undefined ? 'usb' : stored.brand,
+            color: stored.color
+        };
+        var set = function (change) {
+            if (!prefs.usbSlots) prefs.usbSlots = {};
+            var next = Object.assign({}, prefs.usbSlots[n]);
+            change(next);
+            prefs.usbSlots[n] = next;
+            Prefs.save();
+            if (opts.onChange) opts.onChange();
+        };
+        var reopen = function () { openUsbMenu(n, opts); };
+        var sub = function (title, options) { UI.menu(title, options, { onBack: reopen }); };
+        var options = [
+            logoOption(c, set, sub, reopen),
+            colorOption(c, set, sub, reopen)
+        ];
+        if (opts.onRemove) options.push(removeOption(c, sub, reopen, opts.onRemove));
+        options.push({ label: 'Cancel', kind: 'action' });
+        UI.menu(c.label, options);
+    }
+
     /*
      * opts.getList / opts.apply: edit a working copy (Home rearrange) instead of prefs.
      * opts.noMove: unused here (Home has ◀▶); kept so openMenu callers stay stable.
@@ -104,6 +214,15 @@
         var status = Home.hdmiStatus();
         var edit = function (change) { editInputs(change, opts); };
         var reopen = function () { openMenu(i, opts); };
+        var set = function (change) { edit(function (l) { change(l[i]); }); };
+
+        if (c.usb) {
+            openUsbMenu(c.usb, {
+                onChange: Home.render,
+                onRemove: function () { edit(function (l) { l.splice(i, 1); }); }
+            });
+            return;
+        }
 
         // Apps sharing the Consoles row only support Remove.
         if (c.app) {
@@ -142,43 +261,8 @@
                     }));
                 }
             },
-            {
-                label: 'Logo',
-                value: logoOf(c).label,
-                run: function () {
-                    sub('Logo', LOGOS.map(function (logo) {
-                        return {
-                            label: logo.label,
-                            checked: logo.key === (c.brand || ''),
-                            mini: logoMini(logo, c),
-                            run: function () {
-                                edit(function (l) { l[i].brand = logo.key; });
-                                reopen();
-                            }
-                        };
-                    }));
-                }
-            },
-            {
-                label: 'Color',
-                value: colorOf(c).label,
-                run: function () {
-                    sub('Color', CONSOLE_COLORS.map(function (color) {
-                        return {
-                            label: color.label,
-                            checked: color.key === (c.color || ''),
-                            mini: colorMini(color, c),
-                            run: function () {
-                                edit(function (l) {
-                                    if (color.key) l[i].color = color.key;
-                                    else delete l[i].color;
-                                });
-                                reopen();
-                            }
-                        };
-                    }));
-                }
-            },
+            logoOption(c, set, sub, reopen),
+            colorOption(c, set, sub, reopen),
             {
                 label: 'Opens',
                 value: methodOf(c).label,
@@ -196,22 +280,7 @@
                     }));
                 }
             },
-            {
-                label: 'Rename',
-                kind: 'action',
-                run: function () {
-                    SettingsCore.rename(c.label, function (name) {
-                        name = (name || '').slice(0, window.CONSOLE_NAME_MAX || 16);
-                        edit(function (l) {
-                            l[i].label = name;
-                            // Logo follows the name when it matches a preset (PlayStation, Xbox, …).
-                            var key = brandKeyFromLabel(name);
-                            if (key) l[i].brand = key;
-                        });
-                        reopen();
-                    }, { maxLength: window.CONSOLE_NAME_MAX || 16, title: 'Console name' });
-                }
-            },
+            renameOption(c, set, reopen, { followLogo: true }),
             {
                 label: c.hidden ? 'Show on Home' : 'Hide from Home',
                 kind: 'action',
@@ -221,22 +290,7 @@
                     reopen();
                 }
             },
-            {
-                label: 'Remove',
-                kind: 'danger',
-                run: function () {
-                    sub('Remove ' + c.label + '?', [
-                        { label: 'Cancel', kind: 'action', current: true, run: reopen },
-                        {
-                            label: 'Remove',
-                            kind: 'danger',
-                            run: function () {
-                                edit(function (l) { l.splice(i, 1); });
-                            }
-                        }
-                    ]);
-                }
-            },
+            removeOption(c, sub, reopen, function () { edit(function (l) { l.splice(i, 1); }); }),
             { label: 'Cancel', kind: 'action' }
         ];
         if (opts.noHide) {
@@ -286,6 +340,7 @@
 
     window.SettingsConsoles = {
         openMenu: openMenu,
+        openUsbMenu: openUsbMenu,
         add: add
     };
 })();

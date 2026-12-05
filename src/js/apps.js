@@ -12,7 +12,7 @@
     var PRELOADED = [
         'org.tizen.netflix-app', 'org.tizen.primevideo', 'org.tizen.apple.apple-music',
         'org.tizen.browser', 'com.samsung.tv.aria-video',
-        'com.samsung.tv.coba.livetv', 'org.tizen.tv-viewer'
+        'com.samsung.tv.coba.livetv', 'org.tizen.tv-viewer', 'com.samsung.tv.csfs'
     ];
     var INTERNAL = [
         'adplatform.ADPlayer', 'WykOS4t4F0.cmsWebApp', '25emanual3.emanual',
@@ -148,11 +148,13 @@
         return out;
     }
 
-    function allSorted(apps, showEverything) {
-        return apps
+    // withBuiltins: also list TV Settings, which is an action rather than an installed app.
+    function allSorted(apps, showEverything, withBuiltins) {
+        var items = apps
             .filter(function (a) { return showEverything ? a.show : isConsumer(a); })
-            .map(function (a) { return toItem(a, {}); })
-            .sort(function (x, y) { return x.label.localeCompare(y.label); });
+            .map(function (a) { return toItem(a, {}); });
+        if (withBuiltins) items.push(tvSettingsItem({}));
+        return items.sort(function (x, y) { return x.label.localeCompare(y.label); });
     }
 
     // Store names often carry a tagline: "Spotify - Music and Podcasts", "TF1+ : Streaming, …"
@@ -180,7 +182,7 @@
         // Live TV's system name is often "tv-viewer"; keep the Home label as "TV".
         var label = (brand && brand.key === 'livetv')
             ? 'TV'
-            : (entry.label || shortName(app.name));
+            : (entry.label || (brand && brand.label) || shortName(app.name));
         var item = {
             kind: 'app',
             id: app.id,
