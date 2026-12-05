@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.7
 
 ### Home
 - The Apps row and Consoles row can each hold apps and consoles; hold OK on a tile, then press ▲ → Move to the other row
