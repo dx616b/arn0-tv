@@ -2796,9 +2796,11 @@
         return '';
     }
 
-    function setSysItem(itemEl, fraction, text) {
+    function setSysItem(itemEl, fraction, label, value) {
         if (!itemEl) return;
-        itemEl.textContent = text;
+        itemEl.textContent = '';
+        itemEl.appendChild(el('span', 'home-sys-label', label));
+        itemEl.appendChild(el('span', 'home-sys-value', value));
         itemEl.className = 'home-sys-item' + (fraction != null ? (' ' + sysLevelClass(fraction)) : '');
     }
 
@@ -2807,13 +2809,13 @@
     function renderSystemStats(snap) {
         var cpu = snap.cpu;
         var cpuLoad = (cpu.ok && cpu.value && typeof cpu.value.load === 'number') ? cpu.value.load : null;
-        setSysItem($('home-sys-cpu'), cpuLoad, 'CPU: ' + (cpuLoad != null ? SystemInfo.pct(cpuLoad) : 'n/a'));
+        setSysItem($('home-sys-cpu'), cpuLoad, 'CPU', cpuLoad != null ? SystemInfo.pct(cpuLoad) : 'n/a');
 
         var mem = snap.memory;
         var status = mem.ok && mem.value && mem.value.status;
         var memLevel = status === 'CRITICAL' ? 1 : (status === 'WARNING' ? 0.7 : (status ? 0 : null));
-        setSysItem($('home-sys-mem'), memLevel,
-            'Memory: ' + (status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'n/a'));
+        setSysItem($('home-sys-mem'), memLevel, 'Memory',
+            status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'n/a');
 
         var units = (snap.storage.ok && snap.storage.value && snap.storage.value.units) || [];
         var unit = units[0];
@@ -2825,10 +2827,8 @@
         // yellow at 500 MB free, red at 100 MB free.
         var freeMB = usable ? unit.availableCapacity / (1024 * 1024) : null;
         var storageLevel = freeMB == null ? null : (freeMB <= 100 ? 1 : (freeMB <= 500 ? 0.7 : 0));
-        setSysItem($('home-sys-storage'), storageLevel,
-            'Storage: ' + (usable
-                ? SystemInfo.gbPair(unit.capacity - unit.availableCapacity, unit.capacity)
-                : 'n/a'));
+        setSysItem($('home-sys-storage'), storageLevel, 'Storage',
+            usable ? SystemInfo.gbPair(unit.capacity - unit.availableCapacity, unit.capacity) : 'n/a');
 
         // Once, not every tick: tells us from a real device whether this TV's sandboxed
         // systeminfo supports these aspects at all (see Settings → Advanced → System for detail).

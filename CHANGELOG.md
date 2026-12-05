@@ -8,6 +8,7 @@
 - Quick picks include a movable All apps tile, so any app can be opened without pinning a shortcut
 - When only music is playing from Home, the track line sits under the resource stats; the stats keep a stable position as values change
 - After a few seconds idle, Home hides the remote hints and the focus highlight
+- The System stats row is compact, with dividers and a quieter label; the music block keeps a steady height while track text loads
 - USB drives show up as tiles named after the drive: add a USB shortcut to the Consoles row or Quick picks, or hold OK on an automatic tile to pin it; each shortcut follows a physical USB port and opens the drive in Samsung's storage browser
 - Consoles row entries (consoles, apps, USB) share one tile style with the name inside the tile
 - Samsung Home and TV Settings are listed in All apps, so they can be pinned to the Apps row
