@@ -555,10 +555,7 @@
         quickProviderWarming[key] = true;
         LiveWallpaper.warmProviderPreview(key).then(function (preview) {
             quickProviderWarming[key] = false;
-            // A thumbnail landing only needs to repaint the Quick picks row, not the whole
-            // Home screen (apps row, console artwork, etc.) — avoids rebuilding dozens of
-            // unrelated tiles for a single cached photo.
-            if (preview && shelfMode() === 'quick' && UI.isVisible('home')) renderQuickRow();
+            if (preview) refreshQuickPreviews();
         }, function () { quickProviderWarming[key] = false; });
     }
 
@@ -1451,16 +1448,31 @@
         bindShelfMore($('inputs-row'));
     }
 
-    // Rebuilds only the Quick picks row (used when a thumbnail finishes warming — repainting
-    // the whole Home screen for that would rebuild the apps row and console artwork too).
-    function renderQuickRow() {
-        if (shelfMode() !== 'quick') return;
-        var row2 = $('inputs-row');
-        if (!row2) return;
-        row2.innerHTML = '';
-        appendQuickPicks(row2);
-        applyMovingClass();
-        if (UI.isVisible('home')) UI.refresh();
+    // Photos also arrive through normal wallpaper loading, not just shortcut warming.
+    // Update artwork in place: no extra fetch, row rebuild, or focus reset.
+    function refreshQuickPreviews() {
+        if (shelfMode() !== 'quick' || !UI.isVisible('home') || document.hidden) return;
+        UI.children($('inputs-row')).forEach(function (tile) {
+            var pick = tile._item && tile._item.pick;
+            if (!pick || (pick.type !== 'live-provider' &&
+                    !(pick.type === 'background' && pick.mode === 'live'))) return;
+            var preview = pick.type === 'live-provider'
+                ? LiveWallpaper.providerPreview(pick.provider) : liveBackgroundPreview();
+            var url = preview && (preview.thumb || preview.file);
+            if (!url || String(url).indexOf('blob:') === 0) return;
+            var face = tile.querySelector('.tile');
+            if (!face) return;
+            var img = face.querySelector('.quick-home-thumb');
+            if (img && img.getAttribute('src') === url) return;
+            if (!img) {
+                img = el('img', 'quick-home-thumb');
+                img.alt = '';
+                face.appendChild(img);
+            }
+            img.classList.remove('hidden');
+            img.onerror = function () { img.classList.add('hidden'); };
+            img.src = url;
+        });
     }
 
     function renderHome() {
@@ -2686,12 +2698,33 @@
 
     // ---------- Clock, data, lifecycle
 
+    function fitHeaderClock() {
+        var time = $('time');
+        var suffix = $('time-suffix');
+        var column = $('home-clock');
+        if (!time || !suffix || !column) return;
+        time.style.fontSize = '';
+        suffix.style.fontSize = '';
+        if (!$('home').classList.contains('header-pair') || !column.offsetWidth) return;
+        var scale = column.getBoundingClientRect().width / column.offsetWidth;
+        var range = document.createRange();
+        range.selectNodeContents(time);
+        var width = range.getBoundingClientRect().width / (scale || 1);
+        // Reserve room on both sides for the optical offset and the centre divider.
+        var available = column.clientWidth - 64;
+        if (width <= available || available <= 0) return;
+        var ratio = available / width;
+        time.style.fontSize = Math.floor(parseFloat(getComputedStyle(time).fontSize) * ratio) + 'px';
+        suffix.style.fontSize = Math.floor(parseFloat(getComputedStyle(suffix).fontSize) * ratio) + 'px';
+    }
+
     function updateClock() {
         var d = Appearance.now();
         var t = Appearance.time(d);
         $('time-main').textContent = t.time;
         $('time-suffix').textContent = t.suffix;
         $('date').textContent = Appearance.date(d);
+        fitHeaderClock();
     }
 
     function updateWeather() {
@@ -2754,6 +2787,7 @@
         });
         visible.slice(1).forEach(function (node) { node.classList.add('header-separator'); });
         home.classList.toggle('header-pair', visible.length === 2);
+        fitHeaderClock();
     }
 
     // Shrinks a day's max/min text just enough to fit its column (Fahrenheit's 3-digit highs —
@@ -3200,6 +3234,9 @@
             });
         }
         renderLab();
+        if (window.LiveWallpaper && LiveWallpaper.onChange) {
+            LiveWallpaper.onChange(refreshQuickPreviews);
+        }
         if (window.USB) {
             USB.onChange(function () { renderHome(); });
             USB.start();
