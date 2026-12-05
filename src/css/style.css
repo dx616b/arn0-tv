@@ -228,7 +228,7 @@ h1, h2 {
 
 /* Fixed size in both modes; only the position follows the app row's midpoint. */
 #home.header-pair .clock {
-    top: 124px;
+    top: 140px;
     left: calc(var(--edge) + (1680px + 36px) / 5);
     width: calc(1680px - 2 * (1680px + 36px) / 5);
 }
@@ -299,6 +299,7 @@ html.tiles-compact #home.header-pair .clock {
     font-weight: 300;
     letter-spacing: -3px;
     line-height: 1;
+    white-space: nowrap;
     text-align: center;
 }
 
@@ -419,9 +420,10 @@ html.tiles-compact #home .music-bar {
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    font-size: 17px;
-    font-weight: 400;
-    color: var(--muted);
+    font-size: 19px;
+    font-weight: 500;
+    color: var(--fg);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
 
 .tiles-compact .home-system {
@@ -462,7 +464,7 @@ html.tiles-compact #home .music-bar {
 
 .home-sys-label {
     margin-right: 8px;
-    opacity: 0.7;
+    opacity: 0.9;
 }
 
 /* Quiet label, clear value. Each value keeps a minimum width so the stats don't shift as the
