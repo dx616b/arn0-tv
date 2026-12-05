@@ -2382,7 +2382,7 @@
         wallpaper.mode = 'live';
         Prefs.save();
         if (pick.provider === 'mix' && changed) LiveWallpaper.switchProvider();
-        Wallpaper.ensureLive(true);
+        Wallpaper.ensureLiveQuiet();
     }
 
     function playQuickSoma(id) {
@@ -2449,7 +2449,7 @@
             var wallpaper = Prefs.get().wallpaper;
             wallpaper.mode = pick.mode;
             Prefs.save();
-            if (pick.mode === 'live') Wallpaper.ensureLive(true);
+            if (pick.mode === 'live') Wallpaper.ensureLiveQuiet();
             else Wallpaper.apply();
         } else if (pick.type === 'screensaver') {
             if (window.Screensaver && Screensaver.open) Screensaver.open();
@@ -3184,6 +3184,8 @@
         document.addEventListener('visibilitychange', function () {
             if (document.hidden) {
                 if (state.tvMode) exitTvMode();
+                if (window.Wallpaper && Wallpaper.releaseMemory) Wallpaper.releaseMemory();
+                if (window.LiveWallpaper && LiveWallpaper.releaseThumbs) LiveWallpaper.releaseThumbs();
                 return;
             }
             // Apply any app list fetched while hidden only after the launcher is visible.

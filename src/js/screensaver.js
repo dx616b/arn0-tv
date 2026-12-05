@@ -499,6 +499,19 @@
         var swap = function (url, ow, oh) {
             if (swapped || token !== photoToken || !open) return;
             swapped = true;
+            // Cached entries may predate the preference or have no orientation metadata.
+            // Check the decoded dimensions before painting, using the same setting as Home.
+            if (oh > ow && !PhotoUtil.allowPortrait()) {
+                DevLog.log('Screen saver skipped portrait: ' + w.key);
+                if (window.LiveHistory) LiveHistory.markFailed(w);
+                failStreak++;
+                if (failStreak <= 5) {
+                    setTimeout(function () {
+                        if (open && token === photoToken) advancePhoto(true);
+                    }, 0);
+                }
+                return;
+            }
             failStreak = 0;
             var back = layers[1 - front];
             var old = layers[front];

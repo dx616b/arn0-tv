@@ -57,6 +57,11 @@
         LiveState.thumbWarm[entry.key] = img;
     }
 
+    // Drop the decoded picker thumbnails (e.g. while the launcher is in the background).
+    function releaseThumbs() {
+        LiveState.thumbWarm = {};
+    }
+
     function preloadPickThumbs() {
         pickList().forEach(preloadThumb);
     }
@@ -199,6 +204,7 @@
     window.LiveSources.picker = {
         pickCountFor: pickCountFor,
         preloadPickThumbs: preloadPickThumbs,
+        releaseThumbs: releaseThumbs,
         rememberPick: rememberPick,
         seedPickCatalog: seedPickCatalog,
         list: list,
