@@ -2739,8 +2739,7 @@
         var home = $('home');
         var nodes = [
             home && home.querySelector('.clock-main'),
-            $('home-weather'),
-            $('music-bar')
+            $('home-weather')
         ].filter(function (node) { return !!node; });
         nodes.forEach(function (node) { node.classList.remove('header-separator'); });
         var visible = nodes.filter(function (node) {
@@ -2754,9 +2753,7 @@
             return (parseInt(a.style.order, 10) || 0) - (parseInt(b.style.order, 10) || 0);
         });
         visible.slice(1).forEach(function (node) { node.classList.add('header-separator'); });
-        var header = Prefs.get().homeHeader || {};
-        home.classList.toggle('music-only-header', visible.length === 1 && visible[0] === $('music-bar'));
-        home.classList.toggle('music-right-header', Number(header.music && header.music.position) === 3);
+        home.classList.toggle('header-pair', visible.length === 2);
     }
 
     // Shrinks a day's max/min text just enough to fit its column (Fahrenheit's 3-digit highs —
@@ -2806,6 +2803,35 @@
 
     var sysUnavailableLogged = false;
 
+    // Match both player edges to the resource content: the controls share the left inset,
+    // while the music text ends at the final Storage glyph, not its reserved value width.
+    function alignMusicToStats() {
+        var stats = $('home-system');
+        var last = $('home-sys-storage');
+        var home = $('home');
+        if (!stats || !last || !home || stats.classList.contains('hidden')) {
+            if (home) {
+                home.style.removeProperty('--music-row-width');
+                home.style.removeProperty('--music-right');
+            }
+            return;
+        }
+        var value = last.querySelector('.home-sys-value');
+        if (!value) return;
+        var range = document.createRange();
+        range.selectNodeContents(value);
+        var textRight = range.getBoundingClientRect().right;
+        var statsRect = stats.getBoundingClientRect();
+        // Preview scales the 1920px stage to the browser. Convert back to layout pixels.
+        var scale = stats.offsetWidth ? statsRect.width / stats.offsetWidth : 1;
+        var width = (textRight - statsRect.left) / (scale || 1);
+        var right = 24 + (statsRect.right - textRight) / (scale || 1);
+        if (width > 0) {
+            home.style.setProperty('--music-row-width', width + 'px');
+            home.style.setProperty('--music-right', right + 'px');
+        }
+    }
+
     function renderSystemStats(snap) {
         var cpu = snap.cpu;
         var cpuLoad = (cpu.ok && cpu.value && typeof cpu.value.load === 'number') ? cpu.value.load : null;
@@ -2830,6 +2856,8 @@
         setSysItem($('home-sys-storage'), storageLevel, 'Storage',
             usable ? SystemInfo.gbPair(unit.capacity - unit.availableCapacity, unit.capacity) : 'n/a');
 
+        alignMusicToStats();
+
         // Once, not every tick: tells us from a real device whether this TV's sandboxed
         // systeminfo supports these aspects at all (see Settings → Advanced → System for detail).
         if (!sysUnavailableLogged && !cpu.ok && !mem.ok && !snap.storage.ok) {
@@ -2852,6 +2880,7 @@
         var el = $('home-system');
         var on = systemStatsOn();
         if (el) el.classList.toggle('hidden', !on);
+        alignMusicToStats();
         if (on) tickSystemStats();
     }
 
