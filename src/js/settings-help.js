@@ -139,7 +139,7 @@
         {
             title: 'System',
             body: [
-                'Turn on Home & Appearance → Appearance → System stats to show CPU load, memory status, and storage ' +
+                'Turn on Home & Appearance → Top Home layout → Resource usage to show CPU load, memory status, and storage ' +
                     'used in one line at the top-right of Home. It is off by default.',
                 'Tizen reports CPU load and memory status, but not CPU temperature or exact RAM usage. ' +
                     'System stats shows only the information the TV provides.'

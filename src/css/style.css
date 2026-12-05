@@ -221,34 +221,24 @@ h1, h2 {
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
-/* Clock, Weather and Music split the row evenly (flex: 1 1 0 below) and each centres its own
-   content within its own share — so hiding a zone re-centres the remaining items. Solo music
-   uses a separate compact layout below the system-stats area. */
-.tiles-compact .clock {
-    --home-gutter: 28px;
-    width: 1628px;
+/* Header geometry is independent of the app tiles' Compact setting. */
+#home {
+    --solo-row-width: 412px;
 }
 
-/* Solo music stays compact and right-aligned beneath the optional system-stats line. */
-#home.music-only-header {
-    --solo-row-width: 524px;
+/* Fixed size in both modes; only the position follows the app row's midpoint. */
+#home.header-pair .clock {
+    top: 124px;
+    left: calc(var(--edge) + (1680px + 36px) / 5);
+    width: calc(1680px - 2 * (1680px + 36px) / 5);
 }
 
-#home.music-only-header .clock {
-    top: 76px;
-    left: auto;
-    right: calc(100% - var(--edge) - 1680px);
-    width: var(--solo-row-width);
-    justify-content: flex-end;
-    padding: 12px 0;
+/* Compact's 1628px app row is 52px narrower: move the pair left by half that difference. */
+html.tiles-compact #home.header-pair .clock {
+    left: calc(var(--edge) + (1680px + 36px) / 5 - 26px);
 }
 
-html.tiles-compact #home.music-only-header .clock {
-    right: calc(100% - var(--edge) - 1628px);
-}
-
-/* Transparent: weather/music are direct flex items of .clock (not a sub-group), so they share
-   the same row and equal split as the clock when multiple items are visible. */
+/* Transparent wrapper: weather participates in the clock row; music is positioned independently. */
 .home-chrome {
     display: contents;
 }
@@ -319,6 +309,10 @@ html.tiles-compact #home.music-only-header .clock {
     letter-spacing: 0;
 }
 
+#time-suffix:empty {
+    display: none;
+}
+
 #date {
     margin-top: 10px;
     font-size: 34px;
@@ -333,56 +327,81 @@ html.tiles-compact #home.music-only-header .clock {
     gap: 14px;
 }
 
-#home.music-right-header:not(.music-only-header) .music-bar {
-    justify-content: flex-start;
+#home .clock-main,
+#home .home-weather {
+    flex: 0 0 calc((1680px - 72px) / 3);
 }
 
-#home.music-right-header:not(.music-only-header) .home-system {
-    left: calc(var(--edge) + 1144px + 24px);
-    right: auto;
+/* Match the visible content to the pair's outer edges, not just its padded containers. */
+#home.header-pair .clock-main,
+#home.header-pair .home-weather {
+    flex: 1 1 0;
+    padding-left: 0;
+    padding-right: 0;
 }
 
-html.tiles-compact #home.music-right-header:not(.music-only-header) .home-system {
-    left: calc(var(--edge) + 1104px + 24px);
+#home.header-pair .clock-main,
+#home.header-pair .home-weather { align-items: center; }
+/* Optical balance: the clock is narrower than the forecast, so bring its text toward the divider. */
+#home.header-pair .clock-main > * { transform: translateX(24px); }
+#home.header-pair .clock-main.header-separator > * { transform: translateX(-24px); }
+/* Give the wider forecast a little more breathing room beside the divider. */
+#home.header-pair .home-weather > * { transform: translateX(-24px); }
+#home.header-pair .home-weather.header-separator > * { transform: translateX(24px); }
+#home.header-pair #time,
+#home.header-pair .home-wx-detail { text-align: center; }
+#home.header-pair .home-wx-week {
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
 }
 
-#home.music-only-header .music-bar {
-    flex: 0 0 var(--solo-row-width);
-    width: var(--solo-row-width);
+/* Out of the flex flow: starting music never moves the clock or stretches the forecast. */
+#home .music-bar {
+    position: absolute;
+    top: 52px;
+    left: auto;
+    right: var(--music-right, 24px);
+    width: var(--music-row-width, var(--solo-row-width));
     justify-content: flex-start;
     padding: 0 0 0 24px;
     gap: 0;
 }
 
-#home.music-only-header .music-meta {
+html.tiles-compact #home .music-bar {
+    left: auto;
+    right: var(--music-right, 24px);
+}
+
+#home .music-meta {
     flex: 1 1 0;
     width: 0;
     min-height: 51px;
     margin-left: 16px;
 }
 
-#home.music-only-header .music-controls {
+#home .music-controls {
     gap: 6px;
 }
 
-#home.music-only-header .music-btn {
+#home .music-btn {
     width: 36px;
     height: 36px;
 }
 
-#home.music-only-header .music-btn svg {
+#home .music-btn svg {
     top: 8px;
     left: 8px;
     width: 20px;
     height: 20px;
 }
 
-#home.music-only-header .music-now-title {
+#home .music-now-title {
     font-size: 20px;
     font-weight: 600;
 }
 
-#home.music-only-header .music-now-artist {
+#home .music-now-artist {
     font-size: 17px;
     font-weight: 400;
 }
@@ -392,33 +411,32 @@ html.tiles-compact #home.music-right-header:not(.music-only-header) .home-system
    edge (not the screen edge) so it reads as belonging to it — no card, no background. */
 .home-system {
     position: absolute;
-    top: 36px;
-    right: calc(100% - var(--edge) - 1680px);
+    top: 16px;
+    right: 24px;
+    width: max-content;
+    box-sizing: border-box;
+    padding-left: 24px;
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     font-size: 17px;
     font-weight: 400;
     color: var(--muted);
 }
 
 .tiles-compact .home-system {
-    right: calc(100% - var(--edge) - 1628px);
-}
-
-#home.music-only-header .home-system {
-    right: calc(100% - var(--edge) - 1680px);
-    width: var(--solo-row-width);
-    box-sizing: border-box;
-    padding: 0 0 0 24px;
-    justify-content: flex-start;
-}
-
-html.tiles-compact #home.music-only-header .home-system {
-    right: calc(100% - var(--edge) - 1628px);
+    right: 24px;
 }
 
 .home-system.hidden {
     display: none;
+}
+
+.home-layout-group {
+    padding: 20px 24px 8px;
+    color: var(--muted);
+    font-size: 18px;
+    font-weight: 600;
 }
 
 .home-sys-item {
@@ -603,7 +621,7 @@ html.tiles-compact #home.music-only-header .home-system {
     right: 0;
 }
 
-#apps-section { top: 380px; }
+#apps-section { top: 404px; }
 #inputs-section { top: 720px; }
 
 .shelf h2 {
@@ -712,7 +730,7 @@ html.tiles-compact #home.home-apps-multi #inputs-section > .row-more {
  * Modest tile shrink; pads for scale + ring.
  */
 #home.home-apps-multi #apps-section {
-    top: 340px;
+    top: 364px;
 }
 
 #home.home-apps-multi #apps-section h2,
@@ -1804,35 +1822,15 @@ html.tiles-compact .quick-home-badge {
     min-width: 0;
 }
 
-#home-layout .home-layout-title {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 5px;
+/* Use ordinary settings rows, sized for this short layout list. */
+#home-layout .setting-row {
+    min-height: 72px;
+    padding: 18px 28px;
+    font-size: 28px;
 }
 
-#home-layout .home-layout-title .setting-label {
-    flex: none;
-}
-
-#home-layout .home-layout-position {
-    font-size: 22px;
-    font-weight: 500;
-    line-height: 1.1;
-    color: var(--muted);
-}
-
-#home-layout .setting-row.focused .home-layout-position {
-    color: rgba(9, 11, 16, 0.55);
-}
-
-#home-layout .home-layout-status {
-    flex: none;
-    margin: 0;
-    padding: 12px 20px;
-    font-size: 23px;
+#home-layout .setting-value {
+    font-size: 24px;
 }
 
 .setting-row .mini {

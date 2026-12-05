@@ -1,5 +1,5 @@
 /*
- * Settings → Top Home layout: move the three header items and toggle their visibility.
+ * Settings → Top Home layout: reorder Clock / Weather and toggle visibility. Music stays at the top right.
  */
 (function () {
     'use strict';
@@ -11,7 +11,8 @@
     var ITEMS = [
         { key: 'clock', label: 'Clock' },
         { key: 'weather', label: 'Weather' },
-        { key: 'music', label: 'Music' }
+        { key: 'music', label: 'Music' },
+        { key: 'resources', label: 'Resource usage' }
     ];
     var moveIndex = -1;
     var holdTimer = null;
@@ -31,31 +32,35 @@
 
     function orderedItems() {
         var p = layout();
-        return ITEMS.slice().sort(function (a, b) {
+        return ITEMS.filter(function (item) { return item.key === 'clock' || item.key === 'weather'; }).sort(function (a, b) {
             return p[a.key].position - p[b.key].position;
         });
     }
 
     function summary() {
         var p = layout();
-        return orderedItems().map(function (item) {
-            return item.label + (p[item.key].visible === false ? ' · hidden' : '');
-        }).join(' · ');
+        var enabled = ITEMS.filter(function (item) {
+            return item.key === 'resources' ? Prefs.get().appearance.showSystem : p[item.key].visible !== false;
+        }).length;
+        return enabled + ' enabled';
     }
 
     function render() {
         var list = $('home-layout-list');
         if (!list) return;
         list.innerHTML = '';
-        orderedItems().forEach(function (item, index) {
-            var setting = layout()[item.key];
+        orderedItems().concat(ITEMS.slice(2)).forEach(function (item, index) {
+            if (index === 0 || index === 2) {
+                var heading = el('li', 'home-layout-group', index === 0 ? 'Header' : 'Top-right corner');
+                list.appendChild(heading);
+            }
+            var setting = item.key === 'resources'
+                ? { visible: !!Prefs.get().appearance.showSystem } : layout()[item.key];
             var row = el('li', 'setting-row setting-row-action');
-            var title = el('div', 'home-layout-title');
-            title.appendChild(el('span', 'setting-label', item.label));
-            title.appendChild(el('span', 'home-layout-position', ['Left', 'Center', 'Right'][index]));
-            row.appendChild(title);
-            row.appendChild(el('span', 'chip home-layout-status' + (setting.visible === false ? '' : ' on'),
-                setting.visible === false ? 'Disabled' : 'Enabled'));
+            row.appendChild(el('span', 'setting-label', item.label));
+            var status = setting.visible === false ? 'Off' : 'On';
+            var value = index < 2 ? ['Left', 'Right'][index] + ' · ' + status : status;
+            row.appendChild(el('span', 'setting-value', value));
             row._item = { kind: 'home-layout-item', key: item.key, index: index };
             if (index === moveIndex) row.classList.add('moving');
             list.appendChild(row);
@@ -74,6 +79,7 @@
         if (window.Home) {
             if (Home.updateClock) Home.updateClock();
             if (Home.updateWeather) Home.updateWeather();
+            if (Home.updateSystemStats) Home.updateSystemStats();
         }
         if (window.Music && Music.renderBar) Music.renderBar();
         render();
@@ -81,6 +87,12 @@
     }
 
     function toggleVisible(item) {
+        if (item.key === 'resources') {
+            var appearance = Prefs.get().appearance;
+            appearance.showSystem = !appearance.showSystem;
+            applyLayout(item.key);
+            return;
+        }
         var setting = layout()[item.key];
         if (!setting) return;
         setting.visible = setting.visible === false;
@@ -103,7 +115,7 @@
         if (window.Home && Home.updateHeaderSeparators) Home.updateHeaderSeparators();
         moveIndex = to;
         render();
-        var row = UI.children($('home-layout-list'))[to];
+        var row = UI.children($('home-layout-list')).filter(function (row) { return !!row._item; })[to];
         if (row) UI.focusOn(row);
         if (window.Sound) Sound.play('move');
         return true;
@@ -120,7 +132,7 @@
                 render();
             },
             rows: function () {
-                return UI.children($('home-layout-list')).map(function (row) { return [row]; });
+                return UI.children($('home-layout-list')).filter(function (row) { return !!row._item; }).map(function (row) { return [row]; });
             },
             onBack: function () {
                 if (moveIndex < 0) return false;
@@ -143,13 +155,18 @@
                         if (window.Sound) Sound.play('ok');
                         return true;
                     }
+                    if (item.key === 'music' || item.key === 'resources') {
+                        toggleVisible(item);
+                        holdFired = true;
+                        return true;
+                    }
                     holdFired = false;
                     holdTimer = setTimeout(function () {
                         holdTimer = null;
                         holdFired = true;
                         moveIndex = item.index;
                         render();
-                        var row = UI.children($('home-layout-list'))[item.index];
+                        var row = UI.children($('home-layout-list')).filter(function (row) { return !!row._item; })[item.index];
                         if (row) UI.focusOn(row);
                         if (window.Sound) Sound.play('ok');
                     }, HOLD_MS);
@@ -169,7 +186,12 @@
             },
             hints: function () {
                 if (moveIndex >= 0) return [['▲▼', 'Move'], ['OK / Back', 'Drop']];
-                return [['OK', 'Enable / Disable'], ['Hold OK', 'Move'], ['◀', 'Back']];
+                var focused = document.querySelector('#home-layout .focused');
+                var item = focused && focused._item;
+                var hints = [['OK', 'Enable / Disable']];
+                if (item && (item.key === 'clock' || item.key === 'weather')) hints.push(['Hold OK', 'Move']);
+                hints.push(['◀', 'Back']);
+                return hints;
             }
         });
 

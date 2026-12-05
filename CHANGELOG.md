@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Home
+- Music stays compact beneath resource usage at the top right, independently of the clock and weather layout
+- Clock and weather keep consistent widths in both tile modes; their divider stays centred over the app row
+- Top Home layout groups Clock and Weather separately from Music and Resource usage, with smaller settings rows; the resource toggle moves here from Appearance
+- The Apps section sits slightly lower, and the 24-hour clock no longer reserves empty AM/PM spacing
 - Choosing a live photo source from Quick picks no longer covers the screen with a loading overlay; photos load in the background
 
 ### Background

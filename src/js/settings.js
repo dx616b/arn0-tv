@@ -230,7 +230,7 @@
 
     var HUB_DESCRIPTIONS = {
         'How Arn0+ works': 'A quick guide to Home, Backgrounds, Music, and remote controls.',
-        'Top Home layout': 'Reorder Clock, Weather, and Music, and enable or disable each item.',
+        'Top Home layout': 'Arrange the header and toggle music or resource usage.',
         'Apps row': 'Show or hide the Home apps row without changing its saved apps.',
         'Shelf labels': 'Show or hide the headings above the lower Home shelves.',
         'Lower shelf': 'Choose Consoles, Quick picks, or hide the lower shelf.',
