@@ -6,6 +6,9 @@
     // Store apps have ids like "AbCdEfGhIj.Name"; a few consumer apps ship preinstalled with system ids.
     var STORE_ID = /^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$/;
     var NUMERIC_ID = /^\d{9,13}$/;
+    // Community / sideloaded packages (Apps2Samsung etc.) use reverse-domain ids, e.g. "org.omegatube.app".
+    var COMMUNITY_ID = /^[a-z][a-z0-9-]*(\.[A-Za-z0-9_-]+){2,}$/;
+    var SYSTEM_ID = /^(org\.tizen|com\.samsung|com\.sec|tizen|org\.volt|com\.lge)\b/i;
     var PRELOADED = [
         'org.tizen.netflix-app', 'org.tizen.primevideo', 'org.tizen.apple.apple-music',
         'org.tizen.browser', 'com.samsung.tv.aria-video',
@@ -104,7 +107,8 @@
     function isConsumer(app) {
         if (PRELOADED.indexOf(app.id) >= 0) return true;
         if (!app.show || INTERNAL.indexOf(app.id) >= 0) return false;
-        if (!STORE_ID.test(app.id) && !NUMERIC_ID.test(app.id)) return false;
+        var community = COMMUNITY_ID.test(app.id) && !SYSTEM_ID.test(app.id);
+        if (!STORE_ID.test(app.id) && !NUMERIC_ID.test(app.id) && !community) return false;
         return !NOISE.test(app.name + ' ' + app.id);
     }
 
@@ -203,6 +207,7 @@
         launchable: launchable,
         curated: curated,
         allSorted: allSorted,
+        isConsumer: isConsumer,
         describe: describe,
         launch: launch,
         launchAppControl: launchAppControl,
