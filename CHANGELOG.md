@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.8
 
 ### Home
 - Music stays compact beneath resource usage at the top right, independently of the clock and weather layout
