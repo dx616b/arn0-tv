@@ -149,13 +149,16 @@
 
     // The browser widget cannot read Vetro's monitor route directly (its local API intentionally
     // rejects opaque-origin pages). The packaged Tizen service is a loopback-only read-only bridge.
-    function getVetroResources() {
+    function getVetroResources(force) {
         return new Promise(function (resolve) {
             var xhr;
             try {
                 xhr = new XMLHttpRequest();
                 var configuredPort = configuredVetroPort();
-                var url = 'http://127.0.0.1:8123/resources' + (configuredPort ? '?port=' + configuredPort : '');
+                var query = [];
+                if (configuredPort) query.push('port=' + configuredPort);
+                if (force) query.push('force=1');
+                var url = 'http://127.0.0.1:8123/resources' + (query.length ? '?' + query.join('&') : '');
                 xhr.open('GET', url, true);
                 xhr.timeout = 2000;
                 xhr.onload = function () {
@@ -185,8 +188,9 @@
     }
 
     // CPU / coarse memory status / storage come from Tizen; Vetro adds RAM totals, swap and ZRAM.
-    function snapshot() {
-        return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE'), getVetroResources()]).then(function (res) {
+    function snapshot(options) {
+        options = options || {};
+        return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE'), getVetroResources(options.forceVetro === true)]).then(function (res) {
             var vetroResources = res[3];
             return {
                 cpu: res[0], memory: res[1], storage: res[2],

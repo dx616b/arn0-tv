@@ -106,15 +106,33 @@
         if (refresh) refresh.textContent = 'Updated ' + new Date().toLocaleTimeString();
     }
 
+    function hasNetworkRates(snap) {
+        var network = snap && snap.vetroResources && snap.vetroResources.network || [];
+        return network.some(function (entry) {
+            return typeof entry.rxPerSecond === 'number' || typeof entry.txPerSecond === 'number';
+        });
+    }
+
     function refresh() {
         var current = ++revision;
         values.innerHTML = '';
         note.textContent = 'Reading resource details…';
         var updated = $('system-info-updated');
         if (updated) updated.textContent = '';
-        SystemInfo.snapshot().then(function (snap) {
+        SystemInfo.snapshot({ forceVetro: true }).then(function (snap) {
             if (current !== revision || !UI.isVisible('system-info')) return;
             render(snap);
+            if (snap.vetroResources && !hasNetworkRates(snap)) {
+                note.textContent = 'Sampling network rates…';
+                setTimeout(function () {
+                    if (current !== revision || !UI.isVisible('system-info')) return;
+                    SystemInfo.snapshot({ forceVetro: true }).then(function (next) {
+                        if (current !== revision || !UI.isVisible('system-info')) return;
+                        render(next);
+                        UI.refresh();
+                    });
+                }, 2300);
+            }
             UI.refresh();
         }).catch(function () {
             if (current !== revision || !UI.isVisible('system-info')) return;

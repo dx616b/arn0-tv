@@ -168,8 +168,8 @@ test('system snapshot passes a saved custom Vetro port to the local bridge', asy
         ok: true,
         resources: { memory: { totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3 } }
     }, 'NORMAL', 9005);
-    await SystemInfo.snapshot();
-    assert.equal(requests[0].url, 'http://127.0.0.1:8123/resources?port=9005');
+    await SystemInfo.snapshot({ forceVetro: true });
+    assert.equal(requests[0].url, 'http://127.0.0.1:8123/resources?port=9005&force=1');
 });
 
 test('system snapshot logs a Vetro monitor failure reason from the local service', async () => {

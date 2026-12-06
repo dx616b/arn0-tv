@@ -136,7 +136,7 @@ function endpointCandidates(interfaces, customPort) {
     return endpoints;
 }
 
-function request(callback, customPort) {
+function request(callback, customPort, force) {
     var finished = false;
     var endpoints;
     try { endpoints = endpointCandidates(os.networkInterfaces(), customPort); }
@@ -174,7 +174,7 @@ function request(callback, customPort) {
             requestHandle = http.get({
                 host: endpoint.host,
                 port: endpoint.port,
-                path: '/monitor?scope=summary',
+                path: '/monitor?scope=summary' + (force ? '&refresh=1' : ''),
                 headers: { Accept: 'application/json' }
             }, function (response) {
                 if (response.statusCode !== 200) {

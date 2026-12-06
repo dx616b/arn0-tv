@@ -8,10 +8,10 @@ var CACHE_MS = 5000;
 var cache = {};
 var pending = {};
 
-function memory(port, callback) {
+function memory(port, force, callback) {
     var key = port ? String(port) : 'auto';
     var cached = cache[key];
-    if (cached && Date.now() - cached.at < CACHE_MS) {
+    if (!force && cached && Date.now() - cached.at < CACHE_MS) {
         callback(cached);
         return;
     }
@@ -26,7 +26,7 @@ function memory(port, callback) {
         var callbacks = pending[key] || [];
         delete pending[key];
         callbacks.forEach(function (done) { done(result); });
-    }, port);
+    }, port, force);
 }
 
 function json(res, status, value, origin) {
@@ -87,7 +87,8 @@ var server = http.createServer(function (req, res) {
         json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
         return;
     }
-    memory(port, function (result) {
+    var force = parsed.query && parsed.query.force === '1';
+    memory(port, force, function (result) {
         json(res, 200, result.value
             ? { ok: true, resources: result.value }
             : { ok: false, reason: result.reason || 'unavailable' }, origin);
