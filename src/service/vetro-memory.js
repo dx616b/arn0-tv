@@ -38,11 +38,21 @@ function hostCandidates(interfaces) {
     return hosts;
 }
 
+function endpointCandidates(interfaces) {
+    var hosts = hostCandidates(interfaces);
+    var ports = [9005, 8099, 9000];
+    var endpoints = [];
+    ports.forEach(function (port) {
+        hosts.forEach(function (host) { endpoints.push({ host: host, port: port }); });
+    });
+    return endpoints;
+}
+
 function request(callback) {
     var finished = false;
-    var hosts;
-    try { hosts = hostCandidates(os.networkInterfaces()); }
-    catch (e) { hosts = ['127.0.0.1']; }
+    var endpoints;
+    try { endpoints = endpointCandidates(os.networkInterfaces()); }
+    catch (e) { endpoints = [{ host: '127.0.0.1', port: 9005 }, { host: '127.0.0.1', port: 8099 }, { host: '127.0.0.1', port: 9000 }]; }
 
     function finish(value, reason) {
         if (finished) return;
@@ -52,15 +62,17 @@ function request(callback) {
 
     function attempt(index, lastReason) {
         if (finished) return;
-        if (index >= hosts.length) {
+        if (index >= endpoints.length) {
             finish(null, lastReason || 'unreachable');
             return;
         }
+        var endpoint = endpoints[index];
+        var prefix = 'p' + endpoint.port + '-';
         var settled = false;
         var requestHandle = null;
         var timer = setTimeout(function () {
             if (requestHandle) requestHandle.abort();
-            next('timeout');
+            next(prefix + 'timeout');
         }, REQUEST_TIMEOUT_MS);
 
         function next(reason) {
@@ -72,41 +84,43 @@ function request(callback) {
 
         try {
             requestHandle = http.get({
-                host: hosts[index],
-                port: 8099,
+                host: endpoint.host,
+                port: endpoint.port,
                 path: '/monitor?scope=summary',
                 headers: { Accept: 'application/json' }
             }, function (response) {
                 if (response.statusCode !== 200) {
                     response.resume();
-                    settled = true;
-                    clearTimeout(timer);
-                    finish(null, 'http-' + response.statusCode);
+                    next(prefix + 'http-' + response.statusCode);
                     return;
                 }
                 response.setEncoding('utf8');
                 var body = '';
                 response.on('data', function (chunk) {
-                    if (finished) return;
+                    if (finished || settled) return;
                     body += chunk;
                     if (body.length > MAX_BODY_CHARS) {
                         requestHandle.abort();
                         settled = true;
                         clearTimeout(timer);
-                        finish(null, 'response-too-large');
+                        finish(null, prefix + 'response-too-large');
                     }
                 });
                 response.on('end', function () {
                     var value = parseMonitor(body);
-                    settled = true;
-                    clearTimeout(timer);
-                    finish(value, value ? null : 'invalid-response');
+                    if (value) {
+                        settled = true;
+                        clearTimeout(timer);
+                        finish(value, null);
+                    } else {
+                        next(prefix + 'invalid-response');
+                    }
                 });
-                response.on('error', function () { next('response-error'); });
+                response.on('error', function () { next(prefix + 'response-error'); });
             });
-            requestHandle.on('error', function () { next('unreachable'); });
+            requestHandle.on('error', function () { next(prefix + 'unreachable'); });
         } catch (e) {
-            next('request-error');
+            next(prefix + 'request-error');
         }
     }
 
@@ -116,6 +130,7 @@ function request(callback) {
 module.exports = {
     parseMonitor: parseMonitor,
     hostCandidates: hostCandidates,
+    endpointCandidates: endpointCandidates,
     request: request,
     REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS
 };

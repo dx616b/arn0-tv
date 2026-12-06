@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
-const { parseMonitor, hostCandidates } = require('../src/service/vetro-memory.js');
+const { parseMonitor, hostCandidates, endpointCandidates } = require('../src/service/vetro-memory.js');
 const systemInfoSource = readFileSync(new URL('../src/js/system-info.js', import.meta.url), 'utf8');
 
 function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL') {
@@ -56,6 +56,20 @@ test('Vetro host candidates prefer loopback then unique local IPv4 interfaces', 
         wlan0: [{ address: '192.168.1.6', family: 4, internal: false }]
     });
     assert.deepEqual(hosts, ['127.0.0.1', '192.168.1.6']);
+});
+
+test('Vetro endpoint candidates try the default and alternate ports on each local address', () => {
+    const endpoints = endpointCandidates({
+        eth0: [{ address: '192.168.1.6', family: 'IPv4', internal: false }]
+    });
+    assert.deepEqual(endpoints, [
+        { host: '127.0.0.1', port: 9005 },
+        { host: '192.168.1.6', port: 9005 },
+        { host: '127.0.0.1', port: 8099 },
+        { host: '192.168.1.6', port: 8099 },
+        { host: '127.0.0.1', port: 9000 },
+        { host: '192.168.1.6', port: 9000 }
+    ]);
 });
 
 test('Vetro monitor parser returns only validated total and available RAM', () => {
