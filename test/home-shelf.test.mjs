@@ -18,6 +18,7 @@ test('clock layout and wallpaper dimming have readable defaults', function () {
     var prefs = ctx.Prefs.get();
     assert.equal(prefs.appearance.clockSize, 'normal');
     assert.equal(prefs.appearance.clockPosition, 'center');
+    assert.equal(prefs.appearance.vetroPort, 0);
     assert.deepEqual(JSON.parse(JSON.stringify(prefs.homeHeader)), {
         clock: { position: 2, visible: true },
         weather: { position: 1, visible: true },
@@ -35,7 +36,8 @@ test('all new appearance and Home visibility preferences survive a reload', func
                 showClock: false,
                 clockSize: 'large',
                 clockPosition: 'right',
-                homePlate: false
+                homePlate: false,
+                vetroPort: 9005
             },
             appsVisible: false,
             shelfLabelsVisible: false,
@@ -52,9 +54,15 @@ test('all new appearance and Home visibility preferences survive a reload', func
     assert.equal(prefs.homeHeader.weather.position, 1);
     assert.equal(prefs.homeHeader.music.position, 2);
     assert.equal(prefs.appearance.homePlate, false);
+    assert.equal(prefs.appearance.vetroPort, 9005);
     assert.equal(prefs.appsVisible, false);
     assert.equal(prefs.shelfLabelsVisible, false);
     assert.equal(prefs.quickAllAppsPosition, 0);
+});
+
+test('invalid saved Vetro ports fall back to Auto', function () {
+    var ctx = createLauncherSandbox({ prefs: { appearance: { vetroPort: 80 } } });
+    assert.equal(ctx.Prefs.get().appearance.vetroPort, 0);
 });
 
 test('Top Home positions and visibility load independently of appearance settings', function () {

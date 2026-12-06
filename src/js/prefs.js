@@ -117,6 +117,7 @@
                 tiles: 'comfortable',   // 'comfortable' | 'compact'
                 homeRows: 1,            // 1 = one row; 2 = two rows (Compact tiles only)
                 showSystem: false,      // Home: CPU/RAM/storage line, top-right (opt-in)
+                vetroPort: 0,            // Vetro monitor port: 0 = Auto
                 timezone: null,         // Fixed UTC offset in whole hours (-12..14) to override
                                         // Weather's place; null = automatic
                 timezoneDst: false,     // Adds 1h on top of `timezone` (fixed offsets have no DST)
@@ -177,6 +178,10 @@
                 merge(prefs.weather, saved.weather);
                 merge(prefs.music, saved.music);
                 merge(prefs.appearance, saved.appearance);
+                var vetroPort = Number(prefs.appearance.vetroPort);
+                if (!isFinite(vetroPort) || Math.floor(vetroPort) !== vetroPort || (vetroPort !== 0 && vetroPort < 1024) || vetroPort > 65535) {
+                    prefs.appearance.vetroPort = 0;
+                }
                 // Migrate the old single clock alignment into three independently positioned slots.
                 var oldOrder = prefs.appearance.clockPosition === 'left'
                     ? { clock: 1, weather: 2, music: 3 }

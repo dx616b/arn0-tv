@@ -32,6 +32,17 @@ export default [
         }
     },
     {
+        files: ['src/service/**/*.js'],
+        languageOptions: {
+            ecmaVersion: 5,
+            sourceType: 'script',
+            globals: globals.node
+        },
+        rules: {
+            'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }]
+        }
+    },
+    {
         files: ['test/**/*.mjs', 'scripts/**/*.mjs'],
         languageOptions: {
             ecmaVersion: 2022,
