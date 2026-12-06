@@ -1935,56 +1935,204 @@ html.tiles-compact .quick-home-badge {
     box-sizing: border-box;
 }
 
-/* Compact, single-page resource cards; no live graph or process list is loaded here. */
-#system-info-values.resource-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    margin-bottom: 12px;
+/* Vetro-style resource monitor: compact summary tiles over two detailed panels. */
+#system-info-body .resource-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 14px;
 }
 
-#system-info-values .resource-card {
-    min-height: 100px;
+#system-info-updated {
+    flex: 1;
+    margin: 0 8px;
+    font-size: 17px;
+    text-align: right;
+}
+
+#system-info-refresh {
+    width: 260px;
+    min-height: 60px;
+    margin: 0;
+    padding: 10px 20px;
+    border-radius: 14px;
+    font-size: 24px;
+    color: var(--fg);
+    background: rgba(35, 57, 84, 0.72);
+    box-shadow: inset 0 0 0 1px rgba(180, 205, 235, 0.22);
+}
+
+#system-info-refresh.focused {
+    color: var(--bg);
+    background: var(--fg);
+}
+
+#system-info-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+#system-info-summary .resource-metric {
     min-width: 0;
-    padding: 16px 22px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.055);
+    min-height: 100px;
+    padding: 14px 20px;
+    border: 1px solid rgba(160, 190, 225, 0.2);
+    border-radius: 16px;
+    background: rgba(24, 43, 68, 0.72);
     display: flex;
     flex-direction: column;
     justify-content: center;
 }
 
-#system-info-values .resource-label {
-    color: var(--muted);
-    font-size: 20px;
-    font-weight: 600;
-    line-height: 1.15;
+.resource-metric-label,
+.resource-gauge-label {
+    color: rgba(244, 245, 247, 0.76);
+    font-size: 18px;
+    line-height: 1.2;
 }
 
-#system-info-values .resource-value {
+.resource-metric-value {
     color: var(--fg);
-    font-size: 30px;
-    font-weight: 600;
+    font-size: 32px;
+    font-weight: 700;
     line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.resource-metric-detail {
+    color: rgba(244, 245, 247, 0.82);
+    font-size: 16px;
+    line-height: 1.2;
+}
+
+#system-info-gauges,
+#system-info-panels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+#system-info-gauges .resource-gauge,
+#system-info-panels .resource-panel {
+    min-width: 0;
+    padding: 16px 22px;
+    border: 1px solid rgba(160, 190, 225, 0.2);
+    border-radius: 16px;
+    background: rgba(20, 36, 58, 0.78);
+}
+
+#system-info-gauges .resource-gauge {
+    min-height: 100px;
+}
+
+.resource-gauge-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.resource-gauge-value {
+    color: var(--fg);
+    font-size: 22px;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
 
-#system-info-values .resource-detail {
-    color: var(--muted);
-    font-size: 17px;
-    line-height: 1.15;
+.resource-gauge-track,
+.resource-core-track {
+    display: block;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(220, 230, 245, 0.14);
 }
 
-#system-info-refresh {
-    min-height: 68px;
+.resource-gauge-track {
+    height: 12px;
+    margin-top: 16px;
+}
+
+.resource-gauge-fill,
+.resource-core-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #79aaff;
+}
+
+#system-info-panels {
     margin-bottom: 12px;
 }
 
-#system-info-note,
-#system-info-updated {
-    margin: 4px 8px;
-    font-size: 16px;
+.resource-panel-title {
+    margin: 0 0 14px;
+    color: var(--fg);
+    font-size: 24px;
+    font-weight: 700;
 }
+
+.resource-core {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) 56px;
+    align-items: center;
+    gap: 12px;
+    margin: 10px 0;
+    color: var(--fg);
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+.resource-core-name,
+.resource-core-value {
+    white-space: nowrap;
+}
+
+.resource-core-value {
+    text-align: right;
+}
+
+.resource-core-track {
+    height: 10px;
+}
+
+.resource-panel-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 18px;
+    color: rgba(244, 245, 247, 0.8);
+    font-size: 15px;
+}
+
+.resource-panel-metric {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 20px;
+    padding: 7px 0;
+    color: var(--fg);
+    font-size: 18px;
+}
+
+.resource-panel-label {
+    color: rgba(244, 245, 247, 0.78);
+}
+
+.resource-panel-value {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.resource-panel-note,
+#system-info-note {
+    margin: 10px 4px 0;
+    color: rgba(244, 245, 247, 0.76);
+    font-size: 15px;
+}
+
 
 .settings-detail#music-pick .settings-list {
     top: 168px;

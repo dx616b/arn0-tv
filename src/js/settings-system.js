@@ -1,4 +1,4 @@
-/* On-demand CPU, temperature, memory, swap, ZRAM, storage and network details for Settings → System. */
+/* On-demand Vetro resource monitor for Settings → System. */
 (function () {
     'use strict';
 
@@ -6,16 +6,17 @@
     var el = UI.el;
     var KEY = UI.KEY;
     var revision = 0;
-    var values = $('system-info-values');
+    var summary = $('system-info-summary');
+    var gauges = $('system-info-gauges');
+    var panels = $('system-info-panels');
     var note = $('system-info-note');
+    var updated = $('system-info-updated');
     var refreshRow = $('system-info-refresh');
 
-    function card(label, value, detail) {
-        var block = el('div', 'resource-card');
-        block.appendChild(el('div', 'resource-label', label));
-        block.appendChild(el('div', 'resource-value', value));
-        if (detail) block.appendChild(el('div', 'resource-detail', detail));
-        return block;
+    function setText(parent, tag, className, text) {
+        var node = el(tag, className || '', text == null ? '' : String(text));
+        parent.appendChild(node);
+        return node;
     }
 
     function rate(bytes) {
@@ -32,75 +33,137 @@
             : hours.toFixed(1) + ' h';
     }
 
+    function percent(value) {
+        return typeof value === 'number' && isFinite(value) ? Math.max(0, Math.min(100, value)) : null;
+    }
+
+    function metricCard(label, value, detail) {
+        var card = el('div', 'resource-metric');
+        setText(card, 'div', 'resource-metric-label', label);
+        setText(card, 'div', 'resource-metric-value', value);
+        if (detail) setText(card, 'div', 'resource-metric-detail', detail);
+        return card;
+    }
+
+    function gaugeCard(label, value, fill) {
+        var card = el('div', 'resource-gauge');
+        var head = el('div', 'resource-gauge-head');
+        head.appendChild(el('span', 'resource-gauge-label', label));
+        head.appendChild(el('span', 'resource-gauge-value', value));
+        card.appendChild(head);
+        var track = el('div', 'resource-gauge-track');
+        var bar = el('span', 'resource-gauge-fill');
+        bar.style.width = (fill == null ? 0 : percent(fill)) + '%';
+        track.appendChild(bar);
+        card.appendChild(track);
+        return card;
+    }
+
+    function panel(title, className) {
+        var block = el('div', 'resource-panel' + (className ? ' ' + className : ''));
+        setText(block, 'h2', 'resource-panel-title', title);
+        return block;
+    }
+
+    function addPanelMetric(parent, label, value) {
+        var row = el('div', 'resource-panel-metric');
+        row.appendChild(el('span', 'resource-panel-label', label));
+        row.appendChild(el('span', 'resource-panel-value', value));
+        parent.appendChild(row);
+    }
+
+    function networkTotals(network) {
+        var rx = network.filter(function (entry) { return typeof entry.rxPerSecond === 'number'; });
+        var tx = network.filter(function (entry) { return typeof entry.txPerSecond === 'number'; });
+        return {
+            down: rx.length ? rx.reduce(function (sum, entry) { return sum + entry.rxPerSecond; }, 0) : null,
+            up: tx.length ? tx.reduce(function (sum, entry) { return sum + entry.txPerSecond; }, 0) : null,
+            names: network.map(function (entry) { return entry.name; }).join(' · ')
+        };
+    }
+
     function render(snap) {
-        values.innerHTML = '';
+        summary.innerHTML = '';
+        gauges.innerHTML = '';
+        panels.innerHTML = '';
+
         var vetro = snap.vetroResources || {};
-        var tizenCpu = snap.cpu && snap.cpu.ok && snap.cpu.value && typeof snap.cpu.value.load === 'number'
-            ? Math.round(snap.cpu.value.load * 100) + '%' : 'N/A';
-        var cpu = typeof vetro.cpuPercent === 'number' ? Math.round(vetro.cpuPercent) + '%' : tizenCpu;
-        var cpuDetails = [];
-        if (vetro.coreCount) cpuDetails.push(vetro.coreCount + ' cores');
-        if (typeof vetro.frequencyMHz === 'number') cpuDetails.push(Math.round(vetro.frequencyMHz).toLocaleString() + ' MHz');
-        if (vetro.cores && vetro.cores.length) {
-            cpuDetails = cpuDetails.concat(vetro.cores.map(function (core) {
-                return core.name + ' ' + (typeof core.percent === 'number' ? Math.round(core.percent) + '%' : 'N/A');
-            }));
-        }
-        values.appendChild(card('CPU', cpu, cpuDetails.join(' · ') || 'Overall load'));
-        values.appendChild(card('Temperature', typeof vetro.temperatureC === 'number'
-            ? Math.round(vetro.temperatureC) + ' °C' : 'N/A', 'SoC temperature'));
-
+        var cpuTizen = snap.cpu && snap.cpu.ok && snap.cpu.value && typeof snap.cpu.value.load === 'number'
+            ? snap.cpu.value.load * 100 : null;
+        var cpuPercent = percent(vetro.cpuPercent != null ? vetro.cpuPercent : cpuTizen);
         var memoryStatus = snap.memory && snap.memory.ok && snap.memory.value && snap.memory.value.status;
-        var memoryValue = snap.vetroMemory
-            ? SystemInfo.gbPair(snap.vetroMemory.usedBytes, snap.vetroMemory.totalBytes)
-            : (memoryStatus ? memoryStatus.charAt(0) + memoryStatus.slice(1).toLowerCase() : 'N/A');
-        values.appendChild(card('Memory', memoryValue,
-            snap.vetroMemory ? SystemInfo.bytes(snap.vetroMemory.availableBytes) + ' available' : 'TV status fallback'));
-
-        var swap = vetro.swap;
-        var swapValue = !swap ? 'N/A' : (swap.totalBytes === 0 ? 'Off' : SystemInfo.gbPair(swap.usedBytes, swap.totalBytes));
-        values.appendChild(card('Swap', swapValue, swap ? 'Used / total' : 'Vetro only'));
-
-        var zram = vetro.zram;
-        var zramValue = zram
-            ? SystemInfo.bytes(zram.physicalBytes) + ' physical · ' + SystemInfo.bytes(zram.logicalBytes) + ' logical'
-            : 'N/A';
-        values.appendChild(card('ZRAM', zramValue, 'Compressed memory'));
-
+        var memory = snap.vetroMemory;
+        var available = memory ? memory.availableBytes : null;
+        var total = memory ? memory.totalBytes : null;
+        var network = networkTotals(vetro.network || []);
         var storage = vetro.storage;
-        if (storage) {
-            var storageDetail = storage.mount || '';
-            if (typeof storage.usedPercent === 'number') {
-                storageDetail += (storageDetail ? ' · ' : '') + Math.round(storage.usedPercent) + '% used';
-            }
-            values.appendChild(card('Free storage', SystemInfo.bytes(storage.availableBytes), storageDetail));
-        } else {
+        if (!storage) {
             var units = snap.storage && snap.storage.ok && snap.storage.value && snap.storage.value.units || [];
             var unit = units[0];
-            var hasStorage = unit && typeof unit.capacity === 'number' && typeof unit.availableCapacity === 'number'
-                && unit.capacity > 0;
-            values.appendChild(card('Storage', hasStorage
-                ? SystemInfo.gbPair(unit.capacity - unit.availableCapacity, unit.capacity)
-                : 'N/A', 'TV storage'));
+            if (unit && typeof unit.capacity === 'number' && typeof unit.availableCapacity === 'number' && unit.capacity > 0) {
+                storage = {
+                    totalBytes: unit.capacity,
+                    availableBytes: unit.availableCapacity,
+                    usedPercent: Math.round((unit.capacity - unit.availableCapacity) * 100 / unit.capacity),
+                    mount: 'TV storage'
+                };
+            }
         }
 
-        var network = vetro.network || [];
-        var rxValues = network.filter(function (entry) { return typeof entry.rxPerSecond === 'number'; });
-        var txValues = network.filter(function (entry) { return typeof entry.txPerSecond === 'number'; });
-        var rx = rxValues.reduce(function (sum, entry) { return sum + entry.rxPerSecond; }, 0);
-        var tx = txValues.reduce(function (sum, entry) { return sum + entry.txPerSecond; }, 0);
-        var networkValue = (rxValues.length ? rate(rx) + ' down' : 'N/A') + ' · ' +
-            (txValues.length ? rate(tx) + ' up' : 'N/A');
-        var interfaces = network.map(function (entry) { return entry.name; }).join(' · ');
-        values.appendChild(card('Network', networkValue, interfaces || 'Vetro only'));
+        summary.appendChild(metricCard('CPU', cpuPercent == null ? 'N/A' : Math.round(cpuPercent) + '%',
+            [vetro.coreCount ? vetro.coreCount + ' cores' : '', typeof vetro.frequencyMHz === 'number'
+                ? Math.round(vetro.frequencyMHz).toLocaleString() + ' MHz' : ''].filter(Boolean).join(' · ') || 'TV reading'));
+        summary.appendChild(metricCard('Available RAM', memory ? SystemInfo.bytes(available) : 'N/A',
+            memory ? 'Total ' + SystemInfo.bytes(total) : (memoryStatus ? 'TV status: ' + memoryStatus : 'Unavailable')));
+        summary.appendChild(metricCard('Free storage', storage ? SystemInfo.bytes(storage.availableBytes) : 'N/A',
+            storage ? Math.round(storage.usedPercent || 0) + '% used · ' + (storage.mount || 'storage') : 'Unavailable'));
+        summary.appendChild(metricCard('Network · down / up',
+            (network.down == null ? 'N/A' : rate(network.down)) + ' / ' + (network.up == null ? 'N/A' : rate(network.up)),
+            network.names || 'Interfaces unavailable'));
 
-        values.appendChild(card('Load average', vetro.loadAverage
-            ? vetro.loadAverage.map(function (value) { return value.toFixed(2); }).join(' / ')
-            : 'N/A', '1 / 5 / 15 min · Uptime ' + uptime(vetro.uptimeSeconds)));
+        gauges.appendChild(gaugeCard('CPU usage', cpuPercent == null ? 'N/A' : Math.round(cpuPercent) + '%', cpuPercent));
+        var availablePercent = total > 0 && available != null ? available * 100 / total : null;
+        gauges.appendChild(gaugeCard('Available RAM', availablePercent == null ? 'N/A' : Math.round(availablePercent) + '% available', availablePercent));
+
+        var cpuPanel = panel('CPU by core');
+        if (vetro.cores && vetro.cores.length) {
+            vetro.cores.forEach(function (core) {
+                var row = el('div', 'resource-core');
+                row.appendChild(el('span', 'resource-core-name', String(core.name || '').toUpperCase()));
+                var track = el('span', 'resource-core-track');
+                var bar = el('span', 'resource-core-fill');
+                bar.style.width = (percent(core.percent) == null ? 0 : percent(core.percent)) + '%';
+                track.appendChild(bar);
+                row.appendChild(track);
+                row.appendChild(el('span', 'resource-core-value', typeof core.percent === 'number' ? Math.round(core.percent) + '%' : 'N/A'));
+                cpuPanel.appendChild(row);
+            });
+        } else {
+            setText(cpuPanel, 'p', 'resource-panel-empty', 'Per-core readings need Vetro.');
+        }
+        var cpuFoot = el('div', 'resource-panel-foot');
+        cpuFoot.appendChild(el('span', '', 'Load 1 / 5 / 15 min: ' + (vetro.loadAverage
+            ? vetro.loadAverage.map(function (value) { return value.toFixed(2); }).join(' / ') : 'N/A')));
+        cpuFoot.appendChild(el('span', '', 'Temperature: ' + (typeof vetro.temperatureC === 'number'
+            ? Math.round(vetro.temperatureC) + ' °C' : 'N/A') + ' · Uptime ' + uptime(vetro.uptimeSeconds)));
+        cpuPanel.appendChild(cpuFoot);
+        panels.appendChild(cpuPanel);
+
+        var memoryPanel = panel('Compressed memory · ZRAM');
+        var zram = vetro.zram;
+        var swap = vetro.swap;
+        addPanelMetric(memoryPanel, 'Logical data', zram ? SystemInfo.bytes(zram.logicalBytes) : 'N/A');
+        addPanelMetric(memoryPanel, 'RAM used', zram ? SystemInfo.bytes(zram.physicalBytes) : 'N/A');
+        addPanelMetric(memoryPanel, 'ZRAM logical / swap total', zram && zram.swapTotalBytes
+            ? SystemInfo.gbPair(zram.logicalBytes, zram.swapTotalBytes) : 'N/A');
+        addPanelMetric(memoryPanel, 'Available swap', swap && swap.totalBytes > 0
+            ? SystemInfo.bytes(swap.freeBytes) + ' / ' + SystemInfo.bytes(swap.totalBytes)
+            : (swap ? 'Off' : 'N/A'));
+        setText(memoryPanel, 'p', 'resource-panel-note', 'Logical size can exceed the physical RAM it occupies.');
+        panels.appendChild(memoryPanel);
 
         note.textContent = 'Vetro supplies detailed metrics when reachable. The TV memory status is the RAM fallback.';
-        var refresh = $('system-info-updated');
-        if (refresh) refresh.textContent = 'Updated ' + new Date().toLocaleTimeString();
+        updated.textContent = 'Last sample · ' + new Date().toLocaleTimeString();
     }
 
     function hasNetworkRates(snap) {
@@ -112,10 +175,11 @@
 
     function refresh() {
         var current = ++revision;
-        values.innerHTML = '';
+        summary.innerHTML = '';
+        gauges.innerHTML = '';
+        panels.innerHTML = '';
         note.textContent = 'Reading resource details…';
-        var updated = $('system-info-updated');
-        if (updated) updated.textContent = '';
+        updated.textContent = '';
         SystemInfo.snapshot({ forceVetro: true }).then(function (snap) {
             if (current !== revision || !UI.isVisible('system-info')) return;
             render(snap);
@@ -133,7 +197,9 @@
             UI.refresh();
         }).catch(function () {
             if (current !== revision || !UI.isVisible('system-info')) return;
-            values.innerHTML = '';
+            summary.innerHTML = '';
+            gauges.innerHTML = '';
+            panels.innerHTML = '';
             note.textContent = 'Resource details are unavailable.';
             UI.refresh();
         });

@@ -155,6 +155,7 @@ test('system snapshot uses Vetro RAM figures when the local bridge responds', as
     assert.equal(snapshot.vetroMemory.usedBytes, 3 * 1024 ** 3);
     assert.equal(snapshot.vetroResources.swap.usedBytes, 512 * 1024 ** 2);
     assert.equal(snapshot.vetroResources.zram.physicalBytes, 128 * 1024 ** 2);
+    assert.equal(snapshot.vetroResources.zram.swapTotalBytes, 1024 ** 3);
     assert.equal(snapshot.vetroResources.temperatureC, 68);
     assert.equal(snapshot.vetroResources.coreCount, 4);
     assert.equal(snapshot.vetroResources.frequencyMHz, 1600);

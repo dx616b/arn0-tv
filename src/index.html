@@ -195,12 +195,16 @@
         <section id="system-info" class="view page settings-detail hidden">
             <header class="page-head"><h1>Resource details</h1></header>
             <div id="system-info-body" class="settings-body compact scroll-y">
-                <div id="system-info-refresh" class="setting-row setting-row-action">
-                    <span class="setting-label">Refresh now</span><span class="setting-chevron">›</span>
+                <div class="resource-toolbar">
+                    <span id="system-info-updated" class="setting-note muted"></span>
+                    <div id="system-info-refresh" class="setting-row setting-row-action">
+                        <span class="setting-label">Refresh live sample</span><span class="setting-chevron">›</span>
+                    </div>
                 </div>
-                <div id="system-info-values" class="resource-grid"></div>
+                <div id="system-info-summary" class="resource-summary"></div>
+                <div id="system-info-gauges" class="resource-gauges"></div>
+                <div id="system-info-panels" class="resource-panels"></div>
                 <p id="system-info-note" class="setting-note muted"></p>
-                <p id="system-info-updated" class="setting-note muted"></p>
             </div>
         </section>
 

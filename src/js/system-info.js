@@ -90,7 +90,8 @@
             resources.zram = {
                 logicalBytes: zram.logicalBytes,
                 compressedBytes: zram.compressedBytes,
-                physicalBytes: zram.physicalBytes
+                physicalBytes: zram.physicalBytes,
+                swapTotalBytes: resources.swap && resources.swap.totalBytes > 0 ? resources.swap.totalBytes : null
             };
         }
         if (Array.isArray(source.cores)) {
