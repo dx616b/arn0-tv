@@ -133,6 +133,14 @@
     }
 
     // Shared for Radio and Navidrome — Favourites mixes stations and playlists.
+    function radioCycleDescription(mode) {
+        if (mode === 'radio') return 'Radio Record stations';
+        if (mode === 'somafm') return 'SomaFM channels';
+        if (mode === 'list') return 'your custom streams';
+        if (mode === 'favourites') return 'your saved favourites';
+        return 'Radio Record stations, then SomaFM, then your custom streams';
+    }
+
     function appendNextGoesThrough(body, p) {
         var nextBlock = el('div', 'setting-block');
         nextBlock.appendChild(el('h2', '', 'Radio Next/Previous list'));
@@ -141,10 +149,12 @@
             navChips.appendChild(chip(o.label, (p.radioNav || 'all') === o.nav, { kind: 'radioNav', value: o.nav }));
         });
         nextBlock.appendChild(navChips);
+        var mode = p.radioNav || 'all';
         var next = Music.nextRadioItemLabel();
-        nextBlock.appendChild(note(next
-            ? ('Next on Radio: ' + next + '. Navidrome Next advances tracks.')
-            : 'Radio Next/Previous use this list; Navidrome Next advances tracks.'));
+        nextBlock.appendChild(note(next ? ('Next on Radio: ' + next + '.') : 'No next item in this list yet.'));
+        var cycle = radioCycleDescription(mode);
+        nextBlock.appendChild(note('Next/Previous cycle ' + cycle + ', then wrap to the start. ' +
+            'Live streams keep playing until skipped; Navidrome advances tracks.'));
         body.appendChild(nextBlock);
     }
 
