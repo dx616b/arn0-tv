@@ -51,6 +51,16 @@ Full Home / recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
 - **Music** — curated online **Radio** (no server), or Navidrome / Subsonic (random / playlist)
 - **Screen saver** — pan / portrait zoom, captions, weather, music; remote legend for source / photo / track
 
+## Navigate the launcher
+
+Use the TV remote; the on-screen hints show the available actions.
+
+- **Home:** arrows move focus; **OK** opens the focused tile. From the gear or Music controls, press **▲** to open Settings. Use **All apps** to browse installed apps.
+- **Quick picks:** hold **OK** to pick up a shortcut, use **◀/▶** to move it, then **OK** to place it or **Back** to cancel. Press **▼** to remove it; **▲** opens options for console shortcuts.
+- **Settings:** **OK/▶** opens a row; **◀/Back** returns.
+- **All apps:** **OK** launches an app; hold **OK** to add it to Home.
+- **Screen saver:** **◀/▶** changes the photo, **▲/▼** changes music, **OK** pauses or resumes, and **Back** exits. Hold **OK** for its menu, **▶** for photo sources, or **▲** for music sources.
+
 ## Configure on the TV
 
 Open **Settings** with the gear on Home. It’s one scrollable list; **How Arn0+ works** is the first row.
