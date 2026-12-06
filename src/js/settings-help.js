@@ -138,10 +138,10 @@
         {
             title: 'System',
             body: [
-                'Turn on Home & Appearance → Top Home layout → Resource usage to show CPU load, memory status, and storage ' +
-                    'used in one line at the top-right of Home. It is off by default.',
-                'Tizen reports CPU load and memory status, but not CPU temperature or exact RAM usage. ' +
-                    'System stats shows only the information the TV provides.'
+                'Turn on Home & Appearance → Top Home layout → Resource usage to show CPU load, memory, and storage ' +
+                    'in one line at the top-right of Home. It is off by default.',
+                'When Vetro is available, memory shows RAM used/total. Otherwise the TV provides a memory status; ' +
+                    'N/A appears if neither source responds. CPU temperature is not available.'
             ]
         }
     ];

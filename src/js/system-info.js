@@ -1,9 +1,7 @@
 /*
- * Shared tizen.systeminfo access for Settings -> Advanced -> System and the optional Home strip.
- * Tizen's public systeminfo API only ever gives a 0..1 CPU load average, a coarse NORMAL / WARNING /
- * CRITICAL memory status, and real storage capacity figures — no RAM byte counts and no temperature
- * at all (there is no thermal aspect in the spec for a TV profile). Callers show exactly that, with
- * a plain error message when a property isn't there, rather than guessing or omitting silently.
+ * Shared TV resource access for the optional Home strip. Tizen supplies CPU load, coarse memory
+ * status and real storage capacity. A small local service can also read Vetro's RAM totals; when
+ * unavailable, the UI falls back to Tizen's status (or N/A), never a guessed byte count.
  */
 (function () {
     'use strict';
@@ -50,10 +48,45 @@
         return round(used) + '/' + round(total) + ' GB';
     }
 
-    // { cpu, memory, storage }, each { ok, value|error } as returned by getProp.
+    function parseVetroMemory(payload) {
+        var memory = payload && payload.ok === true ? payload.memory : null;
+        if (!memory || typeof memory.totalBytes !== 'number' || !isFinite(memory.totalBytes) || memory.totalBytes <= 0
+            || typeof memory.availableBytes !== 'number' || !isFinite(memory.availableBytes)
+            || memory.availableBytes < 0 || memory.availableBytes > memory.totalBytes) return null;
+        return {
+            totalBytes: memory.totalBytes,
+            availableBytes: memory.availableBytes,
+            usedBytes: memory.totalBytes - memory.availableBytes
+        };
+    }
+
+    // The browser widget cannot read Vetro's monitor route directly (its local API intentionally
+    // rejects opaque-origin pages). The packaged Tizen service is a loopback-only read-only bridge.
+    function getVetroMemory() {
+        return new Promise(function (resolve) {
+            var xhr;
+            try {
+                xhr = new XMLHttpRequest();
+                xhr.open('GET', 'http://127.0.0.1:8123/memory', true);
+                xhr.timeout = 2000;
+                xhr.onload = function () {
+                    if (xhr.status < 200 || xhr.status >= 300) { resolve(null); return; }
+                    try { resolve(parseVetroMemory(JSON.parse(xhr.responseText || ''))); }
+                    catch (e) { resolve(null); }
+                };
+                xhr.onerror = function () { resolve(null); };
+                xhr.ontimeout = function () { resolve(null); };
+                xhr.send();
+            } catch (e) {
+                resolve(null);
+            }
+        });
+    }
+
+    // { cpu, memory, storage } are Tizen properties; vetroMemory is exact when Vetro is reachable.
     function snapshot() {
-        return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE')]).then(function (res) {
-            return { cpu: res[0], memory: res[1], storage: res[2] };
+        return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE'), getVetroMemory()]).then(function (res) {
+            return { cpu: res[0], memory: res[1], storage: res[2], vetroMemory: res[3] };
         });
     }
 

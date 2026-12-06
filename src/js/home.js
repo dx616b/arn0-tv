@@ -2825,7 +2825,7 @@
     }
 
     // ---------- Optional Home display: CPU / memory / storage, one line top-right of Home.
-    // See system-info.js for what tizen.systeminfo actually exposes (no RAM bytes, no temperature).
+    // RAM bytes come from Vetro when available; the Tizen memory status is the fallback.
     var SYS_REFRESH_MS = 4000;
 
     function systemStatsOn() {
@@ -2847,6 +2847,7 @@
     }
 
     var sysUnavailableLogged = false;
+    var sysMemorySourceLogged = null;
 
     // Match both player edges to the resource content: the controls share the left inset,
     // while the music text ends at the final Storage glyph, not its reserved value width.
@@ -2885,8 +2886,16 @@
         var mem = snap.memory;
         var status = mem.ok && mem.value && mem.value.status;
         var memLevel = status === 'CRITICAL' ? 1 : (status === 'WARNING' ? 0.7 : (status ? 0 : null));
-        setSysItem($('home-sys-mem'), memLevel, 'Memory',
-            status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'n/a');
+        var vetroMemory = snap.vetroMemory;
+        var memorySource = vetroMemory ? 'Vetro monitor' : (status ? 'TV status' : 'unavailable');
+        if (memorySource !== sysMemorySourceLogged) {
+            sysMemorySourceLogged = memorySource;
+            DevLog.log('Home memory source: ' + memorySource);
+        }
+        var memoryValue = vetroMemory
+            ? SystemInfo.gbPair(vetroMemory.usedBytes, vetroMemory.totalBytes)
+            : (status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'N/A');
+        setSysItem($('home-sys-mem'), memLevel, 'Memory', memoryValue);
 
         var units = (snap.storage.ok && snap.storage.value && snap.storage.value.units) || [];
         var unit = units[0];
