@@ -141,7 +141,10 @@
             navChips.appendChild(chip(o.label, (p.radioNav || 'all') === o.nav, { kind: 'radioNav', value: o.nav }));
         });
         nextBlock.appendChild(navChips);
-        nextBlock.appendChild(note('Used while Radio is playing. Navidrome Next/Previous advances tracks.'));
+        var next = Music.nextRadioItemLabel();
+        nextBlock.appendChild(note(next
+            ? ('Next on Radio: ' + next + '. Navidrome Next advances tracks.')
+            : 'Radio Next/Previous use this list; Navidrome Next advances tracks.'));
         body.appendChild(nextBlock);
     }
 
