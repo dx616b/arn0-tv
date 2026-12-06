@@ -48,10 +48,7 @@
             {
                 title: 'Sync with internet',
                 key: 'netClock',
-                note: 'Fixes the clock itself if the TV\u2019s own clock has drifted or is wrong — ' +
-                    'checks an internet time source hourly and corrects for the difference. This ' +
-                    'does not change the time zone: the Time zone setting above still decides how ' +
-                    'the corrected time is displayed.',
+                note: 'Corrects the TV clock hourly. Time zone controls how it is shown.',
                 options: [[true, 'On'], [false, 'Off']]
             }
         ];
