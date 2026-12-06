@@ -60,6 +60,12 @@
         };
     }
 
+    function configuredVetroPort() {
+        var prefs = window.Prefs && typeof window.Prefs.get === 'function' ? window.Prefs.get() : null;
+        var port = Number(prefs && prefs.appearance && prefs.appearance.vetroPort);
+        return isFinite(port) && Math.floor(port) === port && port >= 1024 && port <= 65535 ? port : 0;
+    }
+
     var vetroBridgeIssueLogged = false;
 
     function logVetroBridgeIssue(reason) {
@@ -77,7 +83,9 @@
             var xhr;
             try {
                 xhr = new XMLHttpRequest();
-                xhr.open('GET', 'http://127.0.0.1:8123/memory', true);
+                var configuredPort = configuredVetroPort();
+                var url = 'http://127.0.0.1:8123/memory' + (configuredPort ? '?port=' + configuredPort : '');
+                xhr.open('GET', url, true);
                 xhr.timeout = 2000;
                 xhr.onload = function () {
                     if (xhr.status < 200 || xhr.status >= 300) {

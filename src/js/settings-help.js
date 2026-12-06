@@ -141,7 +141,7 @@
                 'Turn on Home & Appearance → Top Home layout → Resource usage to show CPU load, memory, and storage ' +
                     'in one line at the top-right of Home. It is off by default.',
                 'When Vetro is available, memory shows RAM used/total. Otherwise the TV provides a memory status; ' +
-                    'N/A appears if neither source responds. CPU temperature is not available.'
+                    'N/A means neither source responded. Set Vetro’s custom port in Top Home layout if needed; CPU temperature is unavailable.'
             ]
         }
     ];

@@ -1,30 +1,32 @@
 'use strict';
 
 var http = require('http');
+var url = require('url');
 var VetroMemory = require('./vetro-memory.js');
 var PORT = 8123;
 var CACHE_MS = 5000;
-var cache = { at: 0, value: null, reason: null };
-var pending = false;
-var waiters = [];
+var cache = {};
+var pending = {};
 
-function deliver(value, reason) {
-    cache = { at: Date.now(), value: value, reason: reason || null };
-    pending = false;
-    var callbacks = waiters;
-    waiters = [];
-    callbacks.forEach(function (callback) { callback(cache); });
-}
-
-function memory(callback) {
-    if (cache.at && Date.now() - cache.at < CACHE_MS) {
-        callback(cache);
+function memory(port, callback) {
+    var key = port ? String(port) : 'auto';
+    var cached = cache[key];
+    if (cached && Date.now() - cached.at < CACHE_MS) {
+        callback(cached);
         return;
     }
-    waiters.push(callback);
-    if (pending) return;
-    pending = true;
-    VetroMemory.request(deliver);
+    if (pending[key]) {
+        pending[key].push(callback);
+        return;
+    }
+    pending[key] = [callback];
+    VetroMemory.request(function (value, reason) {
+        var result = { at: Date.now(), value: value, reason: reason || null };
+        cache[key] = result;
+        var callbacks = pending[key] || [];
+        delete pending[key];
+        callbacks.forEach(function (done) { done(result); });
+    }, port);
 }
 
 function json(res, status, value, origin) {
@@ -75,11 +77,17 @@ var server = http.createServer(function (req, res) {
         json(res, 405, { ok: false }, origin);
         return;
     }
-    if (String(req.url || '').split('?')[0] !== '/memory') {
+    var parsed = url.parse(String(req.url || ''), true);
+    if (parsed.pathname !== '/memory') {
         json(res, 404, { ok: false }, origin);
         return;
     }
-    memory(function (result) {
+    var port = VetroMemory.normalizePort(parsed.query && parsed.query.port);
+    if (port === null) {
+        json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
+        return;
+    }
+    memory(port, function (result) {
         json(res, 200, result.value
             ? { ok: true, memory: result.value }
             : { ok: false, reason: result.reason || 'unavailable' }, origin);

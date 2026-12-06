@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
-const { parseMonitor, hostCandidates, endpointCandidates } = require('../src/service/vetro-memory.js');
+const { parseMonitor, normalizePort, hostCandidates, endpointCandidates } = require('../src/service/vetro-memory.js');
 const systemInfoSource = readFileSync(new URL('../src/js/system-info.js', import.meta.url), 'utf8');
 
-function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL') {
+function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0) {
     const requests = [];
     const logs = [];
     function FakeXHR() {
@@ -36,10 +36,12 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL') {
             }
         }
     };
-    const window = { tizen };
+    const Prefs = { get: () => ({ appearance: { vetroPort } }) };
+    const window = { tizen, Prefs };
     vm.runInNewContext(systemInfoSource, {
         window,
         tizen,
+        Prefs,
         XMLHttpRequest: FakeXHR,
         DevLog: { errorText: (error) => String(error), log: (message) => logs.push(message) }
     });
@@ -72,6 +74,28 @@ test('Vetro endpoint candidates try the default and alternate ports on each loca
     ]);
 });
 
+test('custom Vetro port is tried first and then falls back to auto ports', () => {
+    const endpoints = endpointCandidates({
+        eth0: [{ address: '192.168.1.6', family: 'IPv4', internal: false }]
+    }, 9100);
+    assert.deepEqual(endpoints.slice(0, 4), [
+        { host: '127.0.0.1', port: 9100 },
+        { host: '192.168.1.6', port: 9100 },
+        { host: '127.0.0.1', port: 9005 },
+        { host: '192.168.1.6', port: 9005 }
+    ]);
+    assert.equal(endpoints.some((entry) => entry.port === 8099), true);
+});
+
+test('custom Vetro port validation accepts Auto or a valid TCP port only', () => {
+    assert.equal(normalizePort(undefined), 0);
+    assert.equal(normalizePort(''), 0);
+    assert.equal(normalizePort('9005'), 9005);
+    assert.equal(normalizePort('80'), null);
+    assert.equal(normalizePort('65536'), null);
+    assert.equal(normalizePort('9x05'), null);
+});
+
 test('Vetro monitor parser returns only validated total and available RAM', () => {
     const parsed = parseMonitor(JSON.stringify({
         memory: { totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3, freeBytes: 512 },
@@ -99,6 +123,15 @@ test('system snapshot uses Vetro RAM figures when the local bridge responds', as
     assert.equal(snapshot.vetroMemory.usedBytes, 3 * 1024 ** 3);
     assert.equal(requests[0].method, 'GET');
     assert.equal(requests[0].url, 'http://127.0.0.1:8123/memory');
+});
+
+test('system snapshot passes a saved custom Vetro port to the local bridge', async () => {
+    const { SystemInfo, requests } = loadSystemInfo({
+        ok: true,
+        memory: { totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3 }
+    }, 'NORMAL', 9005);
+    await SystemInfo.snapshot();
+    assert.equal(requests[0].url, 'http://127.0.0.1:8123/memory?port=9005');
 });
 
 test('system snapshot logs a Vetro monitor failure reason from the local service', async () => {

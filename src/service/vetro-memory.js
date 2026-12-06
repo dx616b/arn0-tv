@@ -38,9 +38,21 @@ function hostCandidates(interfaces) {
     return hosts;
 }
 
-function endpointCandidates(interfaces) {
+function normalizePort(value) {
+    if (value === undefined || value === null || value === '' || value === 0 || value === '0') return 0;
+    if (!/^\d+$/.test(String(value))) return null;
+    var port = Number(value);
+    return isFinite(port) && Math.floor(port) === port && port >= 1024 && port <= 65535 ? port : null;
+}
+
+function endpointCandidates(interfaces, customPort) {
     var hosts = hostCandidates(interfaces);
-    var ports = [9005, 8099, 9000];
+    var ports = [];
+    var custom = normalizePort(customPort);
+    if (custom) ports.push(custom);
+    [9005, 8099, 9000].forEach(function (port) {
+        if (ports.indexOf(port) < 0) ports.push(port);
+    });
     var endpoints = [];
     ports.forEach(function (port) {
         hosts.forEach(function (host) { endpoints.push({ host: host, port: port }); });
@@ -48,11 +60,11 @@ function endpointCandidates(interfaces) {
     return endpoints;
 }
 
-function request(callback) {
+function request(callback, customPort) {
     var finished = false;
     var endpoints;
-    try { endpoints = endpointCandidates(os.networkInterfaces()); }
-    catch (e) { endpoints = [{ host: '127.0.0.1', port: 9005 }, { host: '127.0.0.1', port: 8099 }, { host: '127.0.0.1', port: 9000 }]; }
+    try { endpoints = endpointCandidates(os.networkInterfaces(), customPort); }
+    catch (e) { endpoints = endpointCandidates({}, customPort); }
 
     function finish(value, reason) {
         if (finished) return;
@@ -129,6 +141,7 @@ function request(callback) {
 
 module.exports = {
     parseMonitor: parseMonitor,
+    normalizePort: normalizePort,
     hostCandidates: hostCandidates,
     endpointCandidates: endpointCandidates,
     request: request,
