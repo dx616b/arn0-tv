@@ -8,11 +8,15 @@ the app id stays `Arn0Lnchr0.Launcher` so Home / Vetro setup matches upstream.
 
 ![Home](docs/preview.png)
 
-| Settings | Live backgrounds | Screen saver |
-| --- | --- | --- |
-| ![Settings](docs/preview-settings.png) | ![Live backgrounds](docs/preview-live.png) | ![Screen saver](docs/preview-screensaver.png) |
+| Settings | Music providers |
+| --- | --- |
+| ![Settings](docs/preview-settings.png) | ![Music providers](docs/preview-music.png) |
 
-*Screenshots are 1920×1080 desktop-preview captures; installed-app, HDMI, and weather data are illustrative.*
+| Image providers | Screen saver |
+| --- | --- |
+| ![Image providers](docs/preview-live.png) | ![Screen saver](docs/preview-screensaver.png) |
+
+*Desktop-preview captures at 1920×1080; device stats, installed apps, HDMI inputs, and weather are mock data.*
 
 **Use at your own risk.** Making this the TV Home button changes undocumented settings. See
 [docs/setup-tv.md](docs/setup-tv.md).
