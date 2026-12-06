@@ -1935,6 +1935,110 @@ html.tiles-compact .quick-home-badge {
     box-sizing: border-box;
 }
 
+/* Compact, single-page resource table; the values are read-only and the refresh action stays above it. */
+#system-info-values.resource-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+#system-info-values .resource-card {
+    min-height: 92px;
+    min-width: 0;
+    padding: 12px 18px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.055);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+}
+
+#system-info-values .resource-label {
+    color: var(--muted);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+#system-info-values .resource-value {
+    color: var(--fg);
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+#system-info-values .resource-detail {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.15;
+}
+
+#system-info-refresh {
+    min-height: 68px;
+    margin-bottom: 12px;
+}
+
+#system-info-note,
+#system-info-updated {
+    margin: 4px 8px;
+    font-size: 16px;
+}
+
+/* Compact, single-page resource table; the values are read-only and the refresh action stays above it. */
+#system-info-values.resource-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+#system-info-values .resource-card {
+    min-height: 92px;
+    min-width: 0;
+    padding: 12px 18px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.055);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+}
+
+#system-info-values .resource-label {
+    color: var(--muted);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+#system-info-values .resource-value {
+    color: var(--fg);
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+#system-info-values .resource-detail {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.15;
+}
+
+#system-info-refresh {
+    min-height: 68px;
+    margin-bottom: 12px;
+}
+
+#system-info-note,
+#system-info-updated {
+    margin: 4px 8px;
+    font-size: 16px;
+}
+
 .settings-detail#music-pick .settings-list {
     top: 168px;
     bottom: 120px;
