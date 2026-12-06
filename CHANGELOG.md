@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.11
+
+### Home
+- The shared clock/weather backing follows visible text and icons instead of fixed header slots, including in scaled previews, and disappears when Header plate is off
+- When the header clock is disabled, a smaller clock and date remain at the top left, aligned with the height of the resource/music block
+- Home and corner clocks use the dedicated Space Grotesk font from the screen saver, with shared formatting and date preferences
+- Compact mode lowers clock/weather by 45px and music by 8px; hiding Apps keeps the larger existing offsets without adding the two together
+- Solo clock or weather is centred over Compact's narrower app row, matching the paired layout
+
+### Settings
+- A smaller clock and date stay visible at the top right throughout Settings, regardless of the Home header clock setting
+
+### Resource details
+- Add a one-page dashboard for CPU/core, RAM, swap/ZRAM, storage and network metrics, using a local read-only Vetro bridge with built-in Tizen fallbacks
+- Support automatic or custom Vetro ports; saving samples once, while five-second live updates remain opt-in
+- Home resource usage continues to use built-in Tizen readings only
+
+### Build
+- Update the development dependency cross-spawn to 7.1.2 to resolve Windows command/argument injection advisories
+
 ## 0.9.10
 
 ### Home
