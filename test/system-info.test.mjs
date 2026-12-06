@@ -96,21 +96,31 @@ test('custom Vetro port validation accepts Auto or a valid TCP port only', () =>
     assert.equal(normalizePort('9x05'), null);
 });
 
-test('Vetro monitor parser returns only validated total and available RAM', () => {
+test('Vetro parser keeps validated resource metrics and omits raw process telemetry', () => {
     const parsed = parseMonitor(JSON.stringify({
         memory: {
             totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3, freeBytes: 512,
             swapTotalBytes: 1024 ** 3, swapFreeBytes: 512
         },
         zram: { logicalBytes: 512, compressedBytes: 256, physicalBytes: 128 },
+        cpu: { percent: 47, cores: [{ name: 'CPU0', percent: 45 }] },
+        storage: { totalBytes: 1000, usedBytes: 740, availableBytes: 260, usedPercent: 74, mount: '/opt' },
+        network: [{ name: 'eth0', rxPerSecond: 52, txPerSecond: 8 }],
+        uptimeSeconds: 1440,
+        telemetry: { cpu_cores: 4, cpu_freq_khz: 1600000, soctemp_c: 68, loadavg: '1.2 1.0 0.8' },
         processes: [{ name: 'not forwarded' }]
     }));
-    assert.equal(parsed.totalBytes, 4 * 1024 ** 3);
-    assert.equal(parsed.availableBytes, 1024 ** 3);
-    assert.equal(parsed.swapTotalBytes, 1024 ** 3);
-    assert.equal(parsed.swapFreeBytes, 512);
+    assert.equal(parsed.memory.totalBytes, 4 * 1024 ** 3);
+    assert.equal(parsed.memory.availableBytes, 1024 ** 3);
+    assert.equal(parsed.memory.swap.totalBytes, 1024 ** 3);
+    assert.equal(parsed.memory.swap.freeBytes, 512);
     assert.equal(parsed.zram.physicalBytes, 128);
-    assert.equal(Object.keys(parsed).length, 5);
+    assert.equal(parsed.temperatureC, 68);
+    assert.equal(parsed.frequencyMHz, 1600);
+    assert.equal(parsed.storage.mount, '/opt');
+    assert.equal(parsed.network[0].name, 'eth0');
+    assert.equal(parsed.processes, undefined);
+    assert.equal(parsed.telemetry, undefined);
 });
 
 test('Vetro monitor parser rejects missing or impossible RAM counters', () => {
@@ -122,10 +132,21 @@ test('Vetro monitor parser rejects missing or impossible RAM counters', () => {
 test('system snapshot uses Vetro RAM figures when the local bridge responds', async () => {
     const { SystemInfo, requests } = loadSystemInfo({
         ok: true,
-        memory: {
-            totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3,
-            swapTotalBytes: 1024 ** 3, swapFreeBytes: 512 * 1024 ** 2,
-            zram: { logicalBytes: 512 * 1024 ** 2, compressedBytes: 256 * 1024 ** 2, physicalBytes: 128 * 1024 ** 2 }
+        resources: {
+            memory: {
+                totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3,
+                swap: { totalBytes: 1024 ** 3, freeBytes: 512 * 1024 ** 2 }
+            },
+            zram: { logicalBytes: 512 * 1024 ** 2, compressedBytes: 256 * 1024 ** 2, physicalBytes: 128 * 1024 ** 2 },
+            cpuPercent: 47,
+            cores: [{ name: 'CPU0', percent: 47 }, { name: 'CPU1', percent: 43 }],
+            coreCount: 4,
+            frequencyMHz: 1600,
+            temperatureC: 68,
+            loadAverage: [37.33, 37.37, 29.39],
+            storage: { totalBytes: 4 * 1024 ** 3, usedBytes: 3 * 1024 ** 3, availableBytes: 1024 ** 3, usedPercent: 74, mount: '/opt' },
+            network: [{ name: 'eth0', rxPerSecond: 52 * 1024, txPerSecond: 8 * 1024 }],
+            uptimeSeconds: 1440
         }
     });
     const snapshot = await SystemInfo.snapshot();
@@ -134,17 +155,21 @@ test('system snapshot uses Vetro RAM figures when the local bridge responds', as
     assert.equal(snapshot.vetroMemory.usedBytes, 3 * 1024 ** 3);
     assert.equal(snapshot.vetroResources.swap.usedBytes, 512 * 1024 ** 2);
     assert.equal(snapshot.vetroResources.zram.physicalBytes, 128 * 1024 ** 2);
+    assert.equal(snapshot.vetroResources.temperatureC, 68);
+    assert.equal(snapshot.vetroResources.coreCount, 4);
+    assert.equal(snapshot.vetroResources.frequencyMHz, 1600);
+    assert.equal(snapshot.vetroResources.network[0].name, 'eth0');
     assert.equal(requests[0].method, 'GET');
-    assert.equal(requests[0].url, 'http://127.0.0.1:8123/memory');
+    assert.equal(requests[0].url, 'http://127.0.0.1:8123/resources');
 });
 
 test('system snapshot passes a saved custom Vetro port to the local bridge', async () => {
     const { SystemInfo, requests } = loadSystemInfo({
         ok: true,
-        memory: { totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3 }
+        resources: { memory: { totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3 } }
     }, 'NORMAL', 9005);
     await SystemInfo.snapshot();
-    assert.equal(requests[0].url, 'http://127.0.0.1:8123/memory?port=9005');
+    assert.equal(requests[0].url, 'http://127.0.0.1:8123/resources?port=9005');
 });
 
 test('system snapshot logs a Vetro monitor failure reason from the local service', async () => {

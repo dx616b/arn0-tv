@@ -1,4 +1,4 @@
-/* On-demand CPU, memory, swap, ZRAM and storage details for Settings → System. */
+/* On-demand CPU, temperature, memory, swap, ZRAM, storage and network details for Settings → System. */
 (function () {
     'use strict';
 
@@ -20,45 +20,95 @@
         values.appendChild(el('p', 'setting-note muted', text));
     }
 
+    function rate(bytes) {
+        if (typeof bytes !== 'number' || !isFinite(bytes) || bytes < 0) return 'N/A';
+        if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MiB/s';
+        if (bytes >= 1024) return Math.round(bytes / 1024) + ' KiB/s';
+        return Math.round(bytes) + ' B/s';
+    }
+
+    function uptime(seconds) {
+        if (typeof seconds !== 'number' || !isFinite(seconds) || seconds < 0) return 'N/A';
+        var hours = seconds / 3600;
+        return hours >= 24 ? Math.floor(hours / 24) + ' d · ' + Math.floor(hours % 24) + ' h'
+            : hours.toFixed(1) + ' h';
+    }
+
     function render(snap) {
         values.innerHTML = '';
         var block = el('div', 'setting-block');
         block.appendChild(el('h2', '', 'TV resources'));
 
-        var cpu = snap.cpu && snap.cpu.ok && snap.cpu.value && typeof snap.cpu.value.load === 'number'
+        var vetro = snap.vetroResources || {};
+        var tizenCpu = snap.cpu && snap.cpu.ok && snap.cpu.value && typeof snap.cpu.value.load === 'number'
             ? SystemInfo.pct(snap.cpu.value.load) : 'N/A';
+        var cpu = typeof vetro.cpuPercent === 'number' ? Math.round(vetro.cpuPercent) + '%' : tizenCpu;
         block.appendChild(item('CPU load', cpu));
+
+        var cpuDetails = [];
+        if (vetro.coreCount) cpuDetails.push(vetro.coreCount + ' cores');
+        if (typeof vetro.frequencyMHz === 'number') cpuDetails.push(Math.round(vetro.frequencyMHz).toLocaleString() + ' MHz');
+        if (cpuDetails.length) block.appendChild(item('CPU', cpuDetails.join(' · ')));
+        if (vetro.cores && vetro.cores.length) {
+            block.appendChild(item('CPU by core', vetro.cores.map(function (core) {
+                return core.name + ' ' + (typeof core.percent === 'number' ? Math.round(core.percent) + '%' : 'N/A');
+            }).join(' · ')));
+        }
+        block.appendChild(item('Temperature', typeof vetro.temperatureC === 'number'
+            ? Math.round(vetro.temperatureC) + ' °C' : 'N/A'));
 
         var memoryStatus = snap.memory && snap.memory.ok && snap.memory.value && snap.memory.value.status;
         var ram = snap.vetroMemory
             ? SystemInfo.gbPair(snap.vetroMemory.usedBytes, snap.vetroMemory.totalBytes)
             : (memoryStatus ? memoryStatus.charAt(0) + memoryStatus.slice(1).toLowerCase() : 'N/A');
         block.appendChild(item('Memory', ram));
+        if (snap.vetroMemory) block.appendChild(item('RAM available', SystemInfo.bytes(snap.vetroMemory.availableBytes)));
 
-        if (snap.vetroMemory) {
-            block.appendChild(item('RAM available', SystemInfo.bytes(snap.vetroMemory.availableBytes)));
-        }
-
-        var swap = snap.vetroResources && snap.vetroResources.swap;
+        var swap = vetro.swap;
         var swapValue = !swap ? 'N/A' : (swap.totalBytes === 0 ? 'Off' : SystemInfo.gbPair(swap.usedBytes, swap.totalBytes));
         block.appendChild(item('Swap', swapValue));
 
-        var zram = snap.vetroResources && snap.vetroResources.zram;
+        var zram = vetro.zram;
         var zramValue = zram
             ? SystemInfo.bytes(zram.physicalBytes) + ' physical · ' + SystemInfo.bytes(zram.logicalBytes) + ' logical'
             : 'N/A';
         block.appendChild(item('ZRAM', zramValue));
 
-        var units = snap.storage && snap.storage.ok && snap.storage.value && snap.storage.value.units || [];
-        var unit = units[0];
-        var hasStorage = unit && typeof unit.capacity === 'number' && typeof unit.availableCapacity === 'number'
-            && unit.capacity > 0;
-        block.appendChild(item('Storage', hasStorage
-            ? SystemInfo.gbPair(unit.capacity - unit.availableCapacity, unit.capacity)
-            : 'N/A'));
+        var storage = vetro.storage;
+        if (storage) {
+            var storageValue = SystemInfo.bytes(storage.availableBytes) + ' free';
+            if (storage.mount) storageValue += ' · ' + storage.mount;
+            if (typeof storage.usedPercent === 'number') storageValue += ' · ' + Math.round(storage.usedPercent) + '% used';
+            block.appendChild(item('Storage', storageValue));
+        } else {
+            var units = snap.storage && snap.storage.ok && snap.storage.value && snap.storage.value.units || [];
+            var unit = units[0];
+            var hasStorage = unit && typeof unit.capacity === 'number' && typeof unit.availableCapacity === 'number'
+                && unit.capacity > 0;
+            block.appendChild(item('Storage', hasStorage
+                ? SystemInfo.gbPair(unit.capacity - unit.availableCapacity, unit.capacity)
+                : 'N/A'));
+        }
+
+        var network = vetro.network || [];
+        if (network.length) {
+            var rxValues = network.filter(function (entry) { return typeof entry.rxPerSecond === 'number'; });
+            var txValues = network.filter(function (entry) { return typeof entry.txPerSecond === 'number'; });
+            var rx = rxValues.reduce(function (sum, entry) { return sum + entry.rxPerSecond; }, 0);
+            var tx = txValues.reduce(function (sum, entry) { return sum + entry.txPerSecond; }, 0);
+            block.appendChild(item('Network · down/up',
+                (rxValues.length ? rate(rx) : 'N/A') + ' / ' + (txValues.length ? rate(tx) : 'N/A')));
+            block.appendChild(item('Interfaces', network.map(function (entry) { return entry.name; }).join(' · ')));
+        }
+        if (vetro.loadAverage) {
+            block.appendChild(item('Load average · 1/5/15 min', vetro.loadAverage.map(function (value) {
+                return value.toFixed(2);
+            }).join(' / ')));
+        }
+        if (typeof vetro.uptimeSeconds === 'number') block.appendChild(item('Uptime', uptime(vetro.uptimeSeconds)));
 
         values.appendChild(block);
-        addNote('Vetro supplies RAM, swap and ZRAM when reachable. The TV memory status is the RAM fallback.');
+        addNote('Vetro supplies detailed metrics when reachable. The TV memory status is the RAM fallback.');
         addNote('Updated ' + new Date().toLocaleTimeString());
     }
 

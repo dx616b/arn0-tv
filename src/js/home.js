@@ -2880,7 +2880,10 @@
 
     function renderSystemStats(snap) {
         var cpu = snap.cpu;
-        var cpuLoad = (cpu.ok && cpu.value && typeof cpu.value.load === 'number') ? cpu.value.load : null;
+        var vetroCpuLoad = snap.vetroResources && typeof snap.vetroResources.cpuPercent === 'number'
+            ? snap.vetroResources.cpuPercent / 100 : null;
+        var cpuLoad = vetroCpuLoad != null ? vetroCpuLoad
+            : ((cpu.ok && cpu.value && typeof cpu.value.load === 'number') ? cpu.value.load : null);
         setSysItem($('home-sys-cpu'), cpuLoad, 'CPU', cpuLoad != null ? SystemInfo.pct(cpuLoad) : 'n/a');
 
         var mem = snap.memory;

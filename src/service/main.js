@@ -78,7 +78,7 @@ var server = http.createServer(function (req, res) {
         return;
     }
     var parsed = url.parse(String(req.url || ''), true);
-    if (parsed.pathname !== '/memory') {
+    if (parsed.pathname !== '/resources') {
         json(res, 404, { ok: false }, origin);
         return;
     }
@@ -89,7 +89,7 @@ var server = http.createServer(function (req, res) {
     }
     memory(port, function (result) {
         json(res, 200, result.value
-            ? { ok: true, memory: result.value }
+            ? { ok: true, resources: result.value }
             : { ok: false, reason: result.reason || 'unavailable' }, origin);
     });
 });
