@@ -1326,7 +1326,7 @@
         return 'radio';
     }
 
-    var RADIO_PROVIDER_LABEL = { radio: 'Radio Record', somafm: 'SomaFM', custom: 'Your list', favourites: 'Favourites' };
+    var RADIO_PROVIDER_LABEL = { radio: 'Radio Record', somafm: 'SomaFM', custom: 'Custom streams', favourites: 'Saved favourites' };
 
     // Radio entries for the Settings-style lists: Radio Record, SomaFM, Your list, Favourites.
     // Only entries that have something to play are listed.
@@ -1353,9 +1353,23 @@
     }
 
     function radioNavOptions() {
-        return [{ nav: 'all', label: 'All channels' }].concat(radioProviderList().map(function (x) {
+        return [{ nav: 'all', label: 'All radio sources' }].concat(radioProviderList().map(function (x) {
             return { nav: navForProvider(x.key), label: x.label };
         }));
+    }
+
+    function nextRadioItemLabel() {
+        var list = navItems();
+        if (!list.length) return '';
+        var item = list[RadioPlan.nextIndex(list, prefs().radioId)];
+        if (!item) return '';
+        if (item.station) {
+            var provider = RADIO_PROVIDER_LABEL[providerOf(item.station.id)] || 'Radio';
+            return provider + ' · ' + (item.station.title || 'Station');
+        }
+        if (item.soma) return 'SomaFM · ' + (item.soma.title || 'Channel');
+        if (item.playlist) return 'Playlist · ' + (item.playlist.name || 'Navidrome');
+        return '';
     }
 
     function currentRadioNav() {
@@ -1395,6 +1409,7 @@
         isCurrentFavourite: isCurrentFavourite,
         radioProviderList: radioProviderList,
         radioNavOptions: radioNavOptions,
+        nextRadioItemLabel: nextRadioItemLabel,
         currentRadioNav: currentRadioNav,
         selectRadioNav: selectRadioNav,
         isRadio: isRadio,

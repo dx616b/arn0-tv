@@ -94,8 +94,8 @@
     function playLevel() {
         var c = cfg();
         var level = c.volume * (selectedVolume().scale || 1);
-        // Duck nav clicks while Subsonic ambient music is audible.
-        if (window.Music && Music.isPlaying()) level = Math.min(level, 0.03);
+        // Keep navigation clicks quieter than music, but still audible over a playing stream.
+        if (window.Music && Music.isPlaying()) level = Math.min(level, 0.05);
         return level;
     }
 

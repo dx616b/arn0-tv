@@ -15,9 +15,8 @@
             body: [
                 'Home has a top bar for the clock, weather, music controls, and Settings. Below it are the ' +
                     'Apps row and an optional lower shelf.',
-                'Settings → Home & Appearance → Apps row hides or restores the Apps row. Hiding it leaves an empty space; ' +
-                    'the lower shelf does not move up. Shelf labels hides the “Apps” and lower-shelf headings ' +
-                    'without moving either row.',
+                'Settings → Home & Appearance → Apps row hides or restores Apps. When hidden, Clock and Weather move down ' +
+                    'while the lower shelf stays put. Shelf labels hides the shelf headings without moving either row.',
                 'Use Settings → Home & Appearance → Lower shelf to show Consoles, Quick picks, or no lower shelf.',
                 'Hold OK on an app, console, or Quick pick to pick it up. Use ◀▶ to move it, then OK or Back ' +
                     'to place it. ▼ removes it from Home. ▲ moves an app or console to the other row; for consoles it ' +
