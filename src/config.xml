@@ -22,13 +22,6 @@
     <access origin="*" subdomains="true"/>
     <access origin="http://127.0.0.1:8123" subdomains="false"/>
 
-    <!-- Loopback-only, read-only bridge to Vetro's local RAM monitor; no shell or LAN listener. -->
-    <tizen:service id="arn0tv.resources" auto-restart="true" on-boot="true">
-        <tizen:content src="service/main.js"/>
-        <tizen:name>Arn0+ Resource Bridge</tizen:name>
-        <tizen:description>Read-only local resource monitor bridge.</tizen:description>
-    </tizen:service>
-
     <!-- Lets the TV start the app in the background at power-on so opening it is faster -->
     <tizen:metadata key="http://samsung.com/tv/metadata/prelaunch.support" value="true"/>
 
@@ -36,6 +29,14 @@
          forces a cold activate on many Home presses; platform app_launcher then times out
          near ~5s when resume hangs. JS must still gate network/decode on document.hidden. -->
     <tizen:profile name="tv-samsung"/>
+
+    <!-- Loopback-only, read-only bridge to Vetro's local RAM monitor; no shell or LAN listener. -->
+    <tizen:service id="arn0tv.resources" auto-restart="true" on-boot="true">
+        <tizen:content src="service/main.js"/>
+        <tizen:name>Arn0+ Resource Bridge</tizen:name>
+        <tizen:description>Read-only local resource monitor bridge.</tizen:description>
+    </tizen:service>
+
     <tizen:setting screen-orientation="landscape" context-menu="disable"
                    background-support="enable" encryption="disable"
                    install-location="auto" hwkey-event="enable"/>
