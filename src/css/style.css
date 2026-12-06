@@ -242,6 +242,7 @@ html.tiles-compact #home.header-pair .clock {
    Settings and the lower shelf in their normal positions. */
 #home.home-apps-hidden {
     --apps-hidden-clock-drop: 120px;
+    --apps-hidden-music-drop: 64px;
 }
 
 #home.home-apps-hidden .clock {
@@ -250,6 +251,10 @@ html.tiles-compact #home.header-pair .clock {
 
 #home.home-apps-hidden.header-pair .clock {
     top: calc(140px + var(--apps-hidden-clock-drop));
+}
+
+#home.home-apps-hidden .music-bar {
+    top: calc(52px + var(--apps-hidden-music-drop));
 }
 
 /* Transparent wrapper: weather participates in the clock row; music is positioned independently. */
