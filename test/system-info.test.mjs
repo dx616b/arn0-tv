@@ -10,6 +10,7 @@ const systemInfoSource = readFileSync(new URL('../src/js/system-info.js', import
 
 function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL') {
     const requests = [];
+    const logs = [];
     function FakeXHR() {
         this.status = 0;
         this.responseText = '';
@@ -40,9 +41,9 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL') {
         window,
         tizen,
         XMLHttpRequest: FakeXHR,
-        DevLog: { errorText: (error) => String(error) }
+        DevLog: { errorText: (error) => String(error), log: (message) => logs.push(message) }
     });
-    return { SystemInfo: window.SystemInfo, requests };
+    return { SystemInfo: window.SystemInfo, requests, logs };
 }
 
 test('Vetro monitor parser returns only validated total and available RAM', () => {
@@ -74,9 +75,18 @@ test('system snapshot uses Vetro RAM figures when the local bridge responds', as
     assert.equal(requests[0].url, 'http://127.0.0.1:8123/memory');
 });
 
-test('system snapshot keeps the TV memory status when Vetro is unavailable', async () => {
-    const { SystemInfo } = loadSystemInfo(null, 'WARNING');
+test('system snapshot logs a Vetro monitor failure reason from the local service', async () => {
+    const { SystemInfo, logs } = loadSystemInfo({ ok: false, reason: 'http-503' }, 'NORMAL');
+    const snapshot = await SystemInfo.snapshot();
+    assert.equal(snapshot.vetroMemory, null);
+    assert.equal(snapshot.memory.value.status, 'NORMAL');
+    assert.equal(logs[0], 'Vetro RAM bridge: http-503');
+});
+
+test('system snapshot keeps the TV memory status and logs when Vetro is unavailable', async () => {
+    const { SystemInfo, logs } = loadSystemInfo(null, 'WARNING');
     const snapshot = await SystemInfo.snapshot();
     assert.equal(snapshot.vetroMemory, null);
     assert.equal(snapshot.memory.value.status, 'WARNING');
+    assert.equal(logs[0], 'Vetro RAM bridge: local-service-unreachable');
 });

@@ -26,14 +26,14 @@ function request(callback) {
     var requestHandle = null;
     var timer = setTimeout(function () {
         if (requestHandle) requestHandle.abort();
-        finish(null);
+        finish(null, 'timeout');
     }, REQUEST_TIMEOUT_MS);
 
-    function finish(value) {
+    function finish(value, reason) {
         if (finished) return;
         finished = true;
         clearTimeout(timer);
-        callback(value);
+        callback(value, reason || null);
     }
 
     try {
@@ -45,7 +45,7 @@ function request(callback) {
         }, function (response) {
             if (response.statusCode !== 200) {
                 response.resume();
-                finish(null);
+                finish(null, 'http-' + response.statusCode);
                 return;
             }
             response.setEncoding('utf8');
@@ -55,17 +55,18 @@ function request(callback) {
                 body += chunk;
                 if (body.length > MAX_BODY_CHARS) {
                     requestHandle.abort();
-                    finish(null);
+                    finish(null, 'response-too-large');
                 }
             });
             response.on('end', function () {
-                finish(parseMonitor(body));
+                var value = parseMonitor(body);
+                finish(value, value ? null : 'invalid-response');
             });
-            response.on('error', function () { finish(null); });
+            response.on('error', function () { finish(null, 'response-error'); });
         });
-        requestHandle.on('error', function () { finish(null); });
+        requestHandle.on('error', function () { finish(null, 'unreachable'); });
     } catch (e) {
-        finish(null);
+        finish(null, 'request-error');
     }
 }
 

@@ -60,6 +60,16 @@
         };
     }
 
+    var vetroBridgeIssueLogged = false;
+
+    function logVetroBridgeIssue(reason) {
+        if (vetroBridgeIssueLogged) return;
+        vetroBridgeIssueLogged = true;
+        if (!DevLog || typeof DevLog.log !== 'function') return;
+        var safeReason = String(reason || 'unavailable').replace(/[^a-z0-9-]/gi, '').slice(0, 32) || 'unavailable';
+        DevLog.log('Vetro RAM bridge: ' + safeReason);
+    }
+
     // The browser widget cannot read Vetro's monitor route directly (its local API intentionally
     // rejects opaque-origin pages). The packaged Tizen service is a loopback-only read-only bridge.
     function getVetroMemory() {
@@ -70,14 +80,26 @@
                 xhr.open('GET', 'http://127.0.0.1:8123/memory', true);
                 xhr.timeout = 2000;
                 xhr.onload = function () {
-                    if (xhr.status < 200 || xhr.status >= 300) { resolve(null); return; }
-                    try { resolve(parseVetroMemory(JSON.parse(xhr.responseText || ''))); }
-                    catch (e) { resolve(null); }
+                    if (xhr.status < 200 || xhr.status >= 300) {
+                        logVetroBridgeIssue('local-http-' + xhr.status);
+                        resolve(null);
+                        return;
+                    }
+                    try {
+                        var payload = JSON.parse(xhr.responseText || '');
+                        var memory = parseVetroMemory(payload);
+                        if (!memory) logVetroBridgeIssue(payload && payload.reason ? payload.reason : 'invalid-response');
+                        resolve(memory);
+                    } catch (e) {
+                        logVetroBridgeIssue('invalid-json');
+                        resolve(null);
+                    }
                 };
-                xhr.onerror = function () { resolve(null); };
-                xhr.ontimeout = function () { resolve(null); };
+                xhr.onerror = function () { logVetroBridgeIssue('local-service-unreachable'); resolve(null); };
+                xhr.ontimeout = function () { logVetroBridgeIssue('local-service-timeout'); resolve(null); };
                 xhr.send();
             } catch (e) {
+                logVetroBridgeIssue('local-request-error');
                 resolve(null);
             }
         });

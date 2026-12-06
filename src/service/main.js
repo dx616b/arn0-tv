@@ -4,21 +4,21 @@ var http = require('http');
 var VetroMemory = require('./vetro-memory.js');
 var PORT = 8123;
 var CACHE_MS = 5000;
-var cache = { at: 0, value: null };
+var cache = { at: 0, value: null, reason: null };
 var pending = false;
 var waiters = [];
 
-function deliver(value) {
-    cache = { at: Date.now(), value: value };
+function deliver(value, reason) {
+    cache = { at: Date.now(), value: value, reason: reason || null };
     pending = false;
     var callbacks = waiters;
     waiters = [];
-    callbacks.forEach(function (callback) { callback(value); });
+    callbacks.forEach(function (callback) { callback(cache); });
 }
 
 function memory(callback) {
     if (cache.at && Date.now() - cache.at < CACHE_MS) {
-        callback(cache.value);
+        callback(cache);
         return;
     }
     waiters.push(callback);
@@ -79,8 +79,10 @@ var server = http.createServer(function (req, res) {
         json(res, 404, { ok: false }, origin);
         return;
     }
-    memory(function (value) {
-        json(res, 200, value ? { ok: true, memory: value } : { ok: false }, origin);
+    memory(function (result) {
+        json(res, 200, result.value
+            ? { ok: true, memory: result.value }
+            : { ok: false, reason: result.reason || 'unavailable' }, origin);
     });
 });
 
