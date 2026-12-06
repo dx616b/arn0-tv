@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.10
+
+### Home
+- When the Apps row is hidden, Clock and Weather move lower and Music shifts slightly down while resource usage, Settings, and the lower shelf stay in place
+
+### Music
+- Radio settings show the next provider and item, and explain the selected cycle order; navigation clicks remain audible while music plays
+
+### Settings
+- Shorter, clearer descriptions across Home, Appearance, Weather, Background, and Music settings
+
+### Docs
+- Refresh README screenshots, settings guide, and remote navigation instructions
+
 ## 0.9.9
 
 ### Home
