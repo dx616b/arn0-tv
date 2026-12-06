@@ -197,6 +197,17 @@
     panels.appendChild(cpuPanel);
     panels.appendChild(memoryPanel);
 
+    function sourceNote(snap) {
+        if (snap.vetroResources) return 'Source: Vetro. TV readings fill any unavailable fields.';
+        var reason = String(snap.vetroError || 'unavailable').replace(/[^a-z0-9-]/gi, '').slice(0, 64);
+        var message = 'Vetro unavailable';
+        if (/^service-/.test(reason)) message = 'Resource bridge could not start';
+        else if (reason === 'local-service-unreachable') message = 'Resource bridge is not reachable on port 8123';
+        else if (reason === 'local-service-timeout') message = 'Resource bridge request timed out';
+        else if (reason === 'discovery-timeout') message = 'Vetro port discovery timed out';
+        return 'Source: TV fallback. ' + message + ' (' + reason + ').';
+    }
+
     function render(snap) {
         var vetro = snap.vetroResources || {};
         var tizenCpu = snap.cpu && snap.cpu.ok && snap.cpu.value && typeof snap.cpu.value.load === 'number'
@@ -270,7 +281,7 @@
             ? SystemInfo.bytes(swap.freeBytes) + ' / ' + SystemInfo.bytes(swap.totalBytes)
             : (swap ? 'Off' : 'N/A'));
 
-        setText(note, 'Vetro supplies detailed metrics when reachable. The TV memory status is the RAM fallback.');
+        setText(note, sourceNote(snap));
         setText(updated, (live ? 'Live updates on' : 'Live updates off') + ' · Last sample · ' + new Date().toLocaleTimeString());
     }
 
@@ -289,6 +300,7 @@
             return;
         }
         requestPending = true;
+        setText(note, 'Connecting to the Vetro resource bridge…');
         var requestRevision = revision;
         SystemInfo.snapshot({ includeVetro: true, forceVetro: force === true }).then(function (snap) {
             if (requestRevision !== revision || !pageActive || !UI.isVisible('system-info')) return;
@@ -349,7 +361,7 @@
     UI.register('system-info', {
         el: $('system-info'),
         wrap: false,
-        rows: function () { return [[portRow], [refreshRow]]; },
+        rows: function () { return [[refreshRow, portRow]]; },
         onFocus: function () { UI.refreshHints(); },
         onShow: function () {
             stopLive();
@@ -365,7 +377,7 @@
             else startLive();
         },
         onKey: function (key) {
-            if (key === KEY.LEFT) {
+            if (key === KEY.LEFT && UI.atRowStart()) {
                 UI.back();
                 return true;
             }
@@ -374,7 +386,7 @@
         hints: function () {
             var focused = document.querySelector('#system-info .focused');
             var isPort = focused && focused._item && focused._item.kind === 'resource-port';
-            return [['OK', isPort ? 'Set port' : 'Start / Stop'], ['◀', 'Back']];
+            return [['OK', isPort ? 'Set port' : 'Start / Stop'], ['◀', isPort ? 'Start / Stop' : 'Back']];
         }
     });
     document.addEventListener('visibilitychange', function () {
