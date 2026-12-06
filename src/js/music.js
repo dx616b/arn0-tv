@@ -1326,7 +1326,7 @@
         return 'radio';
     }
 
-    var RADIO_PROVIDER_LABEL = { radio: 'Radio Record', somafm: 'SomaFM', custom: 'Your list', favourites: 'Favourites' };
+    var RADIO_PROVIDER_LABEL = { radio: 'Radio Record', somafm: 'SomaFM', custom: 'Custom streams', favourites: 'Saved favourites' };
 
     // Radio entries for the Settings-style lists: Radio Record, SomaFM, Your list, Favourites.
     // Only entries that have something to play are listed.
@@ -1353,7 +1353,7 @@
     }
 
     function radioNavOptions() {
-        return [{ nav: 'all', label: 'All channels' }].concat(radioProviderList().map(function (x) {
+        return [{ nav: 'all', label: 'All radio sources' }].concat(radioProviderList().map(function (x) {
             return { nav: navForProvider(x.key), label: x.label };
         }));
     }

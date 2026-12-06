@@ -135,13 +135,13 @@
     // Shared for Radio and Navidrome — Favourites mixes stations and playlists.
     function appendNextGoesThrough(body, p) {
         var nextBlock = el('div', 'setting-block');
-        nextBlock.appendChild(el('h2', '', 'Next goes through'));
+        nextBlock.appendChild(el('h2', '', 'Radio Next/Previous list'));
         var navChips = el('div', 'chips wrap');
         Music.radioNavOptions().forEach(function (o) {
             navChips.appendChild(chip(o.label, (p.radioNav || 'all') === o.nav, { kind: 'radioNav', value: o.nav }));
         });
         nextBlock.appendChild(navChips);
-        nextBlock.appendChild(note('Which list Next and Previous step through.'));
+        nextBlock.appendChild(note('Used while Radio is playing. Navidrome Next/Previous advances tracks.'));
         body.appendChild(nextBlock);
     }
 
