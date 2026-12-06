@@ -45,52 +45,6 @@
         return enabled + ' enabled';
     }
 
-    function vetroPort() {
-        var value = Number(Prefs.get().appearance.vetroPort);
-        return isFinite(value) && Math.floor(value) === value && value >= 1024 && value <= 65535 ? value : 0;
-    }
-
-    function saveVetroPort(value) {
-        Prefs.get().appearance.vetroPort = value;
-        if (!Prefs.save()) {
-            UI.toast('Could not save Vetro port');
-            return;
-        }
-        UI.toast(value ? 'Vetro port saved' : 'Vetro port set to Auto');
-        if (window.Home && Home.updateSystemStats) Home.updateSystemStats();
-        render();
-        UI.refresh();
-    }
-
-    function editVetroPort() {
-        var current = vetroPort();
-        UI.menu('Vetro service port', [
-            {
-                label: 'Auto',
-                current: current === 0,
-                run: function () { saveVetroPort(0); }
-            },
-            {
-                label: current ? 'Custom port · ' + current : 'Custom port…',
-                current: current !== 0,
-                run: function () {
-                    SettingsCore.rename(current ? String(current) : '', function (value) {
-                        if (!/^\d{1,5}$/.test(value)) {
-                            UI.toast('Enter a port from 1024 to 65535');
-                            return;
-                        }
-                        var port = Number(value);
-                        if (port < 1024 || port > 65535) {
-                            UI.toast('Enter a port from 1024 to 65535');
-                            return;
-                        }
-                        saveVetroPort(port);
-                    }, { title: 'Vetro port · 1024–65535', maxLength: 5 });
-                }
-            }
-        ], { detail: 'Auto checks common Vetro ports. Set the custom port shown by Vetro if needed.' });
-    }
-
     function render() {
         var list = $('home-layout-list');
         if (!list) return;
@@ -111,11 +65,6 @@
             if (index === moveIndex) row.classList.add('moving');
             list.appendChild(row);
         });
-        var portRow = el('li', 'setting-row setting-row-action');
-        portRow.appendChild(el('span', 'setting-label', 'Vetro port'));
-        portRow.appendChild(el('span', 'setting-value', vetroPort() ? String(vetroPort()) : 'Auto'));
-        portRow._item = { kind: 'home-layout-vetro-port' };
-        list.appendChild(portRow);
     }
 
     function applyLayout(changedKey) {
@@ -206,11 +155,6 @@
                         if (window.Sound) Sound.play('ok');
                         return true;
                     }
-                    if (item.kind === 'home-layout-vetro-port') {
-                        editVetroPort();
-                        holdFired = true;
-                        return true;
-                    }
                     if (item.key === 'music' || item.key === 'resources') {
                         toggleVisible(item);
                         holdFired = true;
@@ -244,9 +188,7 @@
                 if (moveIndex >= 0) return [['▲▼', 'Move'], ['OK / Back', 'Drop']];
                 var focused = document.querySelector('#home-layout .focused');
                 var item = focused && focused._item;
-                var hints = item && item.kind === 'home-layout-vetro-port'
-                    ? [['OK', 'Change']]
-                    : [['OK', 'Enable / Disable']];
+                var hints = [['OK', 'Enable / Disable']];
                 if (item && (item.key === 'clock' || item.key === 'weather')) hints.push(['Hold OK', 'Move']);
                 hints.push(['◀', 'Back']);
                 return hints;

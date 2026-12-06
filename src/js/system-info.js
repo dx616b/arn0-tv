@@ -1,7 +1,7 @@
 /*
- * Shared TV resource access for the optional Home strip. Tizen supplies CPU load, coarse memory
- * status and real storage capacity. A small local service can also read Vetro's RAM totals; when
- * unavailable, the UI falls back to Tizen's status (or N/A), never a guessed byte count.
+ * Shared TV resource access. Home uses only lightweight Tizen readings; the resource details page
+ * explicitly requests the local Vetro bridge for exact RAM totals and additional monitor metrics.
+ * When Vetro is unavailable, memory falls back to Tizen's status (or N/A), never guessed bytes.
  */
 (function () {
     'use strict';
@@ -188,10 +188,12 @@
         });
     }
 
-    // CPU / coarse memory status / storage come from Tizen; Vetro adds RAM totals, swap and ZRAM.
+    // CPU / coarse memory status / storage come from Tizen. Vetro is queried only by explicit callers.
     function snapshot(options) {
         options = options || {};
-        return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE'), getVetroResources(options.forceVetro === true)]).then(function (res) {
+        var vetro = options.includeVetro === true
+            ? getVetroResources(options.forceVetro === true) : Promise.resolve(null);
+        return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE'), vetro]).then(function (res) {
             var vetroResources = res[3];
             return {
                 cpu: res[0], memory: res[1], storage: res[2],

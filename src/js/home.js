@@ -2825,8 +2825,8 @@
     }
 
     // ---------- Optional Home display: CPU / memory / storage, one line top-right of Home.
-    // RAM bytes come from Vetro when available; the Tizen memory status is the fallback.
-    var SYS_REFRESH_MS = 4000;
+    // Home uses only the TV's lightweight Tizen readings; detailed Vetro polling stays on-demand in System.
+    var SYS_REFRESH_MS = 5000;
 
     function systemStatsOn() {
         return !!(Prefs.get().appearance && Prefs.get().appearance.showSystem);
@@ -2847,7 +2847,6 @@
     }
 
     var sysUnavailableLogged = false;
-    var sysMemorySourceLogged = null;
 
     // Match both player edges to the resource content: the controls share the left inset,
     // while the music text ends at the final Storage glyph, not its reserved value width.
@@ -2880,24 +2879,13 @@
 
     function renderSystemStats(snap) {
         var cpu = snap.cpu;
-        var vetroCpuLoad = snap.vetroResources && typeof snap.vetroResources.cpuPercent === 'number'
-            ? snap.vetroResources.cpuPercent / 100 : null;
-        var cpuLoad = vetroCpuLoad != null ? vetroCpuLoad
-            : ((cpu.ok && cpu.value && typeof cpu.value.load === 'number') ? cpu.value.load : null);
+        var cpuLoad = (cpu.ok && cpu.value && typeof cpu.value.load === 'number') ? cpu.value.load : null;
         setSysItem($('home-sys-cpu'), cpuLoad, 'CPU', cpuLoad != null ? SystemInfo.pct(cpuLoad) : 'n/a');
 
         var mem = snap.memory;
         var status = mem.ok && mem.value && mem.value.status;
         var memLevel = status === 'CRITICAL' ? 1 : (status === 'WARNING' ? 0.7 : (status ? 0 : null));
-        var vetroMemory = snap.vetroMemory;
-        var memorySource = vetroMemory ? 'Vetro monitor' : (status ? 'TV status' : 'unavailable');
-        if (memorySource !== sysMemorySourceLogged) {
-            sysMemorySourceLogged = memorySource;
-            DevLog.log('Home memory source: ' + memorySource);
-        }
-        var memoryValue = vetroMemory
-            ? SystemInfo.gbPair(vetroMemory.usedBytes, vetroMemory.totalBytes)
-            : (status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'N/A');
+        var memoryValue = status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'N/A';
         setSysItem($('home-sys-mem'), memLevel, 'Memory', memoryValue);
 
         var units = (snap.storage.ok && snap.storage.value && snap.storage.value.units) || [];

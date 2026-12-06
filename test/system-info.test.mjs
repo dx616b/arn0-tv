@@ -149,7 +149,7 @@ test('system snapshot uses Vetro RAM figures when the local bridge responds', as
             uptimeSeconds: 1440
         }
     });
-    const snapshot = await SystemInfo.snapshot();
+    const snapshot = await SystemInfo.snapshot({ includeVetro: true });
     assert.equal(snapshot.vetroMemory.totalBytes, 4 * 1024 ** 3);
     assert.equal(snapshot.vetroMemory.availableBytes, 1024 ** 3);
     assert.equal(snapshot.vetroMemory.usedBytes, 3 * 1024 ** 3);
@@ -169,13 +169,24 @@ test('system snapshot passes a saved custom Vetro port to the local bridge', asy
         ok: true,
         resources: { memory: { totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3 } }
     }, 'NORMAL', 9005);
-    await SystemInfo.snapshot({ forceVetro: true });
+    await SystemInfo.snapshot({ includeVetro: true, forceVetro: true });
     assert.equal(requests[0].url, 'http://127.0.0.1:8123/resources?port=9005&force=1');
+});
+
+test('default snapshot uses the TV readings without polling Vetro', async () => {
+    const { SystemInfo, requests } = loadSystemInfo({
+        ok: true,
+        resources: { memory: { totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3 } }
+    });
+    const snapshot = await SystemInfo.snapshot();
+    assert.equal(snapshot.memory.value.status, 'NORMAL');
+    assert.equal(snapshot.vetroMemory, null);
+    assert.equal(requests.length, 0);
 });
 
 test('system snapshot logs a Vetro monitor failure reason from the local service', async () => {
     const { SystemInfo, logs } = loadSystemInfo({ ok: false, reason: 'http-503' }, 'NORMAL');
-    const snapshot = await SystemInfo.snapshot();
+    const snapshot = await SystemInfo.snapshot({ includeVetro: true });
     assert.equal(snapshot.vetroMemory, null);
     assert.equal(snapshot.memory.value.status, 'NORMAL');
     assert.equal(logs[0], 'Vetro RAM bridge: http-503');
@@ -183,7 +194,7 @@ test('system snapshot logs a Vetro monitor failure reason from the local service
 
 test('system snapshot keeps the TV memory status and logs when Vetro is unavailable', async () => {
     const { SystemInfo, logs } = loadSystemInfo(null, 'WARNING');
-    const snapshot = await SystemInfo.snapshot();
+    const snapshot = await SystemInfo.snapshot({ includeVetro: true });
     assert.equal(snapshot.vetroMemory, null);
     assert.equal(snapshot.memory.value.status, 'WARNING');
     assert.equal(logs[0], 'Vetro RAM bridge: local-service-unreachable');

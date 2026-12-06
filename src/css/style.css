@@ -1928,6 +1928,36 @@ html.tiles-compact .quick-home-badge {
     letter-spacing: -0.5px;
 }
 
+#system-info .page-head {
+    align-items: center;
+}
+
+#system-info-port {
+    width: 300px;
+    min-height: 56px;
+    margin: 0;
+    padding: 8px 18px;
+    border-radius: 14px;
+    font-size: 22px;
+    color: var(--fg);
+    background: rgba(35, 57, 84, 0.72);
+    box-shadow: inset 0 0 0 1px rgba(180, 205, 235, 0.22);
+}
+
+#system-info-port .setting-value {
+    font-size: 20px;
+}
+
+#system-info-port.focused {
+    color: var(--bg);
+    background: var(--fg);
+}
+
+#system-info-port.focused .setting-value,
+#system-info-port.focused .setting-chevron {
+    color: rgba(9, 11, 16, 0.55);
+}
+
 .settings-detail .settings-body {
     top: 168px;
     bottom: 120px;
@@ -1960,6 +1990,10 @@ html.tiles-compact .quick-home-badge {
     color: var(--fg);
     background: rgba(35, 57, 84, 0.72);
     box-shadow: inset 0 0 0 1px rgba(180, 205, 235, 0.22);
+}
+
+#system-info-refresh .setting-label {
+    white-space: nowrap;
 }
 
 #system-info-refresh.focused {
@@ -2073,6 +2107,10 @@ html.tiles-compact .quick-home-badge {
     color: var(--fg);
     font-size: 24px;
     font-weight: 700;
+}
+
+.resource-core.hidden {
+    display: none;
 }
 
 .resource-core {

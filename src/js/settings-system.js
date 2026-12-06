@@ -5,18 +5,78 @@
     var $ = UI.$;
     var el = UI.el;
     var KEY = UI.KEY;
+    var POLL_MS = 5000;
+    var live = false;
+    var liveTimer = null;
+    var networkRetryTimer = null;
+    var networkRetryUsed = false;
+    var requestPending = false;
+    var queuedRequest = false;
+    var queuedForce = false;
     var revision = 0;
+    var pageActive = false;
+    var portRow = $('system-info-port');
+    var portValue = $('system-info-port-value');
+    var refreshRow = $('system-info-refresh');
+    var refreshLabel = refreshRow.querySelector('.setting-label');
+    var updated = $('system-info-updated');
+    var note = $('system-info-note');
     var summary = $('system-info-summary');
     var gauges = $('system-info-gauges');
     var panels = $('system-info-panels');
-    var note = $('system-info-note');
-    var updated = $('system-info-updated');
-    var refreshRow = $('system-info-refresh');
 
-    function setText(parent, tag, className, text) {
-        var node = el(tag, className || '', text == null ? '' : String(text));
-        parent.appendChild(node);
-        return node;
+    function setText(node, value) {
+        node.textContent = value == null ? '' : String(value);
+    }
+
+    function metricCard(container, label) {
+        var card = el('div', 'resource-metric');
+        var labelEl = el('div', 'resource-metric-label', label);
+        var valueEl = el('div', 'resource-metric-value', 'N/A');
+        var detailEl = el('div', 'resource-metric-detail');
+        card.appendChild(labelEl);
+        card.appendChild(valueEl);
+        card.appendChild(detailEl);
+        container.appendChild(card);
+        return { card: card, label: labelEl, value: valueEl, detail: detailEl };
+    }
+
+    function updateMetric(metric, label, value, detail) {
+        setText(metric.label, label);
+        setText(metric.value, value);
+        setText(metric.detail, detail);
+    }
+
+    function gaugeCard(label) {
+        var card = el('div', 'resource-gauge');
+        var head = el('div', 'resource-gauge-head');
+        var labelEl = el('span', 'resource-gauge-label', label);
+        var valueEl = el('span', 'resource-gauge-value', 'N/A');
+        head.appendChild(labelEl);
+        head.appendChild(valueEl);
+        var track = el('div', 'resource-gauge-track');
+        var fill = el('span', 'resource-gauge-fill');
+        fill.style.width = '0%';
+        track.appendChild(fill);
+        card.appendChild(head);
+        card.appendChild(track);
+        return { card: card, value: valueEl, fill: fill };
+    }
+
+    function panel(title, className) {
+        var block = el('div', 'resource-panel' + (className ? ' ' + className : ''));
+        block.appendChild(el('h2', 'resource-panel-title', title));
+        return block;
+    }
+
+    function panelMetric(parent, label) {
+        var row = el('div', 'resource-panel-metric');
+        var labelEl = el('span', 'resource-panel-label', label);
+        var valueEl = el('span', 'resource-panel-value', 'N/A');
+        row.appendChild(labelEl);
+        row.appendChild(valueEl);
+        parent.appendChild(row);
+        return valueEl;
     }
 
     function rate(bytes) {
@@ -37,65 +97,120 @@
         return typeof value === 'number' && isFinite(value) ? Math.max(0, Math.min(100, value)) : null;
     }
 
-    function metricCard(label, value, detail) {
-        var card = el('div', 'resource-metric');
-        setText(card, 'div', 'resource-metric-label', label);
-        setText(card, 'div', 'resource-metric-value', value);
-        if (detail) setText(card, 'div', 'resource-metric-detail', detail);
-        return card;
+    function vetroPort() {
+        var appearance = Prefs.get().appearance || {};
+        var value = Number(appearance.vetroPort);
+        return isFinite(value) && Math.floor(value) === value && value >= 1024 && value <= 65535 ? value : 0;
     }
 
-    function gaugeCard(label, value, fill) {
-        var card = el('div', 'resource-gauge');
-        var head = el('div', 'resource-gauge-head');
-        head.appendChild(el('span', 'resource-gauge-label', label));
-        head.appendChild(el('span', 'resource-gauge-value', value));
-        card.appendChild(head);
-        var track = el('div', 'resource-gauge-track');
-        var bar = el('span', 'resource-gauge-fill');
-        bar.style.width = (fill == null ? 0 : percent(fill)) + '%';
-        track.appendChild(bar);
-        card.appendChild(track);
-        return card;
+    function renderPort() {
+        setText(portValue, vetroPort() || 'Auto');
     }
 
-    function panel(title, className) {
-        var block = el('div', 'resource-panel' + (className ? ' ' + className : ''));
-        setText(block, 'h2', 'resource-panel-title', title);
-        return block;
+    function saveVetroPort(value) {
+        Prefs.get().appearance.vetroPort = value;
+        if (!Prefs.save()) {
+            UI.toast('Could not save Vetro port');
+            return;
+        }
+        UI.toast(value ? 'Vetro port saved' : 'Vetro port set to Auto');
+        renderPort();
+        revision++;
+        queuedRequest = false;
+        queuedForce = false;
+        UI.focusOn(refreshRow);
+        refresh(true);
     }
 
-    function addPanelMetric(parent, label, value) {
-        var row = el('div', 'resource-panel-metric');
-        row.appendChild(el('span', 'resource-panel-label', label));
-        row.appendChild(el('span', 'resource-panel-value', value));
-        parent.appendChild(row);
+    function editVetroPort() {
+        var current = vetroPort();
+        UI.menu('Vetro service port', [
+            {
+                label: 'Auto',
+                current: current === 0,
+                run: function () { saveVetroPort(0); }
+            },
+            {
+                label: current ? 'Custom port · ' + current : 'Custom port…',
+                current: current !== 0,
+                run: function () {
+                    SettingsCore.rename(current ? String(current) : '', function (value) {
+                        if (!/^\d{1,5}$/.test(value)) {
+                            UI.toast('Enter a port from 1024 to 65535');
+                            return;
+                        }
+                        var port = Number(value);
+                        if (port < 1024 || port > 65535) {
+                            UI.toast('Enter a port from 1024 to 65535');
+                            return;
+                        }
+                        saveVetroPort(port);
+                    }, { title: 'Vetro port · 1024–65535', maxLength: 5 });
+                }
+            }
+        ], { detail: 'Auto checks common Vetro ports. Set the custom port shown by Vetro if needed.' });
     }
 
-    function networkTotals(network) {
-        var rx = network.filter(function (entry) { return typeof entry.rxPerSecond === 'number'; });
-        var tx = network.filter(function (entry) { return typeof entry.txPerSecond === 'number'; });
-        return {
-            down: rx.length ? rx.reduce(function (sum, entry) { return sum + entry.rxPerSecond; }, 0) : null,
-            up: tx.length ? tx.reduce(function (sum, entry) { return sum + entry.txPerSecond; }, 0) : null,
-            names: network.map(function (entry) { return entry.name; }).join(' · ')
-        };
+    var metrics = {
+        cpu: metricCard(summary, 'CPU'),
+        ram: metricCard(summary, 'Available RAM'),
+        storage: metricCard(summary, 'Free storage'),
+        network: metricCard(summary, 'Network · down / up')
+    };
+    var gaugesData = {
+        cpu: gaugeCard('CPU usage'),
+        ram: gaugeCard('Available RAM')
+    };
+    gauges.appendChild(gaugesData.cpu.card);
+    gauges.appendChild(gaugesData.ram.card);
+    var cpuPanel = panel('CPU by core');
+    var cpuRows = [];
+    for (var i = 0; i < 8; i++) {
+        var row = el('div', 'resource-core hidden');
+        var name = el('span', 'resource-core-name');
+        var track = el('span', 'resource-core-track');
+        var fill = el('span', 'resource-core-fill');
+        var value = el('span', 'resource-core-value');
+        track.appendChild(fill);
+        row.appendChild(name);
+        row.appendChild(track);
+        row.appendChild(value);
+        cpuPanel.appendChild(row);
+        cpuRows.push({ row: row, name: name, fill: fill, value: value });
     }
+    var cpuEmpty = el('p', 'resource-panel-empty', 'Per-core readings need Vetro.');
+    cpuPanel.appendChild(cpuEmpty);
+    var cpuFoot = el('div', 'resource-panel-foot');
+    var cpuLoad = el('span', '');
+    var cpuThermal = el('span', '');
+    cpuFoot.appendChild(cpuLoad);
+    cpuFoot.appendChild(cpuThermal);
+    cpuPanel.appendChild(cpuFoot);
+
+    var memoryPanel = panel('Compressed memory · ZRAM');
+    var zramLogical = panelMetric(memoryPanel, 'Logical data');
+    var zramPhysical = panelMetric(memoryPanel, 'RAM used');
+    var zramRatio = panelMetric(memoryPanel, 'ZRAM logical / swap total');
+    var swapAvailable = panelMetric(memoryPanel, 'Available swap');
+    var memoryNote = el('p', 'resource-panel-note', 'Logical size can exceed the physical RAM it occupies.');
+    memoryPanel.appendChild(memoryNote);
+    panels.appendChild(cpuPanel);
+    panels.appendChild(memoryPanel);
 
     function render(snap) {
-        summary.innerHTML = '';
-        gauges.innerHTML = '';
-        panels.innerHTML = '';
-
         var vetro = snap.vetroResources || {};
-        var cpuTizen = snap.cpu && snap.cpu.ok && snap.cpu.value && typeof snap.cpu.value.load === 'number'
+        var tizenCpu = snap.cpu && snap.cpu.ok && snap.cpu.value && typeof snap.cpu.value.load === 'number'
             ? snap.cpu.value.load * 100 : null;
-        var cpuPercent = percent(vetro.cpuPercent != null ? vetro.cpuPercent : cpuTizen);
+        var cpuPercent = percent(vetro.cpuPercent != null ? vetro.cpuPercent : tizenCpu);
         var memoryStatus = snap.memory && snap.memory.ok && snap.memory.value && snap.memory.value.status;
         var memory = snap.vetroMemory;
         var available = memory ? memory.availableBytes : null;
         var total = memory ? memory.totalBytes : null;
-        var network = networkTotals(vetro.network || []);
+        var network = vetro.network || [];
+        var rxValues = network.filter(function (entry) { return typeof entry.rxPerSecond === 'number'; });
+        var txValues = network.filter(function (entry) { return typeof entry.txPerSecond === 'number'; });
+        var rx = rxValues.reduce(function (sum, entry) { return sum + entry.rxPerSecond; }, 0);
+        var tx = txValues.reduce(function (sum, entry) { return sum + entry.txPerSecond; }, 0);
         var storage = vetro.storage;
         if (!storage) {
             var units = snap.storage && snap.storage.ok && snap.storage.value && snap.storage.value.units || [];
@@ -110,60 +225,53 @@
             }
         }
 
-        summary.appendChild(metricCard('CPU', cpuPercent == null ? 'N/A' : Math.round(cpuPercent) + '%',
+        updateMetric(metrics.cpu, 'CPU', cpuPercent == null ? 'N/A' : Math.round(cpuPercent) + '%',
             [vetro.coreCount ? vetro.coreCount + ' cores' : '', typeof vetro.frequencyMHz === 'number'
-                ? Math.round(vetro.frequencyMHz).toLocaleString() + ' MHz' : ''].filter(Boolean).join(' · ') || 'TV reading'));
-        summary.appendChild(metricCard('Available RAM', memory ? SystemInfo.bytes(available) : 'N/A',
-            memory ? 'Total ' + SystemInfo.bytes(total) : (memoryStatus ? 'TV status: ' + memoryStatus : 'Unavailable')));
-        summary.appendChild(metricCard('Free storage', storage ? SystemInfo.bytes(storage.availableBytes) : 'N/A',
-            storage ? Math.round(storage.usedPercent || 0) + '% used · ' + (storage.mount || 'storage') : 'Unavailable'));
-        summary.appendChild(metricCard('Network · down / up',
-            (network.down == null ? 'N/A' : rate(network.down)) + ' / ' + (network.up == null ? 'N/A' : rate(network.up)),
-            network.names || 'Interfaces unavailable'));
+                ? Math.round(vetro.frequencyMHz).toLocaleString() + ' MHz' : ''].filter(Boolean).join(' · ') || 'TV reading');
+        updateMetric(metrics.ram, memory ? 'Available RAM' : 'Memory status',
+            memory ? SystemInfo.bytes(available) : (memoryStatus || 'N/A'),
+            memory ? 'Total ' + SystemInfo.bytes(total) : 'TV status fallback');
+        updateMetric(metrics.storage, 'Free storage', storage ? SystemInfo.bytes(storage.availableBytes) : 'N/A',
+            storage ? Math.round(storage.usedPercent || 0) + '% used · ' + (storage.mount || 'storage') : 'Unavailable');
+        updateMetric(metrics.network, 'Network · down / up',
+            (rxValues.length ? rate(rx) : 'N/A') + ' / ' + (txValues.length ? rate(tx) : 'N/A'),
+            network.map(function (entry) { return entry.name; }).join(' · ') || 'Interfaces unavailable');
 
-        gauges.appendChild(gaugeCard('CPU usage', cpuPercent == null ? 'N/A' : Math.round(cpuPercent) + '%', cpuPercent));
-        var availablePercent = total > 0 && available != null ? available * 100 / total : null;
-        gauges.appendChild(gaugeCard('Available RAM', availablePercent == null ? 'N/A' : Math.round(availablePercent) + '% available', availablePercent));
+        var cpuValue = cpuPercent == null ? null : Math.round(cpuPercent);
+        setText(gaugesData.cpu.value, cpuValue == null ? 'N/A' : cpuValue + '%');
+        gaugesData.cpu.fill.style.width = (cpuValue == null ? 0 : cpuValue) + '%';
+        var availablePercent = total > 0 && available != null ? Math.round(available * 100 / total) : null;
+        setText(gaugesData.ram.value, availablePercent == null ? 'N/A' : availablePercent + '% available');
+        gaugesData.ram.fill.style.width = (availablePercent == null ? 0 : availablePercent) + '%';
 
-        var cpuPanel = panel('CPU by core');
-        if (vetro.cores && vetro.cores.length) {
-            vetro.cores.forEach(function (core) {
-                var row = el('div', 'resource-core');
-                row.appendChild(el('span', 'resource-core-name', String(core.name || '').toUpperCase()));
-                var track = el('span', 'resource-core-track');
-                var bar = el('span', 'resource-core-fill');
-                bar.style.width = (percent(core.percent) == null ? 0 : percent(core.percent)) + '%';
-                track.appendChild(bar);
-                row.appendChild(track);
-                row.appendChild(el('span', 'resource-core-value', typeof core.percent === 'number' ? Math.round(core.percent) + '%' : 'N/A'));
-                cpuPanel.appendChild(row);
-            });
-        } else {
-            setText(cpuPanel, 'p', 'resource-panel-empty', 'Per-core readings need Vetro.');
-        }
-        var cpuFoot = el('div', 'resource-panel-foot');
-        cpuFoot.appendChild(el('span', '', 'Load 1 / 5 / 15 min: ' + (vetro.loadAverage
-            ? vetro.loadAverage.map(function (value) { return value.toFixed(2); }).join(' / ') : 'N/A')));
-        cpuFoot.appendChild(el('span', '', 'Temperature: ' + (typeof vetro.temperatureC === 'number'
-            ? Math.round(vetro.temperatureC) + ' °C' : 'N/A') + ' · Uptime ' + uptime(vetro.uptimeSeconds)));
-        cpuPanel.appendChild(cpuFoot);
-        panels.appendChild(cpuPanel);
+        var cores = vetro.cores || [];
+        cpuEmpty.classList.toggle('hidden', cores.length > 0);
+        cpuRows.forEach(function (item, index) {
+            var core = cores[index];
+            item.row.classList.toggle('hidden', !core);
+            if (!core) return;
+            setText(item.name, String(core.name || 'CPU' + index).toUpperCase());
+            var corePercent = percent(core.percent);
+            item.fill.style.width = (corePercent == null ? 0 : corePercent) + '%';
+            setText(item.value, corePercent == null ? 'N/A' : Math.round(corePercent) + '%');
+        });
+        setText(cpuLoad, 'Load 1 / 5 / 15 min: ' + (vetro.loadAverage
+            ? vetro.loadAverage.map(function (value) { return value.toFixed(2); }).join(' / ') : 'N/A'));
+        setText(cpuThermal, 'Temperature: ' + (typeof vetro.temperatureC === 'number'
+            ? Math.round(vetro.temperatureC) + ' °C' : 'N/A') + ' · Uptime ' + uptime(vetro.uptimeSeconds));
 
-        var memoryPanel = panel('Compressed memory · ZRAM');
-        var zram = vetro.zram;
         var swap = vetro.swap;
-        addPanelMetric(memoryPanel, 'Logical data', zram ? SystemInfo.bytes(zram.logicalBytes) : 'N/A');
-        addPanelMetric(memoryPanel, 'RAM used', zram ? SystemInfo.bytes(zram.physicalBytes) : 'N/A');
-        addPanelMetric(memoryPanel, 'ZRAM logical / swap total', zram && zram.swapTotalBytes
+        var zram = vetro.zram;
+        setText(zramLogical, zram ? SystemInfo.bytes(zram.logicalBytes) : 'N/A');
+        setText(zramPhysical, zram ? SystemInfo.bytes(zram.physicalBytes) : 'N/A');
+        setText(zramRatio, zram && zram.swapTotalBytes
             ? SystemInfo.gbPair(zram.logicalBytes, zram.swapTotalBytes) : 'N/A');
-        addPanelMetric(memoryPanel, 'Available swap', swap && swap.totalBytes > 0
+        setText(swapAvailable, swap && swap.totalBytes > 0
             ? SystemInfo.bytes(swap.freeBytes) + ' / ' + SystemInfo.bytes(swap.totalBytes)
             : (swap ? 'Off' : 'N/A'));
-        setText(memoryPanel, 'p', 'resource-panel-note', 'Logical size can exceed the physical RAM it occupies.');
-        panels.appendChild(memoryPanel);
 
-        note.textContent = 'Vetro supplies detailed metrics when reachable. The TV memory status is the RAM fallback.';
-        updated.textContent = 'Last sample · ' + new Date().toLocaleTimeString();
+        setText(note, 'Vetro supplies detailed metrics when reachable. The TV memory status is the RAM fallback.');
+        setText(updated, (live ? 'Live updates on' : 'Live updates off') + ' · Last sample · ' + new Date().toLocaleTimeString());
     }
 
     function hasNetworkRates(snap) {
@@ -173,49 +281,89 @@
         });
     }
 
-    function refresh() {
-        var current = ++revision;
-        summary.innerHTML = '';
-        gauges.innerHTML = '';
-        panels.innerHTML = '';
-        note.textContent = 'Reading resource details…';
-        updated.textContent = '';
-        SystemInfo.snapshot({ forceVetro: true }).then(function (snap) {
-            if (current !== revision || !UI.isVisible('system-info')) return;
+    function refresh(force) {
+        if (!pageActive || !UI.isVisible('system-info')) return;
+        if (requestPending) {
+            queuedRequest = true;
+            queuedForce = queuedForce || force === true;
+            return;
+        }
+        requestPending = true;
+        var requestRevision = revision;
+        SystemInfo.snapshot({ includeVetro: true, forceVetro: force === true }).then(function (snap) {
+            if (requestRevision !== revision || !pageActive || !UI.isVisible('system-info')) return;
             render(snap);
-            if (snap.vetroResources && !hasNetworkRates(snap)) {
-                note.textContent = 'Sampling network rates…';
-                setTimeout(function () {
-                    if (current !== revision || !UI.isVisible('system-info')) return;
-                    SystemInfo.snapshot({ forceVetro: true }).then(function (next) {
-                        if (current !== revision || !UI.isVisible('system-info')) return;
-                        render(next);
-                        UI.refresh();
-                    });
+            if (live && snap.vetroResources && !networkRetryUsed && !hasNetworkRates(snap)) {
+                networkRetryUsed = true;
+                networkRetryTimer = setTimeout(function () {
+                    networkRetryTimer = null;
+                    if (live && pageActive && UI.isVisible('system-info')) refresh(true);
                 }, 2300);
             }
-            UI.refresh();
         }).catch(function () {
-            if (current !== revision || !UI.isVisible('system-info')) return;
-            summary.innerHTML = '';
-            gauges.innerHTML = '';
-            panels.innerHTML = '';
-            note.textContent = 'Resource details are unavailable.';
-            UI.refresh();
+            if (requestRevision !== revision || !pageActive || !UI.isVisible('system-info')) return;
+            setText(note, 'Resource details are unavailable.');
+        }).then(function () {
+            requestPending = false;
+            if (queuedRequest && pageActive && UI.isVisible('system-info')) {
+                var shouldForce = queuedForce;
+                queuedRequest = false;
+                queuedForce = false;
+                refresh(shouldForce);
+            }
         });
     }
 
+    function stopLive() {
+        if (liveTimer) clearInterval(liveTimer);
+        if (networkRetryTimer) clearTimeout(networkRetryTimer);
+        liveTimer = null;
+        networkRetryTimer = null;
+        networkRetryUsed = false;
+        live = false;
+        revision++;
+        queuedRequest = false;
+        queuedForce = false;
+        setText(refreshLabel, 'Start live');
+        if (updated.textContent) setText(updated, 'Live updates off · ' + updated.textContent.replace(/^Live updates on · /, ''));
+    }
+
+    function startLive() {
+        if (live) { stopLive(); return; }
+        live = true;
+        networkRetryUsed = false;
+        setText(refreshLabel, 'Stop live');
+        refresh(true);
+        liveTimer = setInterval(function () {
+            if (document.hidden || !UI.isVisible('system-info')) {
+                pageActive = false;
+                stopLive();
+                return;
+            }
+            refresh(true);
+        }, POLL_MS);
+    }
+
+    portRow._item = { kind: 'resource-port' };
     refreshRow._item = { kind: 'resource-refresh' };
     UI.register('system-info', {
         el: $('system-info'),
         wrap: false,
-        rows: function () { return [[refreshRow]]; },
-        focusEl: function () { return refreshRow; },
+        rows: function () { return [[portRow], [refreshRow]]; },
+        onFocus: function () { UI.refreshHints(); },
         onShow: function () {
+            stopLive();
+            pageActive = true;
             $('system-info-body').scrollTop = 0;
-            refresh();
+            renderPort();
+            setText(updated, 'Live updates off');
+            setText(note, 'Press Start live to sample detailed resources.');
         },
-        activate: function () { refresh(); },
+        onBack: function () { stopLive(); pageActive = false; return false; },
+        activate: function (item) {
+            if (item.kind === 'resource-port') editVetroPort();
+            else startLive();
+        },
         onKey: function (key) {
             if (key === KEY.LEFT) {
                 UI.back();
@@ -223,6 +371,13 @@
             }
             return false;
         },
-        hints: [['OK', 'Refresh'], ['◀', 'Back']]
+        hints: function () {
+            var focused = document.querySelector('#system-info .focused');
+            var isPort = focused && focused._item && focused._item.kind === 'resource-port';
+            return [['OK', isPort ? 'Set port' : 'Start / Stop'], ['◀', 'Back']];
+        }
+    });
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden && live) stopLive();
     });
 })();
