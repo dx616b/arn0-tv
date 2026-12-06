@@ -242,7 +242,7 @@ html.tiles-compact #home.header-pair .clock {
    Settings and the lower shelf in their normal positions. */
 #home.home-apps-hidden {
     --apps-hidden-clock-drop: 120px;
-    --apps-hidden-music-drop: 32px;
+    --apps-hidden-music-drop: 16px;
 }
 
 #home.home-apps-hidden .clock {
