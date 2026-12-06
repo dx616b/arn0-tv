@@ -13,6 +13,7 @@
         var row = el('div', 'setting-row');
         row.appendChild(el('span', 'setting-label', label));
         row.appendChild(el('span', 'setting-value', value));
+        row._item = { kind: 'resource-value' };
         return row;
     }
 
@@ -132,13 +133,19 @@
     UI.register('system-info', {
         el: $('system-info'),
         wrap: false,
-        rows: function () { return [[refreshRow]]; },
-        focusEl: function () { return refreshRow; },
+        rows: function () {
+            var rows = [[refreshRow]];
+            Array.prototype.slice.call(values.querySelectorAll('.setting-row')).forEach(function (row) {
+                if (row._item) rows.push([row]);
+            });
+            return rows;
+        },
         onShow: function () {
             $('system-info-body').scrollTop = 0;
             refresh();
         },
-        activate: function () { refresh(); },
+        onFocus: function () { UI.refreshHints(); },
+        activate: function (item) { if (item && item.kind === 'resource-refresh') refresh(); },
         onKey: function (key) {
             if (key === KEY.LEFT) {
                 UI.back();
@@ -146,6 +153,12 @@
             }
             return false;
         },
-        hints: [['OK', 'Refresh'], ['◀', 'Back']]
+        hints: function () {
+            var focused = document.querySelector('#system-info .focused');
+            if (focused && focused._item && focused._item.kind === 'resource-refresh') {
+                return [['OK', 'Refresh'], ['▼', 'More'], ['◀', 'Back']];
+            }
+            return [['▲▼', 'Scroll'], ['◀', 'Back']];
+        }
     });
 })();
