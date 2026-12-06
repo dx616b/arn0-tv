@@ -12,6 +12,14 @@
 ### Settings
 - A smaller clock and date stay visible at the top right throughout Settings, regardless of the Home header clock setting
 
+### Resource details
+- Add a one-page dashboard for CPU/core, RAM, swap/ZRAM, storage and network metrics, using a local read-only Vetro bridge with built-in Tizen fallbacks
+- Support automatic or custom Vetro ports; saving samples once, while five-second live updates remain opt-in
+- Home resource usage continues to use built-in Tizen readings only
+
+### Build
+- Update the development dependency cross-spawn to 7.1.2 to resolve Windows command/argument injection advisories
+
 ## 0.9.10
 
 ### Home
