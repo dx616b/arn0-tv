@@ -6,11 +6,19 @@ weather, curated radio, and optional Navidrome music.
 Fork of [NelsonEU/arn0-tv](https://github.com/NelsonEU/arn0-tv). On the TV the label is **Arn0+**;
 the app id stays `Arn0Lnchr0.Launcher` so Home / Vetro setup matches upstream.
 
-![Home](docs/preview.png)
+| Apps + Quick picks | Apps + Consoles |
+| --- | --- |
+| ![Home with Apps and Quick picks](docs/preview.png) | ![Home with Apps and Consoles](docs/preview-consoles.png) |
 
-| Settings | Live backgrounds | Screen saver |
-| --- | --- | --- |
-| ![Settings](docs/preview-settings.png) | ![Live backgrounds](docs/preview-live.png) | ![Screen saver](docs/preview-screensaver.png) |
+| Settings | Music providers |
+| --- | --- |
+| ![Settings](docs/preview-settings.png) | ![Music providers](docs/preview-music.png) |
+
+| Image providers | Screen saver |
+| --- | --- |
+| ![Image providers](docs/preview-live.png) | ![Screen saver](docs/preview-screensaver.png) |
+
+*Desktop-preview captures at 1920×1080; device stats, installed apps, HDMI inputs, and weather are mock data.*
 
 **Use at your own risk.** Making this the TV Home button changes undocumented settings. See
 [docs/setup-tv.md](docs/setup-tv.md).
@@ -45,60 +53,35 @@ Full Home / recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
 - **Music** — curated online **Radio** (no server), or Navidrome / Subsonic (random / playlist)
 - **Screen saver** — pan / portrait zoom, captions, weather, music; remote legend for source / photo / track
 
+## Navigate the launcher
+
+Use the TV remote; the on-screen hints show the available actions.
+
+- **Home:** arrows move focus; **OK** opens the focused tile. From the gear or Music controls, press **▲** to open Settings. Use **All apps** to browse installed apps.
+- **Quick picks:** hold **OK** to pick up a shortcut, use **◀/▶** to move it, then **OK** to place it or **Back** to cancel. Press **▼** to remove it; **▲** opens options for console shortcuts.
+- **Settings:** **OK/▶** opens a row; **◀/Back** returns.
+- **All apps:** **OK** launches an app; hold **OK** to add it to Home.
+- **Screen saver:** **◀/▶** changes the photo, **▲/▼** changes music, **OK** pauses or resumes, and **Back** exits. Hold **OK** for its menu, **▶** for photo sources, or **▲** for music sources.
+
 ## Configure on the TV
 
-Almost everything is in **Settings** (gear on Home):
+Open **Settings** with the gear on Home. It’s one scrollable list; **How Arn0+ works** is the first row.
 
-| Area | What to set |
+| Group | Settings |
 | --- | --- |
-| **Home & Appearance** | Top Home layout, Apps row, shelf labels, lower shelf, Quick picks, Consoles, clock, weather, tiles, and Home styling |
-| **Home & Appearance → Top Home layout** | Reorder Clock, Weather, and Music by holding OK and moving with ▲/▼; press OK to show or hide each item (Hidden disables it) |
-| **Home & Appearance → Clock** | Home clock size, 12/24-hour format, date, time zone, and internet sync |
-| **Home & Appearance → Appearance** | Font, app names, header plate, tile size and rows, focus style, icon background, and system stats |
-| **Background & Screen saver → Background** | Off / Photo / Live, wallpaper dimming, Mix and sources, portrait photos, Unsplash key, Immich link, and saved photos |
-| **Background & Screen saver → Excluded Live photos** | View excluded pictures as thumbnails and restore them to Live rotation |
-| **Background & Screen saver → Screen saver** | Start delay, photo interval, go-dark time, text visibility, drift, and blur fill |
-| **Music & Radio** | Radio, custom streams, or a Navidrome / Subsonic library; playback and volume controls |
-| **System** | Navigation sound, TV Settings, and Samsung Home |
-| **Advanced** | Refresh the app list, open Lab, or reset settings |
+| **Home & Appearance** | Top Home layout, Apps row, shelf labels, lower shelf, Quick picks, Consoles, Clock, Weather, Appearance |
+| **Background & Screen saver** | Background, Screen saver, saved pins; Restore bundled photos and Excluded Live photos when available |
+| **Music & Radio** | Music settings: Radio, custom streams, Navidrome / Subsonic, playback, volume |
+| **System** | Navigation sound, TV Settings, Samsung Home |
+| **Advanced** | Refresh app list, Lab, reset settings |
 
-### Settings map
+Settings open directly from the list. **Top Home layout** reorders Clock and Weather and controls visibility for Clock, Weather, Music, and Resource usage. **Background** holds wallpaper and Live-source options.
 
-Settings is one scrollable list. The map shows which section contains each entry; rows such as Top Home layout, Clock, and Background open detail pages.
+### Quick picks and consoles
 
-```mermaid
-flowchart TD
-    S["Settings · scrollable list"]
-    S --> Help["How Arn0+ works"]
-    S --> H["Home & Appearance"]
-    H --> Layout["Top Home layout · Apps row · Shelf labels · Lower shelf"]
-    H --> Manage["Quick picks · Consoles"]
-    H --> Clock["Clock"]
-    Clock --> ClockOptions["Size · format · date · time zone · internet sync"]
-    H --> Appearance["Appearance"]
-    Appearance --> Look["Font · app names · header plate · tiles · focus · icon background · system stats"]
-    H --> Weather["Weather"]
-    S --> B["Background & Screen saver"]
-    B --> Background["Background"]
-    Background --> Wallpaper["Mode · dimming · sources · photos · pins"]
-    B --> Saver["Screen saver"]
-    Saver --> SaverOptions["Delay · photo interval · go dark · hide text · drift · blur"]
-    B --> Excluded["Excluded Live photos · restore by thumbnail"]
-    B --> Pins["Clear saved pins · restore hidden bundled photos"]
-    S --> Music["Music & Radio"]
-    Music --> MusicOptions["Radio · custom streams · Navidrome / Subsonic"]
-    S --> System["System"]
-    System --> SystemOptions["Navigation sound · TV Settings · Samsung Home"]
-    S --> Advanced["Advanced"]
-    Advanced --> AdvancedOptions["Refresh apps · Lab · reset settings"]
-```
+Set **Lower shelf** to **Quick picks** in Settings, then choose **Quick picks → Add shortcut**. Pin apps, consoles, music, wallpaper, or system shortcuts. The shelf holds up to 23 entries. Hold **OK** to move one, press **▼** to remove it, or **▲** for console options.
 
-Set **Lower shelf** to **Quick picks** in Home & Appearance, then use **Add shortcut** to pin an app, configured console, built-in or custom radio stream, your whole custom stream list, SomaFM station, Navidrome playlist, wallpaper action, Live provider, TV Settings, the screen saver, or Samsung Home. Shortcuts scroll horizontally, same as Apps and Consoles, with up to 23 saved. Hold **OK** on a shortcut to move it; while moving, press **▼** to remove it, or **▲** for its Options menu if it's a console.
-
-**Settings → Home & Appearance → Consoles** manages every console the same way no matter which shelf is active: add one, tap OK on one for its full Options (HDMI port, logo, color, opens behaviour, rename, remove), or hold OK to reorder.
-
-A short in-app guide lives at **Settings → Help → How Arn0+ works**, covering Home, Quick picks,
-Consoles, Live backgrounds, Music & Radio, Screen saver, and Appearance & Weather.
+Manage consoles at **Settings → Home & Appearance → Consoles**; **OK** opens options and holding **OK** reorders. Guide: **Settings → How Arn0+ works**.
 
 Optional build-time seed: copy `src/js/config.local.example.js` → `src/js/config.local.js`
 (not committed). Most users can ignore this and use Settings on the TV.
