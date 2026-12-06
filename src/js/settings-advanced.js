@@ -88,6 +88,10 @@
             label: 'Navigation sound',
             value: soundSummary(),
             run: function () { UI.show('sound-settings'); }
+        }, {
+            label: 'Resource details',
+            value: 'Open',
+            run: function () { UI.show('system-info'); }
         }];
     }
 

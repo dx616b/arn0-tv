@@ -53,11 +53,35 @@
         if (!memory || typeof memory.totalBytes !== 'number' || !isFinite(memory.totalBytes) || memory.totalBytes <= 0
             || typeof memory.availableBytes !== 'number' || !isFinite(memory.availableBytes)
             || memory.availableBytes < 0 || memory.availableBytes > memory.totalBytes) return null;
-        return {
-            totalBytes: memory.totalBytes,
-            availableBytes: memory.availableBytes,
-            usedBytes: memory.totalBytes - memory.availableBytes
+        var resources = {
+            memory: {
+                totalBytes: memory.totalBytes,
+                availableBytes: memory.availableBytes,
+                usedBytes: memory.totalBytes - memory.availableBytes
+            },
+            swap: null,
+            zram: null
         };
+        if (typeof memory.swapTotalBytes === 'number' && isFinite(memory.swapTotalBytes) && memory.swapTotalBytes >= 0
+            && typeof memory.swapFreeBytes === 'number' && isFinite(memory.swapFreeBytes)
+            && memory.swapFreeBytes >= 0 && memory.swapFreeBytes <= memory.swapTotalBytes) {
+            resources.swap = {
+                totalBytes: memory.swapTotalBytes,
+                freeBytes: memory.swapFreeBytes,
+                usedBytes: memory.swapTotalBytes - memory.swapFreeBytes
+            };
+        }
+        var zram = memory.zram;
+        if (zram && typeof zram.logicalBytes === 'number' && isFinite(zram.logicalBytes) && zram.logicalBytes >= 0
+            && typeof zram.compressedBytes === 'number' && isFinite(zram.compressedBytes) && zram.compressedBytes >= 0
+            && typeof zram.physicalBytes === 'number' && isFinite(zram.physicalBytes) && zram.physicalBytes >= 0) {
+            resources.zram = {
+                logicalBytes: zram.logicalBytes,
+                compressedBytes: zram.compressedBytes,
+                physicalBytes: zram.physicalBytes
+            };
+        }
+        return resources;
     }
 
     function configuredVetroPort() {
@@ -113,10 +137,15 @@
         });
     }
 
-    // { cpu, memory, storage } are Tizen properties; vetroMemory is exact when Vetro is reachable.
+    // CPU / coarse memory status / storage come from Tizen; Vetro adds RAM totals, swap and ZRAM.
     function snapshot() {
         return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE'), getVetroMemory()]).then(function (res) {
-            return { cpu: res[0], memory: res[1], storage: res[2], vetroMemory: res[3] };
+            var vetroResources = res[3];
+            return {
+                cpu: res[0], memory: res[1], storage: res[2],
+                vetroMemory: vetroResources && vetroResources.memory,
+                vetroResources: vetroResources
+            };
         });
     }
 

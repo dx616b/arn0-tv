@@ -98,12 +98,19 @@ test('custom Vetro port validation accepts Auto or a valid TCP port only', () =>
 
 test('Vetro monitor parser returns only validated total and available RAM', () => {
     const parsed = parseMonitor(JSON.stringify({
-        memory: { totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3, freeBytes: 512 },
+        memory: {
+            totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3, freeBytes: 512,
+            swapTotalBytes: 1024 ** 3, swapFreeBytes: 512
+        },
+        zram: { logicalBytes: 512, compressedBytes: 256, physicalBytes: 128 },
         processes: [{ name: 'not forwarded' }]
     }));
     assert.equal(parsed.totalBytes, 4 * 1024 ** 3);
     assert.equal(parsed.availableBytes, 1024 ** 3);
-    assert.equal(Object.keys(parsed).length, 2);
+    assert.equal(parsed.swapTotalBytes, 1024 ** 3);
+    assert.equal(parsed.swapFreeBytes, 512);
+    assert.equal(parsed.zram.physicalBytes, 128);
+    assert.equal(Object.keys(parsed).length, 5);
 });
 
 test('Vetro monitor parser rejects missing or impossible RAM counters', () => {
@@ -115,12 +122,18 @@ test('Vetro monitor parser rejects missing or impossible RAM counters', () => {
 test('system snapshot uses Vetro RAM figures when the local bridge responds', async () => {
     const { SystemInfo, requests } = loadSystemInfo({
         ok: true,
-        memory: { totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3 }
+        memory: {
+            totalBytes: 4 * 1024 ** 3, availableBytes: 1024 ** 3,
+            swapTotalBytes: 1024 ** 3, swapFreeBytes: 512 * 1024 ** 2,
+            zram: { logicalBytes: 512 * 1024 ** 2, compressedBytes: 256 * 1024 ** 2, physicalBytes: 128 * 1024 ** 2 }
+        }
     });
     const snapshot = await SystemInfo.snapshot();
     assert.equal(snapshot.vetroMemory.totalBytes, 4 * 1024 ** 3);
     assert.equal(snapshot.vetroMemory.availableBytes, 1024 ** 3);
     assert.equal(snapshot.vetroMemory.usedBytes, 3 * 1024 ** 3);
+    assert.equal(snapshot.vetroResources.swap.usedBytes, 512 * 1024 ** 2);
+    assert.equal(snapshot.vetroResources.zram.physicalBytes, 128 * 1024 ** 2);
     assert.equal(requests[0].method, 'GET');
     assert.equal(requests[0].url, 'http://127.0.0.1:8123/memory');
 });

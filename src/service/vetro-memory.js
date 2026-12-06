@@ -16,10 +16,30 @@ function parseMonitor(body) {
     if (!memory || typeof memory.totalBytes !== 'number' || !isFinite(memory.totalBytes) || memory.totalBytes <= 0
         || typeof memory.availableBytes !== 'number' || !isFinite(memory.availableBytes)
         || memory.availableBytes < 0 || memory.availableBytes > memory.totalBytes) return null;
-    return {
+    var parsed = {
         totalBytes: memory.totalBytes,
-        availableBytes: memory.availableBytes
+        availableBytes: memory.availableBytes,
+        swapTotalBytes: null,
+        swapFreeBytes: null,
+        zram: null
     };
+    if (typeof memory.swapTotalBytes === 'number' && isFinite(memory.swapTotalBytes) && memory.swapTotalBytes >= 0
+        && typeof memory.swapFreeBytes === 'number' && isFinite(memory.swapFreeBytes)
+        && memory.swapFreeBytes >= 0 && memory.swapFreeBytes <= memory.swapTotalBytes) {
+        parsed.swapTotalBytes = memory.swapTotalBytes;
+        parsed.swapFreeBytes = memory.swapFreeBytes;
+    }
+    var zram = result.zram;
+    if (zram && typeof zram.logicalBytes === 'number' && isFinite(zram.logicalBytes) && zram.logicalBytes >= 0
+        && typeof zram.compressedBytes === 'number' && isFinite(zram.compressedBytes) && zram.compressedBytes >= 0
+        && typeof zram.physicalBytes === 'number' && isFinite(zram.physicalBytes) && zram.physicalBytes >= 0) {
+        parsed.zram = {
+            logicalBytes: zram.logicalBytes,
+            compressedBytes: zram.compressedBytes,
+            physicalBytes: zram.physicalBytes
+        };
+    }
+    return parsed;
 }
 
 function hostCandidates(interfaces) {
