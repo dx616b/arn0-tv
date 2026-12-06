@@ -238,6 +238,7 @@
         'Clock': 'Set time, date, format, zone, and sync.',
         'Weather': 'Choose a place and °C or °F.',
         'Appearance': 'Set fonts, tiles, focus, and Home style.',
+        'Resource details': 'Refresh CPU, RAM, swap, ZRAM, and storage.',
         'Background': 'Set wallpaper mode, sources, and dimming.',
         'Screen saver': 'Set timing, photo motion, captions, and dimming.',
         'Clear saved pins': 'Delete all saved photos.',

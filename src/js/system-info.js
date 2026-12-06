@@ -1,9 +1,7 @@
 /*
- * Shared tizen.systeminfo access for Settings -> Advanced -> System and the optional Home strip.
- * Tizen's public systeminfo API only ever gives a 0..1 CPU load average, a coarse NORMAL / WARNING /
- * CRITICAL memory status, and real storage capacity figures — no RAM byte counts and no temperature
- * at all (there is no thermal aspect in the spec for a TV profile). Callers show exactly that, with
- * a plain error message when a property isn't there, rather than guessing or omitting silently.
+ * Shared TV resource access. Home uses only lightweight Tizen readings; the resource details page
+ * explicitly requests the local Vetro bridge for exact RAM totals and additional monitor metrics.
+ * When Vetro is unavailable, memory falls back to Tizen's status (or N/A), never guessed bytes.
  */
 (function () {
     'use strict';
@@ -50,10 +48,158 @@
         return round(used) + '/' + round(total) + ' GB';
     }
 
-    // { cpu, memory, storage }, each { ok, value|error } as returned by getProp.
-    function snapshot() {
-        return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE')]).then(function (res) {
-            return { cpu: res[0], memory: res[1], storage: res[2] };
+    function finiteRange(value, min, max) {
+        return typeof value === 'number' && isFinite(value) && value >= min && value <= max;
+    }
+
+    function parseVetroResources(payload) {
+        var source = payload && payload.ok === true ? payload.resources : null;
+        var memory = source && source.memory;
+        if (!memory || !finiteRange(memory.totalBytes, 1, Number.MAX_VALUE)
+            || !finiteRange(memory.availableBytes, 0, memory.totalBytes)) return null;
+        var resources = {
+            memory: {
+                totalBytes: memory.totalBytes,
+                availableBytes: memory.availableBytes,
+                usedBytes: memory.totalBytes - memory.availableBytes
+            },
+            swap: null,
+            zram: null,
+            cpuPercent: finiteRange(source.cpuPercent, 0, 100) ? source.cpuPercent : null,
+            cores: [],
+            coreCount: finiteRange(source.coreCount, 1, 128) ? Math.floor(source.coreCount) : null,
+            frequencyMHz: finiteRange(source.frequencyMHz, 1, 10000) ? source.frequencyMHz : null,
+            temperatureC: finiteRange(source.temperatureC, -20, 200) ? source.temperatureC : null,
+            loadAverage: null,
+            storage: null,
+            network: [],
+            uptimeSeconds: finiteRange(source.uptimeSeconds, 0, Number.MAX_VALUE) ? source.uptimeSeconds : null
+        };
+        if (memory.swap && finiteRange(memory.swap.totalBytes, 0, Number.MAX_VALUE)
+            && finiteRange(memory.swap.freeBytes, 0, memory.swap.totalBytes)) {
+            resources.swap = {
+                totalBytes: memory.swap.totalBytes,
+                freeBytes: memory.swap.freeBytes,
+                usedBytes: memory.swap.totalBytes - memory.swap.freeBytes
+            };
+        }
+        var zram = source.zram;
+        if (zram && finiteRange(zram.logicalBytes, 0, Number.MAX_VALUE)
+            && finiteRange(zram.compressedBytes, 0, Number.MAX_VALUE)
+            && finiteRange(zram.physicalBytes, 0, Number.MAX_VALUE)) {
+            resources.zram = {
+                logicalBytes: zram.logicalBytes,
+                compressedBytes: zram.compressedBytes,
+                physicalBytes: zram.physicalBytes,
+                swapTotalBytes: resources.swap && resources.swap.totalBytes > 0 ? resources.swap.totalBytes : null
+            };
+        }
+        if (Array.isArray(source.cores)) {
+            resources.cores = source.cores.slice(0, 8).map(function (core, index) {
+                return {
+                    name: String(core && core.name || 'CPU' + index).slice(0, 12),
+                    percent: core && finiteRange(core.percent, 0, 100) ? core.percent : null
+                };
+            });
+        }
+        if (Array.isArray(source.loadAverage) && source.loadAverage.length === 3
+            && source.loadAverage.every(function (value) { return finiteRange(value, 0, Number.MAX_VALUE); })) {
+            resources.loadAverage = source.loadAverage.slice(0, 3);
+        }
+        var storage = source.storage;
+        if (storage && finiteRange(storage.totalBytes, 1, Number.MAX_VALUE)
+            && finiteRange(storage.availableBytes, 0, storage.totalBytes)) {
+            resources.storage = {
+                totalBytes: storage.totalBytes,
+                usedBytes: finiteRange(storage.usedBytes, 0, storage.totalBytes)
+                    ? storage.usedBytes : storage.totalBytes - storage.availableBytes,
+                availableBytes: storage.availableBytes,
+                usedPercent: finiteRange(storage.usedPercent, 0, 100) ? storage.usedPercent : null,
+                mount: String(storage.mount || '').slice(0, 32)
+            };
+        }
+        if (Array.isArray(source.network)) {
+            resources.network = source.network.slice(0, 8).filter(function (network) {
+                return network && network.name;
+            }).map(function (network) {
+                return {
+                    name: String(network.name).slice(0, 16),
+                    rxPerSecond: finiteRange(network.rxPerSecond, 0, Number.MAX_VALUE) ? network.rxPerSecond : null,
+                    txPerSecond: finiteRange(network.txPerSecond, 0, Number.MAX_VALUE) ? network.txPerSecond : null
+                };
+            });
+        }
+        return resources;
+    }
+
+    function configuredVetroPort() {
+        var prefs = window.Prefs && typeof window.Prefs.get === 'function' ? window.Prefs.get() : null;
+        var port = Number(prefs && prefs.appearance && prefs.appearance.vetroPort);
+        return isFinite(port) && Math.floor(port) === port && port >= 1024 && port <= 65535 ? port : 0;
+    }
+
+    var vetroBridgeIssueLogged = false;
+
+    function logVetroBridgeIssue(reason) {
+        if (vetroBridgeIssueLogged) return;
+        vetroBridgeIssueLogged = true;
+        if (!DevLog || typeof DevLog.log !== 'function') return;
+        var safeReason = String(reason || 'unavailable').replace(/[^a-z0-9-]/gi, '').slice(0, 32) || 'unavailable';
+        DevLog.log('Vetro RAM bridge: ' + safeReason);
+    }
+
+    // The browser widget cannot read Vetro's monitor route directly (its local API intentionally
+    // rejects opaque-origin pages). The packaged Tizen service is a loopback-only read-only bridge.
+    function getVetroResources(force) {
+        return new Promise(function (resolve) {
+            var xhr;
+            try {
+                xhr = new XMLHttpRequest();
+                var configuredPort = configuredVetroPort();
+                var query = [];
+                if (configuredPort) query.push('port=' + configuredPort);
+                if (force) query.push('force=1');
+                var url = 'http://127.0.0.1:8123/resources' + (query.length ? '?' + query.join('&') : '');
+                xhr.open('GET', url, true);
+                xhr.timeout = 2000;
+                xhr.onload = function () {
+                    if (xhr.status < 200 || xhr.status >= 300) {
+                        logVetroBridgeIssue('local-http-' + xhr.status);
+                        resolve(null);
+                        return;
+                    }
+                    try {
+                        var payload = JSON.parse(xhr.responseText || '');
+                        var memory = parseVetroResources(payload);
+                        if (!memory) logVetroBridgeIssue(payload && payload.reason ? payload.reason : 'invalid-response');
+                        resolve(memory);
+                    } catch (e) {
+                        logVetroBridgeIssue('invalid-json');
+                        resolve(null);
+                    }
+                };
+                xhr.onerror = function () { logVetroBridgeIssue('local-service-unreachable'); resolve(null); };
+                xhr.ontimeout = function () { logVetroBridgeIssue('local-service-timeout'); resolve(null); };
+                xhr.send();
+            } catch (e) {
+                logVetroBridgeIssue('local-request-error');
+                resolve(null);
+            }
+        });
+    }
+
+    // CPU / coarse memory status / storage come from Tizen. Vetro is queried only by explicit callers.
+    function snapshot(options) {
+        options = options || {};
+        var vetro = options.includeVetro === true
+            ? getVetroResources(options.forceVetro === true) : Promise.resolve(null);
+        return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE'), vetro]).then(function (res) {
+            var vetroResources = res[3];
+            return {
+                cpu: res[0], memory: res[1], storage: res[2],
+                vetroMemory: vetroResources && vetroResources.memory,
+                vetroResources: vetroResources
+            };
         });
     }
 

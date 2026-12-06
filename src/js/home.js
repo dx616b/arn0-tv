@@ -2878,8 +2878,8 @@
     }
 
     // ---------- Optional Home display: CPU / memory / storage, one line top-right of Home.
-    // See system-info.js for what tizen.systeminfo actually exposes (no RAM bytes, no temperature).
-    var SYS_REFRESH_MS = 4000;
+    // Home uses only the TV's lightweight Tizen readings; detailed Vetro polling stays on-demand in System.
+    var SYS_REFRESH_MS = 5000;
 
     function systemStatsOn() {
         return !!(Prefs.get().appearance && Prefs.get().appearance.showSystem);
@@ -2938,8 +2938,8 @@
         var mem = snap.memory;
         var status = mem.ok && mem.value && mem.value.status;
         var memLevel = status === 'CRITICAL' ? 1 : (status === 'WARNING' ? 0.7 : (status ? 0 : null));
-        setSysItem($('home-sys-mem'), memLevel, 'Memory',
-            status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'n/a');
+        var memoryValue = status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'N/A';
+        setSysItem($('home-sys-mem'), memLevel, 'Memory', memoryValue);
 
         var units = (snap.storage.ok && snap.storage.value && snap.storage.value.units) || [];
         var unit = units[0];

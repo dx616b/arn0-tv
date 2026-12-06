@@ -1,0 +1,101 @@
+'use strict';
+
+var http = require('http');
+var url = require('url');
+var VetroMemory = require('./vetro-memory.js');
+var PORT = 8123;
+var CACHE_MS = 5000;
+var cache = {};
+var pending = {};
+
+function memory(port, force, callback) {
+    var key = port ? String(port) : 'auto';
+    var cached = cache[key];
+    if (!force && cached && Date.now() - cached.at < CACHE_MS) {
+        callback(cached);
+        return;
+    }
+    if (pending[key]) {
+        pending[key].push(callback);
+        return;
+    }
+    pending[key] = [callback];
+    VetroMemory.request(function (value, reason) {
+        var result = { at: Date.now(), value: value, reason: reason || null };
+        cache[key] = result;
+        var callbacks = pending[key] || [];
+        delete pending[key];
+        callbacks.forEach(function (done) { done(result); });
+    }, port, force);
+}
+
+function json(res, status, value, origin) {
+    var headers = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store'
+    };
+    if (origin) {
+        headers['Access-Control-Allow-Origin'] = origin;
+        headers.Vary = 'Origin';
+    }
+    res.writeHead(status, headers);
+    res.end(JSON.stringify(value));
+}
+
+function isLoopbackHost(value) {
+    var host = String(value || '').toLowerCase().replace(/:\d+$/, '');
+    return host === '127.0.0.1' || host === 'localhost';
+}
+
+function allowedOrigin(origin) {
+    // Packaged Tizen widgets normally send "null". Reject ordinary websites even if a browser
+    // is pointed at the local port; the listener is loopback-only and serves just RAM figures.
+    return !origin || origin === 'null' || !/^https?:\/\//i.test(origin);
+}
+
+var server = http.createServer(function (req, res) {
+    var origin = req.headers && req.headers.origin;
+    if (!isLoopbackHost(req.headers && req.headers.host) || !allowedOrigin(origin)) {
+        json(res, 403, { ok: false }, null);
+        return;
+    }
+    if (req.method === 'OPTIONS') {
+        var headers = {
+            'Access-Control-Allow-Methods': 'GET, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type',
+            'Cache-Control': 'no-store'
+        };
+        if (origin) {
+            headers['Access-Control-Allow-Origin'] = origin;
+            headers.Vary = 'Origin';
+        }
+        res.writeHead(204, headers);
+        res.end();
+        return;
+    }
+    if (req.method !== 'GET') {
+        json(res, 405, { ok: false }, origin);
+        return;
+    }
+    var parsed = url.parse(String(req.url || ''), true);
+    if (parsed.pathname !== '/resources') {
+        json(res, 404, { ok: false }, origin);
+        return;
+    }
+    var port = VetroMemory.normalizePort(parsed.query && parsed.query.port);
+    if (port === null) {
+        json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
+        return;
+    }
+    var force = parsed.query && parsed.query.force === '1';
+    memory(port, force, function (result) {
+        json(res, 200, result.value
+            ? { ok: true, resources: result.value }
+            : { ok: false, reason: result.reason || 'unavailable' }, origin);
+    });
+});
+
+server.on('error', function (error) {
+    console.error('Arn0+ resource bridge could not listen:', error && error.message);
+});
+server.listen(PORT, '127.0.0.1');
