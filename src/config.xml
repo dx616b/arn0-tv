@@ -31,7 +31,7 @@
     <tizen:profile name="tv-samsung"/>
 
     <!-- Loopback-only, read-only bridge to Vetro's local RAM monitor; no shell or LAN listener. -->
-    <tizen:service id="arn0tv.resources" auto-restart="true" on-boot="true">
+    <tizen:service id="Arn0Lnchr0.svc" auto-restart="true" on-boot="true">
         <tizen:content src="service/main.js"/>
         <tizen:name>Arn0+ Resource Bridge</tizen:name>
         <tizen:description>Read-only local resource monitor bridge.</tizen:description>
