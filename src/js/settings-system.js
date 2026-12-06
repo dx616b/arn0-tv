@@ -41,14 +41,12 @@
         var cpuDetails = [];
         if (vetro.coreCount) cpuDetails.push(vetro.coreCount + ' cores');
         if (typeof vetro.frequencyMHz === 'number') cpuDetails.push(Math.round(vetro.frequencyMHz).toLocaleString() + ' MHz');
-        values.appendChild(card('CPU', cpu, cpuDetails.join(' · ') || 'Overall load'));
-
-        var coreText = vetro.cores && vetro.cores.length
-            ? vetro.cores.map(function (core) {
+        if (vetro.cores && vetro.cores.length) {
+            cpuDetails = cpuDetails.concat(vetro.cores.map(function (core) {
                 return core.name + ' ' + (typeof core.percent === 'number' ? Math.round(core.percent) + '%' : 'N/A');
-            }).join(' · ')
-            : 'N/A';
-        values.appendChild(card('CPU by core', coreText, 'Per-core load'));
+            }));
+        }
+        values.appendChild(card('CPU', cpu, cpuDetails.join(' · ') || 'Overall load'));
         values.appendChild(card('Temperature', typeof vetro.temperatureC === 'number'
             ? Math.round(vetro.temperatureC) + ' °C' : 'N/A', 'SoC temperature'));
 
@@ -98,8 +96,7 @@
 
         values.appendChild(card('Load average', vetro.loadAverage
             ? vetro.loadAverage.map(function (value) { return value.toFixed(2); }).join(' / ')
-            : 'N/A', '1 / 5 / 15 min'));
-        values.appendChild(card('Uptime', uptime(vetro.uptimeSeconds), 'Since boot'));
+            : 'N/A', '1 / 5 / 15 min · Uptime ' + uptime(vetro.uptimeSeconds)));
 
         note.textContent = 'Vetro supplies detailed metrics when reachable. The TV memory status is the RAM fallback.';
         var refresh = $('system-info-updated');
