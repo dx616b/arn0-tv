@@ -52,6 +52,60 @@
         focus[name] = { r: def.startRow || 0, c: 0, last: {} };
     }
 
+    // Match the top-right band, including its extra music offset when Apps is hidden.
+    // Computed positions/min-height also work while Home is hidden behind Settings.
+    function fitCornerClock(corner, inSettings) {
+        var stats = $('home-system');
+        var music = $('music-bar');
+        var meta = music && music.querySelector('.music-meta');
+        var stage = $('stage');
+        if (!stats || !music || !meta || !stage.offsetHeight) return;
+        var top = parseFloat(getComputedStyle(stats).top);
+        var bottom = parseFloat(getComputedStyle(music).top) + parseFloat(getComputedStyle(meta).minHeight);
+        var stageScale = stage.getBoundingClientRect().height / stage.offsetHeight;
+        if (!stageScale || !(bottom > top)) return;
+        var face = corner.querySelector('.clock-face');
+        if (!face) return;
+        // Copy the actual header typography, including its selected size and fitted text.
+        // Keeping the full-size fonts avoids optical-size/hinting changes in the small clock.
+        [['time', '.clock-time'], ['time-suffix', '.clock-suffix'], ['date', '.clock-date']].forEach(function (item) {
+            var source = $(item[0]);
+            var target = face.querySelector(item[1]);
+            if (!source || !target) return;
+            var style = getComputedStyle(source);
+            ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'fontVariant',
+                'fontFeatureSettings', 'fontVariationSettings', 'fontOpticalSizing', 'fontKerning',
+                'letterSpacing', 'lineHeight', 'textTransform', 'color', 'textShadow',
+                'marginTop', 'marginLeft'].forEach(function (property) {
+                target.style[property] = style[property];
+            });
+        });
+        corner.style.top = top + 'px';
+        corner.style.setProperty('--corner-clock-scale', '1');
+        var height = face.getBoundingClientRect().height / stageScale;
+        var targetHeight = (bottom - top) * (inSettings ? 0.8 : 1);
+        if (!(height > 0)) return;
+        corner.style.height = targetHeight + 'px';
+        corner.style.setProperty('--corner-clock-scale', String(targetHeight / height));
+    }
+
+    // Shares Home's clock tick/formatters, but lives outside Home so Settings can show it too.
+    function updateCornerClock(now) {
+        var corner = $('corner-clock');
+        if (!corner) return;
+        var home = $('home');
+        var header = Prefs.get().homeHeader || {};
+        var inSettings = !!document.querySelector('#settings:not(.hidden), .settings-detail:not(.hidden)');
+        var onHome = home && !home.classList.contains('hidden');
+        var show = inSettings || (onHome && header.clock && header.clock.visible === false);
+        corner.classList.toggle('hidden', !show);
+        document.getElementById('stage').classList.toggle('corner-clock-in-settings', inSettings);
+        if (show) {
+            Appearance.renderClock(corner, now);
+            fitCornerClock(corner, inSettings);
+        }
+    }
+
     /*
      * The hint bar sits outside the views so it survives view switches. An overlay keeps its own
      * hints if it declares them and otherwise leaves the bar beneath it alone, so a pop-up over
@@ -91,6 +145,7 @@
             v.el.classList.toggle('hidden', !visible);
         });
         if (def.onShow) def.onShow(opts);
+        updateCornerClock();
         // After onShow, so hints that read state see the state this view just rendered.
         renderHints(def);
         refresh();
@@ -623,6 +678,7 @@
         resetScroll: resetScroll,
         // For state changes that redraw hints without switching view.
         refreshHints: function () { renderHints(views[current]); },
+        updateCornerClock: updateCornerClock,
         toast: toast,
         busy: busy,
         busyShow: busyShow,
