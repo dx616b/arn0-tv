@@ -18,9 +18,9 @@
 
         <section id="home" class="view">
             <header class="clock">
-                <div id="home-clock" class="clock-main">
-                    <div id="time"><span id="time-main"></span><span id="time-suffix"></span></div>
-                    <div id="date"></div>
+                <div id="home-clock" class="clock-main clock-face">
+                    <div id="time" class="clock-time"><span id="time-main" class="clock-time-main"></span><span id="time-suffix" class="clock-suffix"></span></div>
+                    <div id="date" class="clock-date"></div>
                 </div>
                 <!-- Weather + music share one top band so music sits with the “now” row, not mid-week. -->
                 <div class="home-chrome">
@@ -304,6 +304,14 @@
                 <div id="menu-title"></div>
                 <div id="menu-detail" class="menu-detail hidden"></div>
                 <ul id="menu-list"></ul>
+            </div>
+        </div>
+
+        <!-- Shared clock: Home fallback and persistent time while browsing Settings. -->
+        <div id="corner-clock" class="corner-clock hidden" role="timer" aria-live="off">
+            <div class="clock-face">
+                <div class="clock-time"><span id="corner-time-main" class="clock-time-main"></span><span id="corner-time-suffix" class="clock-suffix"></span></div>
+                <div id="corner-date" class="clock-date"></div>
             </div>
         </div>
 

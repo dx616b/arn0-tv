@@ -2729,13 +2729,64 @@
         }
     }
 
+    // Measure visible text and icons, then undo #stage scaling before writing CSS coordinates.
+    function updateHeaderPlate() {
+        var home = $('home');
+        var clock = home && home.querySelector('.clock');
+        if (!clock || !clock.offsetWidth || !clock.offsetHeight) return;
+        var origin = clock.getBoundingClientRect();
+        var scaleX = origin.width / clock.offsetWidth;
+        var scaleY = origin.height / clock.offsetHeight;
+        if (!scaleX || !scaleY) return;
+        var bounds = null;
+        var range = document.createRange();
+        function include(rect) {
+            if (!rect.width || !rect.height) return;
+            if (!bounds) {
+                bounds = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+                return;
+            }
+            bounds.left = Math.min(bounds.left, rect.left);
+            bounds.top = Math.min(bounds.top, rect.top);
+            bounds.right = Math.max(bounds.right, rect.right);
+            bounds.bottom = Math.max(bounds.bottom, rect.bottom);
+        }
+        function measure(node) {
+            if (node.nodeType === 3) {
+                if (!node.textContent.trim()) return;
+                range.selectNodeContents(node);
+                include(range.getBoundingClientRect());
+            } else if (node.nodeType === 1) {
+                if (!node.getClientRects().length) return;
+                if (getComputedStyle(node).visibility === 'hidden') return;
+                if (node.localName === 'svg') include(node.getBoundingClientRect());
+                else Array.prototype.forEach.call(node.childNodes, measure);
+            }
+        }
+        if (!home.classList.contains('clock-hidden')) {
+            var main = home.querySelector('.clock-main');
+            if (main) measure(main);
+        }
+        var weather = $('home-weather');
+        if (weather && !weather.classList.contains('hidden') && clock.classList.contains('with-weather')) {
+            measure(weather);
+        }
+        clock.style.setProperty('--header-plate-display', bounds ? 'block' : 'none');
+        if (!bounds) return;
+        var padX = 24;
+        var padY = 18;
+        clock.style.setProperty('--header-plate-left', ((bounds.left - origin.left) / scaleX - padX) + 'px');
+        clock.style.setProperty('--header-plate-top', ((bounds.top - origin.top) / scaleY - padY) + 'px');
+        clock.style.setProperty('--header-plate-width', ((bounds.right - bounds.left) / scaleX + padX * 2) + 'px');
+        clock.style.setProperty('--header-plate-height', ((bounds.bottom - bounds.top) / scaleY + padY * 2) + 'px');
+    }
+
     function updateClock() {
         var d = Appearance.now();
-        var t = Appearance.time(d);
-        $('time-main').textContent = t.time;
-        $('time-suffix').textContent = t.suffix;
-        $('date').textContent = Appearance.date(d);
+        Appearance.renderClock($('home-clock'), d);
         fitHeaderClock();
+        UI.updateCornerClock(d);
+        updateHeaderPlate();
     }
 
     function updateWeather() {
@@ -2777,6 +2828,7 @@
         });
         updateHeaderSeparators();
         fitWeekTemps();
+        updateHeaderPlate();
     }
 
     function updateHeaderSeparators() {
@@ -2799,6 +2851,7 @@
         visible.slice(1).forEach(function (node) { node.classList.add('header-separator'); });
         home.classList.toggle('header-pair', visible.length === 2);
         fitHeaderClock();
+        updateHeaderPlate();
     }
 
     // Shrinks a day's max/min text just enough to fit its column (Fahrenheit's 3-digit highs —
@@ -3004,6 +3057,7 @@
                 if (shelfMode() === 'quick') renderHome();
                 tickSystemStats();
                 fitWeekTemps();
+                updateHeaderSeparators();
             },
             hints: function () {
                 if (rearrange.active) {
@@ -3247,7 +3301,10 @@
         renderLab();
         function refreshHeaderMeasurements() {
             fitHeaderClock();
+            fitWeekTemps();
+            updateHeaderPlate();
             alignMusicToStats();
+            UI.updateCornerClock();
         }
         window.addEventListener('resize', refreshHeaderMeasurements);
         if (document.fonts && document.fonts.ready) {

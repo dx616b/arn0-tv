@@ -243,6 +243,18 @@
         }
     }
 
+    // One renderer for the Home header and its smaller corner counterpart.
+    function renderClock(face, d) {
+        if (!face) return;
+        d = d || now();
+        var formatted = time(d);
+        face.querySelector('.clock-time-main').textContent = formatted.time;
+        face.querySelector('.clock-suffix').textContent = formatted.suffix;
+        var dateNode = face.querySelector('.clock-date');
+        dateNode.textContent = date(d);
+        dateNode.classList.toggle('hidden', prefs().showDate === false);
+    }
+
     function resolveFocus(p) {
         if (p.focus === 'scale' || p.focus === 'ring') return p.focus;
         return 'both';
@@ -297,6 +309,7 @@
         var tiles = p.tiles === 'compact' ? 'compact' : 'comfortable';
         root.classList.toggle('tiles-comfortable', tiles === 'comfortable');
         root.classList.toggle('tiles-compact', tiles === 'compact');
+        if (window.UI && UI.updateCornerClock) UI.updateCornerClock();
     }
 
     window.Appearance = {
@@ -307,6 +320,7 @@
         homeRows: homeRows,
         time: time,
         date: date,
+        renderClock: renderClock,
         clockZone: clockZone,
         clockOffsetHours: clockOffsetHours,
         now: now,

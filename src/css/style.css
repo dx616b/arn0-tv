@@ -181,6 +181,47 @@ h1, h2 {
     font-weight: 600;
 }
 
+/* Both clock locations use the same face; the corner only changes size and position. */
+.clock-face {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: "Space Grotesk", var(--font);
+}
+
+.clock-face.hidden {
+    display: none;
+}
+
+.corner-clock {
+    position: absolute;
+    top: 16px;
+    left: 24px;
+    z-index: 3;
+    width: 320px;
+    pointer-events: none;
+}
+
+/* Scale the full-size face, not its font sizes, preserving the header's glyph shapes. */
+.corner-clock > .clock-face {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: max-content;
+    transform: translateX(-50%) scale(var(--corner-clock-scale, 0.5));
+    transform-origin: top center;
+}
+
+/* Settings uses the top-right corner, leaving the page titles in their normal position. */
+.corner-clock-in-settings .corner-clock {
+    left: auto;
+    right: 24px;
+}
+
+.corner-clock-in-settings .settings-detail .page-head {
+    right: 400px;
+}
+
 /* ---------- Home ---------- */
 
 /*
@@ -193,7 +234,7 @@ h1, h2 {
     --home-plate: rgba(32, 38, 52, 0.06);
 }
 
-#home.header-plate-off .clock,
+#home.header-plate-off .clock::before,
 #home.header-plate-off .gear:not(.focused) {
     background: transparent;
     box-shadow: none;
@@ -206,7 +247,7 @@ h1, h2 {
 .clock {
     --home-gutter: 36px;
     position: absolute;
-    top: 88px;
+    top: calc(88px + var(--home-clock-drop, 0px));
     left: var(--edge);
     right: auto;
     width: 1680px;
@@ -217,44 +258,57 @@ h1, h2 {
     gap: var(--home-gutter);
     padding: 18px 0;
     border-radius: 20px;
-    background: var(--home-plate);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    background: transparent;
+    box-shadow: none;
 }
 
-/* Header geometry is independent of the app tiles' Compact setting. */
+.clock::before {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    display: var(--header-plate-display, none);
+    left: var(--header-plate-left, 0px);
+    top: var(--header-plate-top, 0px);
+    width: var(--header-plate-width, 0px);
+    height: var(--header-plate-height, 0px);
+    border-radius: 20px;
+    background: var(--home-plate);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    pointer-events: none;
+}
+
+/* Header sizes stay fixed; Compact only changes its position. */
 #home {
     --solo-row-width: 412px;
 }
 
 /* Fixed size in both modes; only the position follows the app row's midpoint. */
 #home.header-pair .clock {
-    top: 140px;
+    top: calc(140px + var(--home-clock-drop, 0px));
     left: calc(var(--edge) + (1680px + 36px) / 5);
     width: calc(1680px - 2 * (1680px + 36px) / 5);
 }
 
-/* Compact's 1628px app row is 52px narrower: move the pair left by half that difference. */
+/* Compact's 1628px app row is 52px narrower: centre solo items and pairs on that row. */
+html.tiles-compact #home .clock {
+    left: calc(var(--edge) - 26px);
+}
+
 html.tiles-compact #home.header-pair .clock {
     left: calc(var(--edge) + (1680px + 36px) / 5 - 26px);
 }
 
-/* When Apps is hidden, lower only the clock/weather block. Keep Music, resource stats,
-   Settings and the lower shelf in their normal positions. */
-#home.home-apps-hidden {
-    --apps-hidden-clock-drop: 120px;
-    --apps-hidden-music-drop: 16px;
+/* Compact gets a gentler drop because its Apps row is still visible. */
+html.tiles-compact #home {
+    --home-clock-drop: 45px;
+    --home-music-drop: 8px;
 }
 
-#home.home-apps-hidden .clock {
-    top: calc(88px + var(--apps-hidden-clock-drop));
-}
-
-#home.home-apps-hidden.header-pair .clock {
-    top: calc(140px + var(--apps-hidden-clock-drop));
-}
-
-#home.home-apps-hidden .music-bar {
-    top: calc(52px + var(--apps-hidden-music-drop));
+/* Hiding Apps uses the full drop, including in Compact. Offsets never accumulate.
+   Resources, gear and shelves stay put in either mode. */
+html #home.home-apps-hidden {
+    --home-clock-drop: 120px;
+    --home-music-drop: 16px;
 }
 
 /* Transparent wrapper: weather participates in the clock row; music is positioned independently. */
@@ -285,6 +339,8 @@ html.tiles-compact #home.header-pair .clock {
 
 .clock-main,
 .home-weather {
+    position: relative;
+    z-index: 1;
     flex-direction: column;
     text-align: center;
     border-radius: 16px;
@@ -312,8 +368,8 @@ html.tiles-compact #home.header-pair .clock {
 #home.clock-large #time-suffix { font-size: 50px; }
 #home.clock-large #date { font-size: 38px; }
 
-/* Each Home header block gets its order from Settings → Top Home layout. */
-#time {
+/* Shared clock typography; Home size presets above still apply only to the header. */
+.clock-time {
     font-size: 132px;
     font-weight: 300;
     letter-spacing: -3px;
@@ -322,18 +378,18 @@ html.tiles-compact #home.header-pair .clock {
     text-align: center;
 }
 
-#time-suffix {
+.clock-suffix {
     margin-left: 14px;
     font-size: 44px;
     font-weight: 400;
     letter-spacing: 0;
 }
 
-#time-suffix:empty {
+.clock-suffix:empty {
     display: none;
 }
 
-#date {
+.clock-date {
     margin-top: 10px;
     font-size: 34px;
     font-weight: 500;
@@ -379,7 +435,7 @@ html.tiles-compact #home.header-pair .clock {
 /* Out of the flex flow: starting music never moves the clock or stretches the forecast. */
 #home .music-bar {
     position: absolute;
-    top: 52px;
+    top: calc(52px + var(--home-music-drop, 0px));
     left: auto;
     right: var(--music-right, 24px);
     width: var(--music-row-width, var(--solo-row-width));
