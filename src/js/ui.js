@@ -52,7 +52,7 @@
         focus[name] = { r: def.startRow || 0, c: 0, last: {} };
     }
 
-    // Match the top-right band, including its extra music offset when Apps is hidden.
+    // Size the corner face from the top-right band, with a larger Home clock and compact Settings clock.
     // Computed positions/min-height also work while Home is hidden behind Settings.
     function fitCornerClock(corner, inSettings) {
         var stats = $('home-system');
@@ -83,10 +83,35 @@
         corner.style.top = top + 'px';
         corner.style.setProperty('--corner-clock-scale', '1');
         var height = face.getBoundingClientRect().height / stageScale;
-        var targetHeight = (bottom - top) * (inSettings ? 0.8 : 1);
+        var targetHeight = (bottom - top) * (inSettings ? 0.92 : 1.25);
         if (!(height > 0)) return;
         corner.style.height = targetHeight + 'px';
         corner.style.setProperty('--corner-clock-scale', String(targetHeight / height));
+        if (inSettings) {
+            var rightInset = (stage.getBoundingClientRect().right - face.getBoundingClientRect().right) / stageScale;
+            if (isFinite(rightInset) && rightInset >= 0) {
+                stage.style.setProperty('--settings-clock-text-inset', rightInset + 'px');
+            }
+        } else {
+            var home = $('home');
+            if (!home) return;
+            var stageRect = stage.getBoundingClientRect();
+            var shelf = home.querySelector('.shelf:not(.hidden) .row-viewport');
+            var edge = parseFloat(getComputedStyle(home).getPropertyValue('--edge')) || 120;
+            var leftEdge = stageRect.left + edge * stageScale;
+            var rightEdge = stageRect.right - edge * stageScale;
+            if (shelf && shelf.offsetWidth) {
+                var shelfRect = shelf.getBoundingClientRect();
+                var shelfStyle = getComputedStyle(shelf);
+                // Exclude the viewport's focus-ring padding, so the guides are the tile edges.
+                leftEdge = shelfRect.left + (parseFloat(shelfStyle.paddingLeft) || 0) * stageScale;
+                rightEdge = shelfRect.right - (parseFloat(shelfStyle.paddingRight) || 0) * stageScale;
+            }
+            var left = (corner.getBoundingClientRect().left - stageRect.left
+                + leftEdge - face.getBoundingClientRect().left) / stageScale;
+            stage.style.setProperty('--home-corner-clock-left', left + 'px');
+            home.style.setProperty('--home-resources-right', ((stageRect.right - rightEdge) / stageScale) + 'px');
+        }
     }
 
     // Shares Home's clock tick/formatters, but lives outside Home so Settings can show it too.
@@ -99,6 +124,7 @@
         var onHome = home && !home.classList.contains('hidden');
         var show = inSettings || (onHome && header.clock && header.clock.visible === false);
         corner.classList.toggle('hidden', !show);
+        if (home && (!show || inSettings)) home.style.removeProperty('--home-resources-right');
         document.getElementById('stage').classList.toggle('corner-clock-in-settings', inSettings);
         if (show) {
             Appearance.renderClock(corner, now);

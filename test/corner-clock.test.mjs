@@ -16,6 +16,7 @@ function setup({ homeVisible = true, inSettings = false, headerClock = true, sho
         const classes = new Set(hidden ? ['hidden'] : []);
         return {
             textContent: '',
+            style: { removeProperty() {} },
             classList: {
                 contains: (name) => classes.has(name),
                 toggle(name, on) { if (on) classes.add(name); else classes.delete(name); }
@@ -116,7 +117,7 @@ test('older preferences without a clock entry keep the default Home clock', () =
     assert.equal(visible(ctx), false);
 });
 
-test('corner height matches the resource/music band at any preview scale', () => {
+test('corner sizing keeps separate Home and Settings scales at any preview size', () => {
     for (const stageScale of [0.5, 1]) {
         for (const musicTop of [52, 68]) {
             const properties = {};
@@ -139,7 +140,7 @@ test('corner height matches the resource/music band at any preview scale', () =>
                     $: (id) => nodes[id], getComputedStyle: (node) => node, corner, inSettings
                 });
                 assert.equal(corner.style.top, '16px');
-                const targetHeight = (musicTop + 51 - 16) * (inSettings ? 0.8 : 1);
+                const targetHeight = (musicTop + 51 - 16) * (inSettings ? 0.92 : 1.25);
                 assert.equal(corner.style.height, targetHeight + 'px');
                 assert.equal(Number(properties['--corner-clock-scale']), targetHeight / 200);
             }

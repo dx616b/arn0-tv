@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.12
+
+### Home
+- Align the corner clock and resource/music block with the visible app row's outer tile edges, including Compact mode and hidden Apps layouts
+- Increase the Home corner clock by 25% and the Settings clock by 15%, keeping their dedicated Space Grotesk typography
+- Keep the music player and text viewport at a fixed width so track changes and long scrolling titles never move the controls; the text viewport ends under the final Storage glyph
+- Refine playback icon/text spacing and remove the reserved blank space after the Storage value
+
+### Resource details
+- Keep Start live followed by Vetro port together on the right, with sample status above the buttons, clear of the Settings clock
+- Align the page title's left inset with the Settings clock text's right inset
+- Explicitly start the app's own resource bridge before requesting Vetro data, retry connections during startup, and allow time for port discovery
+- Bound Vetro discovery to six seconds and show whether readings come from Vetro or the TV fallback, including useful connection failure reasons
+
 ## 0.9.11
 
 ### Home

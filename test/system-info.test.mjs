@@ -5,21 +5,31 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
-const { parseMonitor, normalizePort, hostCandidates, endpointCandidates } = require('../src/service/vetro-memory.js');
+const { parseMonitor, normalizePort, hostCandidates, endpointCandidates, DISCOVERY_TIMEOUT_MS } = require('../src/service/vetro-memory.js');
 const systemInfoSource = readFileSync(new URL('../src/js/system-info.js', import.meta.url), 'utf8');
 
-function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0) {
+function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, options = {}) {
     const requests = [];
     const logs = [];
+    const launches = [];
+    const events = [];
+    let connectionFailures = options.connectionFailures || 0;
     function FakeXHR() {
         this.status = 0;
         this.responseText = '';
     }
     FakeXHR.prototype.open = function (method, url) {
-        requests.push({ method, url });
+        this.request = { method, url };
+        requests.push(this.request);
+        events.push('request');
     };
     FakeXHR.prototype.send = function () {
-        if (vetroPayload === null) {
+        this.request.timeout = this.timeout;
+        if (options.requestTimeout) {
+            this.ontimeout();
+            return;
+        }
+        if (vetroPayload === null || connectionFailures-- > 0) {
             this.onerror();
             return;
         }
@@ -36,6 +46,17 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0) {
             }
         }
     };
+    if (options.appId) {
+        tizen.application = {
+            getCurrentApplication: () => ({ appInfo: { id: options.appId, packageId: options.packageId } }),
+            launch(id, success, failure) {
+                launches.push(id);
+                events.push('launch');
+                if (options.launchError) failure({ name: options.launchError });
+                else if (!options.launchTimeout) success();
+            }
+        };
+    }
     const Prefs = { get: () => ({ appearance: { vetroPort } }) };
     const window = { tizen, Prefs };
     vm.runInNewContext(systemInfoSource, {
@@ -43,9 +64,11 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0) {
         tizen,
         Prefs,
         XMLHttpRequest: FakeXHR,
+        setTimeout: (callback, delay) => setTimeout(callback, Math.min(delay, 1)),
+        clearTimeout,
         DevLog: { errorText: (error) => String(error), log: (message) => logs.push(message) }
     });
-    return { SystemInfo: window.SystemInfo, requests, logs };
+    return { SystemInfo: window.SystemInfo, requests, logs, launches, events };
 }
 
 test('Vetro host candidates prefer loopback then unique local IPv4 interfaces', () => {
@@ -198,4 +221,73 @@ test('system snapshot keeps the TV memory status and logs when Vetro is unavaila
     assert.equal(snapshot.vetroMemory, null);
     assert.equal(snapshot.memory.value.status, 'WARNING');
     assert.equal(logs[0], 'Vetro RAM bridge: local-service-unreachable');
+    assert.equal(snapshot.vetroError, 'local-service-unreachable');
+});
+
+test('resource samples explicitly start the matching release or test service first', async () => {
+    for (const appId of ['Arn0Lnchr0.Launcher', 'Arn0Lnchr5.MemoryProbe']) {
+        const { SystemInfo, launches, events, requests } = loadSystemInfo({
+            ok: true, resources: { memory: { totalBytes: 1000, availableBytes: 500 } }
+        }, 'NORMAL', 9005, { appId });
+        const snapshot = await SystemInfo.snapshot({ includeVetro: true });
+        assert.deepEqual(launches, [appId.split('.')[0] + '.svc']);
+        assert.deepEqual(events, ['launch', 'request']);
+        assert.ok(requests[0].timeout > DISCOVERY_TIMEOUT_MS);
+        assert.equal(snapshot.vetroResources.memory.totalBytes, 1000);
+        assert.equal(snapshot.vetroError, null);
+    }
+});
+
+test('bridge connection retries preserve the custom port while the service starts', async () => {
+    const { SystemInfo, requests, launches } = loadSystemInfo({
+        ok: true, resources: { memory: { totalBytes: 1000, availableBytes: 500 } }
+    }, 'NORMAL', 9100, { appId: 'Arn0Lnchr0.Launcher', connectionFailures: 2 });
+    const snapshot = await SystemInfo.snapshot({ includeVetro: true, forceVetro: true });
+    assert.equal(snapshot.vetroMemory.availableBytes, 500);
+    assert.deepEqual(launches, ['Arn0Lnchr0.svc']);
+    assert.equal(requests.length, 3);
+    assert.ok(requests.every(request => request.url === 'http://127.0.0.1:8123/resources?port=9100&force=1'));
+});
+
+test('missing installed service is reported instead of silently appearing as TV resources', async () => {
+    const { SystemInfo, logs } = loadSystemInfo(null, 'NORMAL', 9005,
+        { appId: 'Arn0Lnchr0.Launcher', launchError: 'NotFoundError' });
+    const snapshot = await SystemInfo.snapshot({ includeVetro: true });
+    assert.equal(snapshot.vetroResources, null);
+    assert.equal(snapshot.vetroError, 'service-start-notfounderror');
+    assert.equal(logs[0], 'Vetro RAM bridge: service-start-notfounderror');
+});
+
+test('an already reachable bridge still works if the launch API rejects the request', async () => {
+    const { SystemInfo } = loadSystemInfo({
+        ok: true, resources: { memory: { totalBytes: 1000, availableBytes: 500 } }
+    }, 'NORMAL', 0, { appId: 'Arn0Lnchr0.Launcher', launchError: 'UnknownError' });
+    const snapshot = await SystemInfo.snapshot({ includeVetro: true });
+    assert.equal(snapshot.vetroMemory.availableBytes, 500);
+    assert.equal(snapshot.vetroError, null);
+});
+
+test('a missing launch callback does not leave resource sampling pending forever', async () => {
+    const { SystemInfo } = loadSystemInfo(null, 'NORMAL', 0,
+        { appId: 'Arn0Lnchr0.Launcher', launchTimeout: true });
+    const snapshot = await SystemInfo.snapshot({ includeVetro: true });
+    assert.equal(snapshot.vetroError, 'service-start-timeout');
+});
+
+test('Home never launches the Vetro service or makes bridge requests', async () => {
+    const { SystemInfo, launches, requests } = loadSystemInfo(null, 'NORMAL', 0,
+        { appId: 'Arn0Lnchr0.Launcher' });
+    const snapshot = await SystemInfo.snapshot();
+    assert.deepEqual(launches, []);
+    assert.deepEqual(requests, []);
+    assert.equal(snapshot.vetroError, null);
+});
+
+test('bridge request timeouts and Vetro discovery failures remain distinguishable', async () => {
+    const timedOut = await loadSystemInfo(null, 'NORMAL', 0, { requestTimeout: true })
+        .SystemInfo.snapshot({ includeVetro: true });
+    assert.equal(timedOut.vetroError, 'local-service-timeout');
+    const discovery = await loadSystemInfo({ ok: false, reason: 'discovery-timeout' })
+        .SystemInfo.snapshot({ includeVetro: true });
+    assert.equal(discovery.vetroError, 'discovery-timeout');
 });

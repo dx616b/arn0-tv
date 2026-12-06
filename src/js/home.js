@@ -2901,13 +2901,14 @@
 
     var sysUnavailableLogged = false;
 
-    // Match both player edges to the resource content: the controls share the left inset,
-    // while the music text ends at the final Storage glyph, not its reserved value width.
+    // Keep a fixed-width player with its text viewport ending at the final Storage glyph.
+    // Long metadata scrolls inside that player without moving its controls.
     function alignMusicToStats() {
         var stats = $('home-system');
+        var first = $('home-sys-cpu');
         var last = $('home-sys-storage');
         var home = $('home');
-        if (!stats || !last || !home || stats.classList.contains('hidden')) {
+        if (!stats || !first || !last || !home || stats.classList.contains('hidden')) {
             if (home) {
                 home.style.removeProperty('--music-row-width');
                 home.style.removeProperty('--music-right');
@@ -2922,8 +2923,9 @@
         var statsRect = stats.getBoundingClientRect();
         // Preview scales the 1920px stage to the browser. Convert back to layout pixels.
         var scale = stats.offsetWidth ? statsRect.width / stats.offsetWidth : 1;
-        var width = (textRight - statsRect.left) / (scale || 1);
-        var right = 24 + (statsRect.right - textRight) / (scale || 1);
+        var width = (textRight - first.getBoundingClientRect().left) / (scale || 1);
+        // Keep only the text's internal gap here; CSS adds the shared clock-matched inset.
+        var right = (statsRect.right - textRight) / (scale || 1);
         if (width > 0) {
             home.style.setProperty('--music-row-width', width + 'px');
             home.style.setProperty('--music-right', right + 'px');

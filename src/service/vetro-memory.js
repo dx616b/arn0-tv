@@ -4,6 +4,7 @@ var http = require('http');
 var os = require('os');
 var MAX_BODY_CHARS = 65536;
 var REQUEST_TIMEOUT_MS = 800;
+var DISCOVERY_TIMEOUT_MS = 6000;
 
 function numberIn(value, min, max) {
     return typeof value === 'number' && isFinite(value) && value >= min && value <= max;
@@ -138,13 +139,19 @@ function endpointCandidates(interfaces, customPort) {
 
 function request(callback, customPort, force) {
     var finished = false;
+    var activeRequest = null;
+    var activeTimer = null;
     var endpoints;
     try { endpoints = endpointCandidates(os.networkInterfaces(), customPort); }
     catch (e) { endpoints = endpointCandidates({}, customPort); }
+    var deadline = setTimeout(function () { finish(null, 'discovery-timeout'); }, DISCOVERY_TIMEOUT_MS);
 
     function finish(value, reason) {
         if (finished) return;
         finished = true;
+        clearTimeout(deadline);
+        clearTimeout(activeTimer);
+        if (activeRequest) activeRequest.abort();
         callback(value, reason || null);
     }
 
@@ -162,6 +169,7 @@ function request(callback, customPort, force) {
             if (requestHandle) requestHandle.abort();
             next(prefix + 'timeout');
         }, REQUEST_TIMEOUT_MS);
+        activeTimer = timer;
 
         function next(reason) {
             if (settled || finished) return;
@@ -206,6 +214,7 @@ function request(callback, customPort, force) {
                 });
                 response.on('error', function () { next(prefix + 'response-error'); });
             });
+            activeRequest = requestHandle;
             requestHandle.on('error', function () { next(prefix + 'unreachable'); });
         } catch (e) {
             next(prefix + 'request-error');
@@ -221,5 +230,6 @@ module.exports = {
     hostCandidates: hostCandidates,
     endpointCandidates: endpointCandidates,
     request: request,
-    REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS
+    REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS,
+    DISCOVERY_TIMEOUT_MS: DISCOVERY_TIMEOUT_MS
 };

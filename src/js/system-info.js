@@ -148,11 +148,52 @@
         DevLog.log('Vetro RAM bridge: ' + safeReason);
     }
 
-    // The browser widget cannot read Vetro's monitor route directly (its local API intentionally
-    // rejects opaque-origin pages). The packaged Tizen service is a loopback-only read-only bridge.
-    function getVetroResources(force) {
+    // on-boot does not guarantee that the service is running immediately after installing/updating
+    // the widget. Start our own packaged service before explicitly requested resource samples.
+    function startVetroBridge() {
+        var application = window.tizen && tizen.application;
+        if (window.__TIZEN_MOCK__ || !application || typeof application.launch !== 'function'
+            || typeof application.getCurrentApplication !== 'function') return Promise.resolve(null);
+        return new Promise(function (resolve) {
+            var settled = false;
+            var timer = setTimeout(function () { finish('service-start-timeout'); }, 3000);
+            function finish(reason) {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(reason || null);
+            }
+            try {
+                var info = application.getCurrentApplication().appInfo;
+                var packageId = info.packageId || String(info.id || '').split('.')[0];
+                if (!/^[a-z0-9]{10}$/i.test(packageId)) {
+                    finish('service-identity-unavailable');
+                    return;
+                }
+                application.launch(packageId + '.svc', function () { finish(null); }, function (error) {
+                    finish('service-start-' + String(error && error.name || 'failed').toLowerCase());
+                });
+            } catch (e) {
+                finish('service-start-' + String(e && e.name || 'failed').toLowerCase());
+            }
+        });
+    }
+
+    // The widget cannot read Vetro's monitor route directly. Keep the loopback-only bridge and
+    // allow its bounded port discovery to finish; retry connection failures while it starts.
+    function readVetroResources(force, retries) {
         return new Promise(function (resolve) {
             var xhr;
+            var settled = false;
+            function fail(reason, retry) {
+                if (settled) return;
+                settled = true;
+                if (retry && retries > 0) {
+                    setTimeout(function () {
+                        readVetroResources(force, retries - 1).then(resolve);
+                    }, 250 * Math.pow(2, 3 - retries));
+                } else resolve({ resources: null, error: reason });
+            }
             try {
                 xhr = new XMLHttpRequest();
                 var configuredPort = configuredVetroPort();
@@ -161,30 +202,44 @@
                 if (force) query.push('force=1');
                 var url = 'http://127.0.0.1:8123/resources' + (query.length ? '?' + query.join('&') : '');
                 xhr.open('GET', url, true);
-                xhr.timeout = 2000;
+                xhr.timeout = 12000; // The service bounds its port scan to six seconds.
                 xhr.onload = function () {
+                    if (settled) return;
                     if (xhr.status < 200 || xhr.status >= 300) {
-                        logVetroBridgeIssue('local-http-' + xhr.status);
-                        resolve(null);
+                        fail('local-http-' + xhr.status, false);
                         return;
                     }
                     try {
                         var payload = JSON.parse(xhr.responseText || '');
-                        var memory = parseVetroResources(payload);
-                        if (!memory) logVetroBridgeIssue(payload && payload.reason ? payload.reason : 'invalid-response');
-                        resolve(memory);
+                        var resources = parseVetroResources(payload);
+                        if (!resources) {
+                            fail(payload && payload.reason || 'invalid-response', false);
+                            return;
+                        }
+                        settled = true;
+                        resolve({ resources: resources, error: null });
                     } catch (e) {
-                        logVetroBridgeIssue('invalid-json');
-                        resolve(null);
+                        fail('invalid-json', false);
                     }
                 };
-                xhr.onerror = function () { logVetroBridgeIssue('local-service-unreachable'); resolve(null); };
-                xhr.ontimeout = function () { logVetroBridgeIssue('local-service-timeout'); resolve(null); };
+                xhr.onerror = function () { fail('local-service-unreachable', true); };
+                xhr.ontimeout = function () { fail('local-service-timeout', false); };
                 xhr.send();
             } catch (e) {
-                logVetroBridgeIssue('local-request-error');
-                resolve(null);
+                fail('local-request-error', false);
             }
+        });
+    }
+
+    function getVetroResources(force) {
+        return startVetroBridge().then(function (startError) {
+            return readVetroResources(force, 3).then(function (result) {
+                if (result.error) {
+                    if (startError && result.error === 'local-service-unreachable') result.error = startError;
+                    logVetroBridgeIssue(result.error);
+                }
+                return result;
+            });
         });
     }
 
@@ -192,13 +247,14 @@
     function snapshot(options) {
         options = options || {};
         var vetro = options.includeVetro === true
-            ? getVetroResources(options.forceVetro === true) : Promise.resolve(null);
+            ? getVetroResources(options.forceVetro === true) : Promise.resolve({ resources: null, error: null });
         return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE'), vetro]).then(function (res) {
-            var vetroResources = res[3];
+            var vetroResources = res[3].resources;
             return {
                 cpu: res[0], memory: res[1], storage: res[2],
                 vetroMemory: vetroResources && vetroResources.memory,
-                vetroResources: vetroResources
+                vetroResources: vetroResources,
+                vetroError: res[3].error
             };
         });
     }
