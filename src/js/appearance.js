@@ -299,7 +299,7 @@
         });
         home.classList.toggle('header-plate-off', p.homePlate === false);
         var screensaver = document.getElementById('screensaver');
-        if (screensaver) screensaver.classList.toggle('clock-hidden', clockHeader.visible === false);
+        if (screensaver) screensaver.classList.remove('clock-hidden');
         var root = document.documentElement;
         var focus = resolveFocus(p);
         root.classList.remove('motion-full', 'motion-reduced', 'motion-off', 'focus-off');

@@ -9,7 +9,7 @@
  *   OK       play / pause music
  *   Back     exit (chrome hidden or black: first key only reveals / wakes)
  *
- * Caption, music, and legend (tap / hold) fade out after idle; the clock stays on.
+ * Caption, music, and legend (tap / hold) fade after idle; the clock fades five seconds later.
  * While chrome is off, a new photo peeks its caption and a new track/station peeks
  * now-playing for a short flash (not the full Hide-text wait), then fade again. The clock
  * drifts horizontally at its own speed and range, sharing only the photo's direction.
@@ -83,6 +83,8 @@
     var ZOOM_LEG_FACTOR = 1.6;
     var HELD_LEG_MS = 90 * 1000;    // one leg of the drift when a single photo is held
     var FADE_MS = 2000;             // crossfade, also set as the default in the stylesheet
+    var CLOCK_FADE_MS = 900;
+    var CLOCK_FADE_DELAY_MS = 5000;
     var POLL_MS = 1000;
     var FALLBACK_DRIFT = PanMath.FALLBACK_DRIFT;
 
@@ -105,6 +107,7 @@
     var lastChromeAt = 0;       // last time chrome was shown or touched
     var captionPeekTimer = 0;   // brief description-only reveal while chrome-off
     var musicPeekTimer = 0;     // brief now-playing reveal on song/station change
+    var clockFadeTimer = 0;     // clock fades after chrome has been hidden for five seconds
     var advancing = false;      // one in-flight live takeNext (timer or remote)
     var shownKey = '';          // live polish may update caption after the photo is up
     var providerFlashTimer = 0;
@@ -348,14 +351,18 @@
         return clockLeg.from + (clockLeg.to - clockLeg.from) * t;
     }
 
+    function setClockTransition(el, transform) {
+        el.style.transition = 'transform ' + transform + ', opacity ' + CLOCK_FADE_MS + 'ms linear';
+    }
+
     function clockHome() {
         clockLeg = null;
         var el = $('ss-clock');
         if (!el) return;
         var transform = el.style.transform;
-        if (el.style.transition === 'none' &&
+        if (el.style.transition === 'transform 0ms linear, opacity 900ms linear' &&
                 (transform === 'translate3d(0px, 0px, 0px)' || transform === 'translate3d(0,0,0)')) return;
-        el.style.transition = 'none';
+        setClockTransition(el, '0ms linear');
         el.style.transform = 'translate3d(0,0,0)';
         // No flush needed until a new animated leg is started by syncClockDrift.
     }
@@ -386,13 +393,13 @@
             el.style.transition = 'none';
             el.style.transform = 'translate3d(' + fromX + 'px,0,0)';
             void el.offsetWidth;
-            el.style.transition = travelMs > 0 ? 'transform ' + travelMs + 'ms linear' : 'none';
+            setClockTransition(el, (travelMs > 0 ? travelMs : 0) + 'ms linear');
             el.style.transform = 'translate3d(' + toX + 'px,0,0)';
             clockLeg = { from: fromX, to: toX, start: Date.now(), dur: travelMs };
             return;
         }
         var parkedX = currentX != null ? currentX : 0;
-        el.style.transition = 'none';
+        setClockTransition(el, '0ms linear');
         el.style.transform = 'translate3d(' + parkedX + 'px,0,0)';
         clockLeg = { from: parkedX, to: parkedX, start: Date.now(), dur: 0 };
     }
@@ -1313,7 +1320,7 @@
         resetPan(layers[0], panSign);
         resetPan(layers[1], panSign);
         var rootOpen = $('screensaver');
-        if (rootOpen) rootOpen.classList.remove('is-dark');
+        if (rootOpen) rootOpen.classList.remove('clock-hidden', 'clock-off', 'chrome-off', 'is-dark');
         var veilOpen = $('ss-dark');
         if (veilOpen) veilOpen.style.opacity = '0';
 
@@ -1387,9 +1394,11 @@
     function showChrome() {
         chromeHidden = false;
         lastChromeAt = Date.now();
+        if (clockFadeTimer) clearTimeout(clockFadeTimer);
+        clockFadeTimer = 0;
         clearPeeks();
         var root = $('screensaver');
-        if (root) root.classList.remove('chrome-off');
+        if (root) root.classList.remove('chrome-off', 'clock-off');
     }
 
     function hideChrome() {
@@ -1398,7 +1407,14 @@
         clearPeeks();
         var root = $('screensaver');
         if (root) root.classList.add('chrome-off');
-        // Text visibility is independent of the clock's in-flight movement.
+        // The clock starts its own opacity transition after the rest of the chrome is gone.
+        if (clockFadeTimer) clearTimeout(clockFadeTimer);
+        clockFadeTimer = setTimeout(function () {
+            clockFadeTimer = 0;
+            if (!open || dark || !chromeHidden) return;
+            var currentRoot = $('screensaver');
+            if (currentRoot) currentRoot.classList.add('clock-off');
+        }, CLOCK_FADE_DELAY_MS);
     }
 
     function touchChrome() {
@@ -1596,13 +1612,15 @@
         shownKey = '';
         lastInput = Date.now();
         photoToken++;
+        if (clockFadeTimer) clearTimeout(clockFadeTimer);
+        clockFadeTimer = 0;
         clearTimeout(providerFlashTimer);
         clearPeeks();
         captionSub = '';
         lastMusicSig = '';
         lastMusicLine = '';
         var root = $('screensaver');
-        if (root) root.classList.remove('chrome-off', 'is-dark', 'caption-peek', 'music-peek');
+        if (root) root.classList.remove('clock-hidden', 'clock-off', 'chrome-off', 'is-dark', 'caption-peek', 'music-peek');
         var veil = $('ss-dark');
         if (veil) veil.style.opacity = '0';
         var flash = $('ss-provider');
