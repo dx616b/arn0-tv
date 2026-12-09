@@ -977,6 +977,7 @@
         opts = opts || {};
         var loop = !!opts.loop;
         var force = !!opts.force;
+        var honorHold = opts.honorHold !== false;
         var key = (animate ? (loop ? 'loop|' : 'scroll|') : 'static|') + (text || '');
         var widthKey = String(el.clientWidth);
         if (!force && el.getAttribute('data-marquee') === key &&
@@ -1021,7 +1022,7 @@
                         if (!el.contains(track)) return;
                         // Still focused on play/next — keep going instead of freezing.
                         var bar = document.getElementById('music-bar');
-                        if (bar && bar.classList.contains('marquee-hold')) {
+                        if (honorHold && bar && bar.classList.contains('marquee-hold')) {
                             el.classList.add('marquee-loop');
                             return;
                         }
@@ -1065,6 +1066,7 @@
     }
 
     function renderBar() {
+        if (document.hidden || (window.UI && UI.isVisible && !UI.isVisible('home'))) return;
         var bar = document.getElementById('music-bar');
         var sep = document.getElementById('home-music-sep');
         var clock = document.querySelector('#home .clock');

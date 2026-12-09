@@ -695,7 +695,9 @@
     function fillLine(el, text, animate, loop, force) {
         if (!el) return;
         if (window.Music && Music.fillMarquee) {
-            Music.fillMarquee(el, text, !!animate, { loop: !!loop, force: !!force });
+            Music.fillMarquee(el, text, !!animate, {
+                loop: !!loop, force: !!force, honorHold: false
+            });
         } else {
             el.textContent = text || '';
         }
@@ -725,8 +727,8 @@
         captionText = metaLine(captionProvider(w), detail);
         captionSub = w ? String(w.sub || '').replace(/\s+/g, ' ').trim() : '';
         // Keep provider details on a second marquee line; Hide text cuts both off together.
-        fillLine($('ss-title'), captionText, true, true);
-        fillLine($('ss-sub'), captionSub, !!captionSub, !!captionSub);
+        fillLine($('ss-title'), captionText, true, false);
+        fillLine($('ss-sub'), captionSub, !!captionSub, false);
         $('ss-caption').classList.toggle('has-sub', !!captionSub);
         $('ss-caption').classList.toggle('hidden', !captionText && !captionSub);
     }
@@ -784,13 +786,13 @@
             }
             var line = metaLine(provider, detail);
             var sig = 'play:' + line + (dark ? '|dark' : '');
-            // Rebuild when text or dark state changes. Loop on screensaver so the full
-            // line keeps rotating in the fixed side column.
+            // Rebuild when text or dark state changes. Like Home, the line scrolls a few times
+            // then rests; screensaver fading pauses it rather than running it invisibly.
             if (force || sig !== lastMusicSig) {
                 var lineChanged = line !== lastMusicLine;
                 lastMusicSig = sig;
                 lastMusicLine = line;
-                fillLine($('ss-music-title'), line, !dark, true, force);
+                fillLine($('ss-music-title'), line, !dark, false, force);
                 fillLine($('ss-music-artist'), '', false);
                 // Chrome idle-hidden: flash the new track/station like a photo caption peek.
                 if (lineChanged && !dark) peekMusic();
