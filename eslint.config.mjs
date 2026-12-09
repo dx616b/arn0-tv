@@ -5,7 +5,7 @@ import globals from 'globals';
 
 const projectGlobals = Object.fromEntries([
     'Appearance', 'Apps', 'BRANDS', 'DevLog', 'Home', 'Http', 'Inputs', 'LAUNCHER_CONFIG',
-    'LAUNCHER_LOCAL', 'LiveCore', 'LiveEvents', 'LiveHooks', 'LiveParsers', 'LiveQueue', 'LiveHistory', 'LiveRoster', 'SettingsBackgroundLive', 'SomaFM', 'RadioRecord', 'RadioPlan', 'SettingsMusicPickers', 'SettingsBackgroundPins', 'LiveFill', 'LivePool', 'LiveSources', 'LiveStores', 'LiveState', 'LiveWallpaper', 'Music', 'PanMath', 'PhotoUtil',
+    'LAUNCHER_LOCAL', 'LiveCore', 'LiveEvents', 'LiveHooks', 'LiveParsers', 'LiveQueue', 'LiveHistory', 'LiveRoster', 'SettingsBackgroundLive', 'SomaFM', 'RadioBrowser', 'RadioPlan', 'SettingsMusicPickers', 'SettingsBackgroundPins', 'LiveFill', 'LivePool', 'LiveSources', 'LiveStores', 'LiveState', 'LiveWallpaper', 'Music', 'PanMath', 'PhotoUtil',
     'PlatformProbe', 'Prefs', 'RenderProbe', 'Screensaver', 'Settings', 'SettingsAdvanced',
     'SettingsAppearance', 'SettingsBackground', 'SettingsConsoles', 'SettingsCore', 'SettingsHelp', 'SettingsHomeLayout',
     'SettingsMusic', 'SettingsRename', 'SettingsScreensaver', 'SettingsSound', 'SettingsWeather',

@@ -494,7 +494,7 @@
     function quickPickFullLabel(item) {
         if (item.type === 'app') return 'App · ' + (item.label || 'App');
         if (item.type === 'radio') {
-            return (isCustomRadio(item) ? 'Your list · ' : 'Radio Record · ') + (item.label || 'Station');
+            return (isCustomRadio(item) ? 'Your list · ' : (/^rb:/.test(item.id || '') ? 'Radio Browser · ' : 'Removed radio · ')) + (item.label || 'Station');
         }
         if (item.type === 'radio-list') return 'Your list · all streams';
         if (item.type === 'soma') return 'SomaFM · ' + (item.label || 'Station');
@@ -2181,23 +2181,18 @@
 
     function openQuickRadio() {
         UI.menu('Add radio shortcut', [
-            { label: 'Radio Record', value: 'Browse', run: function () { openQuickRadioGenres('record'); } },
+            { label: 'Radio Browser', value: 'Browse', run: function () {
+                SettingsMusicPickers.pickRadioBrowser({ onSelect: function (station) {
+                    addQuickPick({ type: 'radio', id: station.id, label: station.title, station: station });
+                    UI.show('home');
+                } });
+            } },
             { label: 'SomaFM', value: 'Browse', run: function () { openQuickRadioGenres('soma'); } },
             { label: 'Your list', value: 'Browse', run: openQuickYourList }
         ], { onBack: quickPickerRoot });
     }
 
     function quickRadioSource(key) {
-        if (key === 'record') {
-            return {
-                name: 'Radio Record',
-                refresh: function () { return window.RadioRecord ? RadioRecord.refresh() : Promise.resolve([]); },
-                groups: function () {
-                    return window.RadioRecord && Music.radioStations
-                        ? RadioRecord.groupByGenre(Music.radioStations()) : [];
-                }
-            };
-        }
         return {
             name: 'SomaFM',
             refresh: function () { return window.SomaFM ? SomaFM.refresh() : Promise.resolve([]); },
@@ -2946,7 +2941,7 @@
     function renderSystemStats(snap) {
         var cpu = snap.cpu;
         var cpuLoad = (cpu.ok && cpu.value && typeof cpu.value.load === 'number') ? cpu.value.load : null;
-        setSysItem($('home-sys-cpu'), cpuLoad, 'Total CPU', cpuLoad != null ? SystemInfo.pct(cpuLoad) : 'n/a');
+        setSysItem($('home-sys-cpu'), cpuLoad, 'CPU', cpuLoad != null ? SystemInfo.pct(cpuLoad) : 'n/a');
 
         var mem = snap.memory;
         var status = mem.ok && mem.value && mem.value.status;

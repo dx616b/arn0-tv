@@ -36,7 +36,7 @@
                 'Add a shortcut from the + tile on Home, or choose Settings → Home & Appearance → Quick picks → Add ' +
                     'shortcut. Pick a shortcut type, then choose the app, station, playlist, console, or ' +
                     'background action it should open.',
-                'Radio shortcuts can open a built-in station, a SomaFM channel, or one of your custom URLs. ' +
+                'Radio shortcuts can open a Radio Browser station, a SomaFM channel, or one of your custom URLs. ' +
                     '“Your list · all streams” steps through your custom URLs when you press Next.',
                 'Console shortcuts use a console already in Settings → Home & Appearance → Consoles, or let you add one ' +
                     'without leaving the picker.',
@@ -87,9 +87,15 @@
         {
             title: 'Music & Radio',
             body: [
-                'Settings → Music & Radio → Music offers online Radio (Radio Record, SomaFM, or your own stream URLs) or ' +
+                'Settings → Music & Radio → Music offers online Radio (Radio Browser, SomaFM, or your own stream URLs) or ' +
                     'your Navidrome / Subsonic library. Radio needs no server; a library can play random ' +
                     'tracks or a chosen playlist.',
+                'Radio Browser offers popular stations, name search, countries, and Tags. Inside Radio Browser, toggle tags in the list, then Show stations to mix matches from any selected tag. Any tag clears the filter; ＋ Add tag saves your own. Lists load 50 results at a time; ' +
+                    'only compatible HTTPS MP3/AAC streams are listed. Hold ▶ on a station to save a favourite.',
+                'A ⚠ beside a station marks a recent failed playback attempt. Select it to retry; successful playback clears ' +
+                    'the sign. No background stream checks are performed.',
+                'SomaFM can show the current song and artist on Home and the screen saver. Other stations keep their station ' +
+                    'name when song information is unavailable. Old Radio Record entries stay saved but cannot play.',
                 'On the Music page, go to Radio → Your list → Add custom stream URL. Use a ' +
                     'direct audio-stream address, not a web page, YouTube link, or playlist file.',
                 'The Home controls and radio Quick picks use the same Music settings. A Quick pick can start ' +

@@ -50,7 +50,7 @@ Full Home / recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
   (Mix Mode Off = one source; On = multi-select roster)
 - **Photo shelf** — pin Live stills, temporary “Use now”, hide bundled wallpapers
 - **Weather** — current + week (Open-Meteo); auto-detect or search a city
-- **Music** — curated online **Radio** (no server), or Navidrome / Subsonic (random / playlist)
+- **Music** — **Radio Browser**, **SomaFM**, custom streams, or Navidrome / Subsonic (random / playlist)
 - **Screen saver** — pan / portrait zoom, captions, weather, music; remote legend for source / photo / track
 
 ## Navigate the launcher
@@ -76,6 +76,17 @@ Open **Settings** with the gear on Home. It’s one scrollable list; **How Arn0+
 | **Advanced** | Refresh app list, Lab, reset settings |
 
 Settings open directly from the list. **Top Home layout** reorders Clock and Weather and controls visibility for Clock, Weather, Music, and Resource usage. **Background** holds wallpaper and Live-source options.
+
+### Radio
+
+Music settings offer **Radio Browser** (popular stations, name search, countries, and multi-select genres & tags),
+**SomaFM**, and **Your list** for custom streams. Save favourites or pin stations to Quick picks.
+Radio Browser lists HTTPS MP3/AAC streams in pages of 50; **⚠** marks a recent local playback
+failure and clears after successful playback. Stations remain selectable for retry.
+
+SomaFM channels can show the current song and artist on Home and the screensaver. Other
+stations fall back to their station name when song information is unavailable. See
+[Radio](docs/radio.md) for compatibility, caching, and migration details.
 
 ### Quick picks and consoles
 

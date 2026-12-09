@@ -161,6 +161,8 @@
     function show(name, opts) {
         opts = opts || {};
         var def = views[name];
+        var previous = views[current];
+        if (current !== name && previous && previous.onLeave) previous.onLeave();
         if (!opts.back && !def.overlay && current && current !== name) def.from = current;
         if (def.overlay) def.from = current;
         current = name;

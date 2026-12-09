@@ -123,22 +123,22 @@
         wrap.appendChild(el('h2', '', 'Stations'));
         var listChips = el('div', 'chips wrap');
         listChips.appendChild(chip('SomaFM', false, { kind: 'openSoma' }));
-        listChips.appendChild(chip('Radio Record', false, { kind: 'openRecord' }));
+        listChips.appendChild(chip('Radio Browser', false, { kind: 'openBrowser' }));
         listChips.appendChild(chip('Your list', false, { kind: 'openList' }));
         var favCount = SettingsMusicPickers.favs().length;
         if (favCount) listChips.appendChild(chip('Favourites (' + favCount + ')', false, { kind: 'openFavs' }));
         wrap.appendChild(listChips);
-        wrap.appendChild(note('Open a list to pick a station. Favourites are shortcuts you saved.'));
+        wrap.appendChild(note('Browse countries, genres & tags or search Radio Browser. HTTPS MP3/AAC streams; ⚠ marks a recent playback failure.'));
         return wrap;
     }
 
     // Shared for Radio and Navidrome — Favourites mixes stations and playlists.
     function radioCycleDescription(mode) {
-        if (mode === 'radio') return 'Radio Record only; cycles stations, then repeats.';
+        if (mode === 'radio') return 'Radio Browser: browsed and saved stations only; cycles, then repeats.';
         if (mode === 'somafm') return 'SomaFM only; cycles channels, then repeats.';
         if (mode === 'list') return 'Your list only; cycles streams, then repeats.';
         if (mode === 'favourites') return 'Saved favourites; cycles items, then repeats.';
-        return 'All: Radio Record → SomaFM → Your list, then repeats.';
+        return 'All: browsed Radio Browser stations → SomaFM → Your list, then repeats.';
     }
 
     function appendNextGoesThrough(body, p) {
@@ -193,9 +193,11 @@
         return true;
     }
 
-    function showMusic() {
+    function showMusic(opts) {
         var p = Prefs.get().music;
-        sourcePanel = p.source === 'radio' ? 'radio' : 'navidrome';
+        // Returning from tag/station pickers or the keyboard must retain the panel being edited,
+        // even while another source is playing. A fresh visit follows the playback source.
+        if (!opts || !opts.back || !sourcePanel) sourcePanel = p.source === 'radio' ? 'radio' : 'navidrome';
         renderMusic();
     }
 
@@ -245,8 +247,8 @@
         } else if (item.kind === 'openSoma') {
             SettingsMusicPickers.pickSomaGenre();
             return;
-        } else if (item.kind === 'openRecord') {
-            SettingsMusicPickers.pickRadioRecord();
+        } else if (item.kind === 'openBrowser') {
+            SettingsMusicPickers.pickRadioBrowser();
             return;
         } else if (item.kind === 'openList') {
             SettingsMusicPickers.pickYourList();

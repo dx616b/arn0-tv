@@ -778,6 +778,9 @@
             var detail = '';
             if (Music.isRadio && Music.isRadio()) {
                 detail = (Music.sourceLabel && Music.sourceLabel()) || (song && song.title) || '';
+                if (song && song.track) {
+                    detail += ' · ' + [song.track.artist, song.track.title].filter(Boolean).join(' — ');
+                }
             } else if (song) {
                 detail = song.title || '';
                 if (song.artist) detail = detail ? (detail + ' · ' + song.artist) : song.artist;
