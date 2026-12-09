@@ -1,6 +1,6 @@
 /*
- * Shared TV resource access. Home uses only lightweight Tizen readings; the resource details page
- * explicitly requests the local Vetro bridge for exact RAM totals and additional monitor metrics.
+ * Shared TV resource access. Home uses a lightweight all-core CPU endpoint plus Tizen memory/storage;
+ * the resource details page explicitly requests Vetro for RAM totals and additional monitor metrics.
  * When Vetro is unavailable, memory falls back to Tizen's status (or N/A), never guessed bytes.
  */
 (function () {
@@ -150,7 +150,7 @@
 
     // on-boot does not guarantee that the service is running immediately after installing/updating
     // the widget. Start our own packaged service before explicitly requested resource samples.
-    function startVetroBridge() {
+    function startResourceBridge() {
         var application = window.tizen && tizen.application;
         if (window.__TIZEN_MOCK__ || !application || typeof application.launch !== 'function'
             || typeof application.getCurrentApplication !== 'function') return Promise.resolve(null);
@@ -232,7 +232,7 @@
     }
 
     function getVetroResources(force) {
-        return startVetroBridge().then(function (startError) {
+        return startResourceBridge().then(function (startError) {
             return readVetroResources(force, 3).then(function (result) {
                 if (result.error) {
                     if (startError && result.error === 'local-service-unreachable') result.error = startError;
@@ -243,12 +243,74 @@
         });
     }
 
-    // CPU / coarse memory status / storage come from Tizen. Vetro is queried only by explicit callers.
+    var cpuPending = null;
+    var cpuStartAt = null;
+
+    function readCpuTotal(warmRetry) {
+        return new Promise(function (resolve) {
+            var xhr;
+            var settled = false;
+            function finish(result) {
+                if (settled) return;
+                settled = true;
+                resolve(result);
+            }
+            try {
+                xhr = new XMLHttpRequest();
+                xhr.open('GET', 'http://127.0.0.1:8123/cpu', true);
+                xhr.timeout = 2000;
+                xhr.onload = function () {
+                    if (settled) return;
+                    if (xhr.status !== 200) {
+                        finish({ ok: false, error: 'cpu-http-' + xhr.status });
+                        return;
+                    }
+                    var data;
+                    try { data = JSON.parse(xhr.responseText); }
+                    catch (e) { finish({ ok: false, error: 'cpu-invalid-response' }); return; }
+                    if (data && data.ok === true && data.source === 'all-cores' &&
+                            finiteRange(data.load, 0, 1) && finiteRange(data.coreCount, 1, 256) &&
+                            Math.floor(data.coreCount) === data.coreCount) {
+                        finish({ ok: true, value: { load: data.load, coreCount: data.coreCount, source: 'all-cores' } });
+                    } else if (data && data.reason === 'warming-up' && warmRetry) {
+                        settled = true;
+                        setTimeout(function () { readCpuTotal(false).then(resolve); }, 300);
+                    } else {
+                        finish({ ok: false, error: data && data.reason === 'warming-up'
+                            ? 'cpu-warming-up' : 'cpu-unavailable' });
+                    }
+                };
+                xhr.onerror = function () { finish({ ok: false, error: 'cpu-service-unreachable' }); };
+                xhr.ontimeout = function () { finish({ ok: false, error: 'cpu-service-timeout' }); };
+                xhr.send();
+            } catch (e) { finish({ ok: false, error: 'cpu-request-error' }); }
+        });
+    }
+
+    // Home requests only this cheap aggregate endpoint, never Vetro discovery or process telemetry.
+    function getCpuTotal() {
+        if (window.__TIZEN_MOCK__) return getProp('CPU');
+        if (cpuPending) return cpuPending;
+        cpuPending = readCpuTotal(true).then(function (result) {
+            var now = Date.now();
+            if (result.error !== 'cpu-service-unreachable' ||
+                    (cpuStartAt !== null && now - cpuStartAt < 60000)) return result;
+            cpuStartAt = now;
+            return startResourceBridge().then(function () { return readCpuTotal(true); });
+        }).then(function (result) {
+            cpuPending = null;
+            return result;
+        });
+        return cpuPending;
+    }
+
+    // Home opts into all-core CPU sampling; Details retains its existing Tizen/Vetro sources.
     function snapshot(options) {
         options = options || {};
         var vetro = options.includeVetro === true
             ? getVetroResources(options.forceVetro === true) : Promise.resolve({ resources: null, error: null });
-        return Promise.all([getProp('CPU'), getProp('MEMORY'), getProp('STORAGE'), vetro]).then(function (res) {
+        var cpu = options.includeCpuTotal === true ? getCpuTotal() : getProp('CPU');
+        return Promise.all([cpu, getProp('MEMORY'), getProp('STORAGE'), vetro]).then(function (res) {
             var vetroResources = res[3].resources;
             return {
                 cpu: res[0], memory: res[1], storage: res[2],

@@ -2878,7 +2878,7 @@
     }
 
     // ---------- Optional Home display: CPU / memory / storage, one line top-right of Home.
-    // Home uses only the TV's lightweight Tizen readings; detailed Vetro polling stays on-demand in System.
+    // Home uses aggregate CPU from our lightweight service plus Tizen memory/storage; no Vetro polling.
     var SYS_REFRESH_MS = 5000;
 
     function systemStatsOn() {
@@ -2935,7 +2935,7 @@
     function renderSystemStats(snap) {
         var cpu = snap.cpu;
         var cpuLoad = (cpu.ok && cpu.value && typeof cpu.value.load === 'number') ? cpu.value.load : null;
-        setSysItem($('home-sys-cpu'), cpuLoad, 'CPU', cpuLoad != null ? SystemInfo.pct(cpuLoad) : 'n/a');
+        setSysItem($('home-sys-cpu'), cpuLoad, 'Total CPU', cpuLoad != null ? SystemInfo.pct(cpuLoad) : 'n/a');
 
         var mem = snap.memory;
         var status = mem.ok && mem.value && mem.value.status;
@@ -2968,9 +2968,9 @@
     }
 
     function tickSystemStats() {
-        if (!systemStatsOn() || !UI.isVisible('home') || !window.SystemInfo) return;
-        SystemInfo.snapshot().then(function (snap) {
-            if (!systemStatsOn() || !UI.isVisible('home')) return;
+        if (document.hidden || !systemStatsOn() || !UI.isVisible('home') || !window.SystemInfo) return;
+        SystemInfo.snapshot({ includeCpuTotal: true }).then(function (snap) {
+            if (document.hidden || !systemStatsOn() || !UI.isVisible('home')) return;
             renderSystemStats(snap);
         });
     }

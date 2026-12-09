@@ -138,10 +138,12 @@
         {
             title: 'System',
             body: [
-                'Turn on Home & Appearance → Top Home layout → Resource usage to show CPU load, memory, and storage ' +
-                    'in one line at the top-right of Home. It is off by default.',
-                'Vetro supplies RAM totals and CPU load when reachable. Otherwise memory uses the TV status and CPU uses Tizen; ' +
-                    'N/A appears when unavailable. Set Vetro’s custom port on Resource details if needed.',
+                'Turn on Home & Appearance → Top Home layout → Resource usage to show Total CPU, memory, and storage ' +
+                    'in one line at the top-right of Home. It is off by default. Total CPU covers all cores, with 100% meaning ' +
+                    'the whole TV is busy, not just one core or the launcher.',
+                'Home reads total CPU through the app’s local service and memory/storage through Tizen, without polling Vetro. ' +
+                    'N/A appears if total CPU cannot be read; it is not guessed from a single-core reading.',
+                'Resource details uses Vetro when reachable and Tizen otherwise. Set Vetro’s custom port there if needed.',
                 'Settings → System → Resource details shows CPU, RAM, swap, ZRAM, storage, network and temperature. ' +
                     'Start live samples every 5 seconds; Stop live pauses. No Vetro polling occurs until started.'
             ]
