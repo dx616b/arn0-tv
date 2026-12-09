@@ -3337,6 +3337,10 @@ html.preview, html.preview body {
     transition: opacity 900ms linear;
 }
 
+#screensaver .ss-clock {
+    transition: opacity 900ms linear;
+}
+
 #screensaver.chrome-off .ss-caption,
 #screensaver.chrome-off .ss-scrim,
 #screensaver.chrome-off .ss-music,
@@ -3346,6 +3350,10 @@ html.preview, html.preview body {
 #screensaver.chrome-off .ss-provider {
     opacity: 0;
     pointer-events: none;
+}
+
+#screensaver.clock-off .ss-clock {
+    opacity: 0;
 }
 
 #screensaver.chrome-off.caption-peek .ss-caption,
@@ -3575,10 +3583,6 @@ html.preview, html.preview body {
 }
 
 /* Transform is set inline for chrome-off horizontal burn-in drift (X only). */
-#screensaver.clock-hidden .ss-clock {
-    display: none;
-}
-
 .ss-clock {
     z-index: 5;
     display: flex;

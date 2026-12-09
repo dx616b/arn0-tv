@@ -42,8 +42,8 @@ test('parked clock does not force layout or repeatedly rewrite its pose', () => 
         style,
         get offsetWidth() { throw new Error('parking the clock must not force layout'); }
     };
-    const ctx = vm.createContext({ $: () => clock });
-    vm.runInContext(functionSource('clockHome'), ctx);
+    const ctx = vm.createContext({ CLOCK_FADE_MS: 900, $: () => clock });
+    vm.runInContext(functionSource('setClockTransition') + '\n' + functionSource('clockHome'), ctx);
     ctx.clockHome();
     assert.equal(writes, 2);
     ctx.clockHome();
@@ -60,14 +60,15 @@ test('clock starts at its own pose even while text is visible', () => {
     };
     const layer = { drift: { coverX: 180 }, classList: { contains: () => false } };
     const ctx = vm.createContext({
-        CLOCK_DRIFT_MAX: 24, CLOCK_DRIFT_PX_PER_SECOND: 2, clockLeg: null,
+        CLOCK_DRIFT_MAX: 24, CLOCK_DRIFT_PX_PER_SECOND: 2, CLOCK_FADE_MS: 900, clockLeg: null,
         open: true, chromeHidden: false, dark: false,
         layers: [layer], front: 0,
         $: () => clock, panOn: () => true,
         driftOf: item => item.drift,
         currentU: () => 0.5
     });
-    ['clockPosition', 'clockHome', 'clockTarget', 'clockTravelMs', 'syncClockDrift'].forEach(name => {
+    ['clockPosition', 'setClockTransition', 'clockHome', 'clockTarget', 'clockTravelMs',
+        'syncClockDrift'].forEach(name => {
         vm.runInContext(functionSource(name), ctx);
     });
     ctx.syncClockDrift({ fromU: 0.5, toU: 1, animMs: 22500 });
@@ -77,21 +78,39 @@ test('clock starts at its own pose even while text is visible', () => {
     ]);
     assert.equal(ctx.clockLeg.from, 0);
     assert.equal(ctx.clockLeg.dur, 12000);
+    assert.equal(clock.style.transition, 'transform 12000ms linear, opacity 900ms linear');
 });
 
-test('showing and hiding text never resets or restarts clock movement', () => {
+test('clock fades five seconds after chrome and returns when chrome is shown', () => {
+    const classes = new Set();
+    let timerCallback = null;
+    let timerDelay = 0;
+    const root = { classList: {
+        add: name => classes.add(name),
+        remove: (...names) => names.forEach(name => classes.delete(name))
+    } };
     const ctx = vm.createContext({
+        CLOCK_FADE_DELAY_MS: 5000,
         open: true, dark: false, chromeHidden: false, lastChromeAt: 0,
+        clockFadeTimer: 0,
         clearPeeks: () => {},
-        $: () => ({ classList: { add: () => {}, remove: () => {} } }),
+        $: () => root,
+        setTimeout: (fn, delay) => { timerCallback = fn; timerDelay = delay; return 42; },
+        clearTimeout: () => {},
         clockHome: () => assert.fail('text visibility must not reset clock'),
         syncClockDrift: () => assert.fail('text visibility must not restart clock')
     });
     vm.runInContext(functionSource('hideChrome') + '\n' + functionSource('showChrome'), ctx);
     ctx.hideChrome();
     assert.equal(ctx.chromeHidden, true);
+    assert.equal(classes.has('chrome-off'), true);
+    assert.equal(timerDelay, 5000);
+    timerCallback();
+    assert.equal(classes.has('clock-off'), true);
     ctx.showChrome();
     assert.equal(ctx.chromeHidden, false);
+    assert.equal(classes.has('chrome-off'), false);
+    assert.equal(classes.has('clock-off'), false);
 });
 
 test('dark screensaver ticks do not update clock text or reset motion', () => {
