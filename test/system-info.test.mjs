@@ -14,6 +14,7 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, op
     const launches = [];
     const events = [];
     let connectionFailures = options.connectionFailures || 0;
+    let warmups = options.warmups || 0;
     function FakeXHR() {
         this.status = 0;
         this.responseText = '';
@@ -25,6 +26,12 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, op
     };
     FakeXHR.prototype.send = function () {
         this.request.timeout = this.timeout;
+        if (warmups-- > 0) {
+            this.status = 200;
+            this.responseText = JSON.stringify({ ok: false, reason: 'warming-up' });
+            this.onload();
+            return;
+        }
         if (options.requestTimeout) {
             this.ontimeout();
             return;
@@ -58,7 +65,7 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, op
         };
     }
     const Prefs = { get: () => ({ appearance: { vetroPort } }) };
-    const window = { tizen, Prefs };
+    const window = { tizen, Prefs, __TIZEN_MOCK__: options.preview === true };
     vm.runInNewContext(systemInfoSource, {
         window,
         tizen,
@@ -274,13 +281,82 @@ test('a missing launch callback does not leave resource sampling pending forever
     assert.equal(snapshot.vetroError, 'service-start-timeout');
 });
 
-test('Home never launches the Vetro service or makes bridge requests', async () => {
+test('legacy/default snapshots do not launch the service or make bridge requests', async () => {
     const { SystemInfo, launches, requests } = loadSystemInfo(null, 'NORMAL', 0,
         { appId: 'Arn0Lnchr0.Launcher' });
     const snapshot = await SystemInfo.snapshot();
     assert.deepEqual(launches, []);
     assert.deepEqual(requests, []);
     assert.equal(snapshot.vetroError, null);
+});
+
+test('Home requests all-core CPU without invoking the Vetro resource endpoint', async () => {
+    const { SystemInfo, requests, launches } = loadSystemInfo({
+        ok: true, source: 'all-cores', load: 0.125, coreCount: 4
+    }, 'NORMAL', 0, { appId: 'Arn0Lnchr0.Launcher' });
+    const snap = await SystemInfo.snapshot({ includeCpuTotal: true });
+    assert.equal(snap.cpu.value.load, 0.125);
+    assert.equal(snap.cpu.value.coreCount, 4);
+    assert.equal(snap.cpu.value.source, 'all-cores');
+    assert.equal(snap.memory.value.status, 'NORMAL');
+    assert.equal(snap.vetroResources, null);
+    assert.deepEqual(requests.map(request => request.url), ['http://127.0.0.1:8123/cpu']);
+    assert.deepEqual(launches, []);
+});
+
+test('Home CPU waits for a valid counter interval on the first request', async () => {
+    const { SystemInfo, requests } = loadSystemInfo({
+        ok: true, source: 'all-cores', load: 0.5, coreCount: 4
+    }, 'NORMAL', 0, { warmups: 1 });
+    const snap = await SystemInfo.snapshot({ includeCpuTotal: true });
+    assert.equal(snap.cpu.value.load, 0.5);
+    assert.equal(requests.length, 2);
+});
+
+test('Home CPU coalesces overlapping requests and throttles service restarts', async () => {
+    const { SystemInfo, requests, launches } = loadSystemInfo(null, 'NORMAL', 0,
+        { appId: 'Arn0Lnchr0.Launcher' });
+    const [a, b] = await Promise.all([
+        SystemInfo.snapshot({ includeCpuTotal: true }), SystemInfo.snapshot({ includeCpuTotal: true })
+    ]);
+    assert.equal(a.cpu.ok, false);
+    assert.equal(b.cpu.ok, false);
+    assert.deepEqual(launches, ['Arn0Lnchr0.svc']);
+    assert.equal(requests.length, 2);
+    await SystemInfo.snapshot({ includeCpuTotal: true });
+    assert.equal(launches.length, 1);
+});
+
+test('Home starts its own lightweight CPU service when it is not already reachable', async () => {
+    const { SystemInfo, launches, requests } = loadSystemInfo({
+        ok: true, source: 'all-cores', load: 0.25, coreCount: 4
+    }, 'NORMAL', 0, { appId: 'Arn0Lnchr5.MemoryProbe', connectionFailures: 1 });
+    const snap = await SystemInfo.snapshot({ includeCpuTotal: true });
+    assert.equal(snap.cpu.value.load, 0.25);
+    assert.deepEqual(launches, ['Arn0Lnchr5.svc']);
+    assert.ok(requests.every(request => request.url === 'http://127.0.0.1:8123/cpu'));
+});
+
+test('Home CPU never disguises unavailable or invalid aggregate readings as Tizen CPU load', async () => {
+    for (const payload of [
+        { ok: false, reason: 'cpu-unavailable' },
+        { ok: true, source: 'all-cores', load: 25, coreCount: 4 },
+        { ok: true, source: 'all-cores', load: 0.25, coreCount: 0 },
+        { ok: true, source: 'single-core', load: 0.25, coreCount: 4 }
+    ]) {
+        const snap = await loadSystemInfo(payload).SystemInfo.snapshot({ includeCpuTotal: true });
+        assert.equal(snap.cpu.ok, false);
+        assert.equal(snap.cpu.value, undefined);
+        assert.equal(snap.memory.value.status, 'NORMAL');
+    }
+});
+
+test('browser preview uses its explicit fake CPU reading without network or service launches', async () => {
+    const { SystemInfo, requests, launches } = loadSystemInfo(null, 'NORMAL', 0, { preview: true });
+    const snap = await SystemInfo.snapshot({ includeCpuTotal: true });
+    assert.equal(snap.cpu.value.load, 0.25);
+    assert.deepEqual(requests, []);
+    assert.deepEqual(launches, []);
 });
 
 test('bridge request timeouts and Vetro discovery failures remain distinguishable', async () => {

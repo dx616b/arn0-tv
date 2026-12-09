@@ -3,6 +3,7 @@
 var http = require('http');
 var url = require('url');
 var VetroMemory = require('./vetro-memory.js');
+var sampleCpu = require('./cpu-total.js').createSampler();
 var PORT = 8123;
 var CACHE_MS = 5000;
 var cache = {};
@@ -78,6 +79,10 @@ var server = http.createServer(function (req, res) {
         return;
     }
     var parsed = url.parse(String(req.url || ''), true);
+    if (parsed.pathname === '/cpu') {
+        json(res, 200, sampleCpu(), origin);
+        return;
+    }
     if (parsed.pathname !== '/resources') {
         json(res, 404, { ok: false }, origin);
         return;
