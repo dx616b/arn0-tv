@@ -113,6 +113,58 @@ test('clock fades five seconds after chrome and returns when chrome is shown', (
     assert.equal(classes.has('clock-off'), false);
 });
 
+test('screensaver now-playing uses a finite marquee independent of Home focus', () => {
+    const calls = [];
+    const musicBox = { classList: { toggle: () => {} } };
+    const title = {};
+    const artist = {};
+    const nodes = {
+        'ss-music': musicBox,
+        'ss-music-title': title,
+        'ss-music-artist': artist
+    };
+    const music = {
+        fillMarquee: (...args) => calls.push(args),
+        usable: () => true,
+        current: () => ({ title: 'A very long track title', artist: 'An artist' }),
+        providerLabel: () => 'Navidrome',
+        isRadio: () => false
+    };
+    const ctx = vm.createContext({
+        window: { Music: music }, Music: music,
+        $: id => nodes[id], musicReady: () => true,
+        dark: false, lastMusicSig: '', lastMusicLine: '',
+        metaLine: (provider, detail) => provider + ' - ' + detail,
+        peekMusic: () => {}, renderLegend: () => {}
+    });
+    vm.runInContext(functionSource('fillLine') + '\n' + functionSource('renderMusic'), ctx);
+    ctx.renderMusic();
+    const titleCall = calls.filter(args => args[0] === title)[0];
+    assert.ok(titleCall);
+    assert.equal(titleCall[2], true);
+    assert.equal(titleCall[3].loop, false);
+    assert.equal(titleCall[3].honorHold, false);
+});
+
+test('screensaver caption marquees also stop after three passes', () => {
+    const calls = [];
+    const caption = { classList: { toggle: () => {} } };
+    const ctx = vm.createContext({
+        captionText: '', captionSub: '',
+        cleanCaption: text => text,
+        captionProvider: () => 'Bing',
+        metaLine: (provider, detail) => provider + ' - ' + detail,
+        fillLine: (...args) => calls.push(args),
+        $: id => id === 'ss-caption' ? caption : {},
+        pictureMenuLabel: () => 'Mix'
+    });
+    vm.runInContext(functionSource('caption'), ctx);
+    ctx.caption({ title: 'A long photo caption', sub: 'Details' });
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0][3], false);
+    assert.equal(calls[1][3], false);
+});
+
 test('dark screensaver ticks do not update clock text or reset motion', () => {
     const ctx = vm.createContext({
         dark: true,
