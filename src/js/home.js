@@ -2782,14 +2782,25 @@
     }
 
     function updateClock() {
+        if (document.hidden) return;
+        var home = $('home');
+        // A menu can own focus while Home and its corner clock remain visible underneath.
+        var homeVisible = !!(home && !home.classList.contains('hidden'));
+        var settingsVisible = !!document.querySelector('#settings:not(.hidden), .settings-detail:not(.hidden)');
+        if (!homeVisible && !settingsVisible) return;
         var d = Appearance.now();
-        Appearance.renderClock($('home-clock'), d);
-        fitHeaderClock();
+        if (homeVisible) {
+            if (!home.classList.contains('clock-hidden')) {
+                Appearance.renderClock($('home-clock'), d);
+                fitHeaderClock();
+            }
+            updateHeaderPlate();
+        }
         UI.updateCornerClock(d);
-        updateHeaderPlate();
     }
 
     function updateWeather() {
+        if (!UI.isVisible('home')) return;
         var el = $('home-weather');
         var clock = document.querySelector('#home .clock');
         var sep = $('home-music-sep');
@@ -3034,9 +3045,9 @@
     }
 
     function refreshAppsIfDue() {
-        if (state.tvMode ||
+        if (document.hidden || !UI.isVisible('home') || state.tvMode ||
                 (window.Screensaver && Screensaver.isOpen && Screensaver.isOpen())) return;
-        if (Date.now() - state.lastFetch >= REFRESH_AFTER_MS) loadApps();
+        if (state.lastFetch && Date.now() - state.lastFetch >= REFRESH_AFTER_MS) loadApps();
     }
 
     function registerKeys() {
@@ -3057,6 +3068,10 @@
             onShow: function () {
                 resetGearIdleTimer();
                 if (shelfMode() === 'quick') renderHome();
+                if (window.Music && Music.renderBar) Music.renderBar();
+                updateClock();
+                updateWeather();
+                refreshAppsIfDue();
                 tickSystemStats();
                 fitWeekTemps();
                 updateHeaderSeparators();
@@ -3291,8 +3306,8 @@
         updateSystemStats();
         setInterval(updateClock, 10000);
         setInterval(tickSystemStats, SYS_REFRESH_MS);
-        // Refresh the local installed-app catalog while background-support keeps the WebView warm.
-        // Avoid HDMI/screen saver; hidden results are cached and painted only when we resume.
+        // Refresh the installed-app catalog only while Home is foregrounded.
+        // Defer periodic scans during Settings, HDMI, screen saver, or another foreground app.
         setInterval(refreshAppsIfDue, 60 * 1000);
         if (window.Weather) {
             Weather.onUpdate(function () {
@@ -3350,7 +3365,8 @@
                 if (window.Weather) Weather.refresh();
                 if (UI.isVisible('home')) Wallpaper.homeShown();
             }, 250);
-            if (Date.now() - state.lastFetch > REFRESH_AFTER_MS) setTimeout(loadApps, 1500);
+            if (UI.isVisible('home') && state.lastFetch &&
+                    Date.now() - state.lastFetch > REFRESH_AFTER_MS) setTimeout(loadApps, 1500);
         });
         // With a cache, let the first frames and key presses through before the slow app list.
         setTimeout(loadApps, cached ? 2000 : 0);

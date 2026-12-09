@@ -3352,6 +3352,11 @@ html.preview, html.preview body {
     pointer-events: none;
 }
 
+#screensaver.chrome-off:not(.caption-peek) .ss-caption .marquee-track,
+#screensaver.chrome-off:not(.music-peek) .ss-music .marquee-track {
+    animation-play-state: paused;
+}
+
 #screensaver.clock-off .ss-clock {
     opacity: 0;
 }
