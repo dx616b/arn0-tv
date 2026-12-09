@@ -181,6 +181,52 @@ h1, h2 {
     font-weight: 600;
 }
 
+/* Both clock locations use the same face; the corner only changes size and position. */
+.clock-face {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: "Space Grotesk", var(--font);
+}
+
+.clock-face.hidden {
+    display: none;
+}
+
+.corner-clock {
+    position: absolute;
+    top: 16px;
+    left: var(--home-corner-clock-left, 24px);
+    z-index: 3;
+    width: 320px;
+    pointer-events: none;
+}
+
+/* Scale the full-size face, not its font sizes, preserving the header's glyph shapes. */
+.corner-clock > .clock-face {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: max-content;
+    transform: translateX(-50%) scale(var(--corner-clock-scale, 0.5));
+    transform-origin: top center;
+}
+
+/* Settings uses the top-right corner, leaving the page titles in their normal position. */
+.corner-clock-in-settings .corner-clock {
+    left: auto;
+    right: 24px;
+}
+
+.corner-clock-in-settings .settings-detail .page-head {
+    right: 400px;
+}
+
+/* Mirror the visible clock text's right inset, not its wider positioning wrapper. */
+.corner-clock-in-settings #system-info .page-head {
+    left: var(--settings-clock-text-inset, var(--edge));
+}
+
 /* ---------- Home ---------- */
 
 /*
@@ -193,7 +239,7 @@ h1, h2 {
     --home-plate: rgba(32, 38, 52, 0.06);
 }
 
-#home.header-plate-off .clock,
+#home.header-plate-off .clock::before,
 #home.header-plate-off .gear:not(.focused) {
     background: transparent;
     box-shadow: none;
@@ -206,7 +252,7 @@ h1, h2 {
 .clock {
     --home-gutter: 36px;
     position: absolute;
-    top: 88px;
+    top: calc(88px + var(--home-clock-drop, 0px));
     left: var(--edge);
     right: auto;
     width: 1680px;
@@ -217,25 +263,57 @@ h1, h2 {
     gap: var(--home-gutter);
     padding: 18px 0;
     border-radius: 20px;
-    background: var(--home-plate);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    background: transparent;
+    box-shadow: none;
 }
 
-/* Header geometry is independent of the app tiles' Compact setting. */
+.clock::before {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    display: var(--header-plate-display, none);
+    left: var(--header-plate-left, 0px);
+    top: var(--header-plate-top, 0px);
+    width: var(--header-plate-width, 0px);
+    height: var(--header-plate-height, 0px);
+    border-radius: 20px;
+    background: var(--home-plate);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    pointer-events: none;
+}
+
+/* Header sizes stay fixed; Compact only changes its position. */
 #home {
     --solo-row-width: 412px;
 }
 
 /* Fixed size in both modes; only the position follows the app row's midpoint. */
 #home.header-pair .clock {
-    top: 140px;
+    top: calc(140px + var(--home-clock-drop, 0px));
     left: calc(var(--edge) + (1680px + 36px) / 5);
     width: calc(1680px - 2 * (1680px + 36px) / 5);
 }
 
-/* Compact's 1628px app row is 52px narrower: move the pair left by half that difference. */
+/* Compact's 1628px app row is 52px narrower: centre solo items and pairs on that row. */
+html.tiles-compact #home .clock {
+    left: calc(var(--edge) - 26px);
+}
+
 html.tiles-compact #home.header-pair .clock {
     left: calc(var(--edge) + (1680px + 36px) / 5 - 26px);
+}
+
+/* Compact gets a gentler drop because its Apps row is still visible. */
+html.tiles-compact #home {
+    --home-clock-drop: 45px;
+    --home-music-drop: 8px;
+}
+
+/* Hiding Apps uses the full drop, including in Compact. Offsets never accumulate.
+   Resources, gear and shelves stay put in either mode. */
+html #home.home-apps-hidden {
+    --home-clock-drop: 120px;
+    --home-music-drop: 16px;
 }
 
 /* Transparent wrapper: weather participates in the clock row; music is positioned independently. */
@@ -266,6 +344,8 @@ html.tiles-compact #home.header-pair .clock {
 
 .clock-main,
 .home-weather {
+    position: relative;
+    z-index: 1;
     flex-direction: column;
     text-align: center;
     border-radius: 16px;
@@ -293,8 +373,8 @@ html.tiles-compact #home.header-pair .clock {
 #home.clock-large #time-suffix { font-size: 50px; }
 #home.clock-large #date { font-size: 38px; }
 
-/* Each Home header block gets its order from Settings → Top Home layout. */
-#time {
+/* Shared clock typography; Home size presets above still apply only to the header. */
+.clock-time {
     font-size: 132px;
     font-weight: 300;
     letter-spacing: -3px;
@@ -303,18 +383,18 @@ html.tiles-compact #home.header-pair .clock {
     text-align: center;
 }
 
-#time-suffix {
+.clock-suffix {
     margin-left: 14px;
     font-size: 44px;
     font-weight: 400;
     letter-spacing: 0;
 }
 
-#time-suffix:empty {
+.clock-suffix:empty {
     display: none;
 }
 
-#date {
+.clock-date {
     margin-top: 10px;
     font-size: 34px;
     font-weight: 500;
@@ -360,29 +440,30 @@ html.tiles-compact #home.header-pair .clock {
 /* Out of the flex flow: starting music never moves the clock or stretches the forecast. */
 #home .music-bar {
     position: absolute;
-    top: 52px;
+    top: calc(52px + var(--home-music-drop, 0px));
     left: auto;
-    right: var(--music-right, 24px);
-    width: var(--music-row-width, var(--solo-row-width));
+    right: calc(var(--home-resources-right, 24px) + var(--music-right, 0px));
+    width: min(var(--music-row-width, var(--solo-row-width)), var(--solo-row-width));
     justify-content: flex-start;
-    padding: 0 0 0 24px;
+    padding: 0;
     gap: 0;
 }
 
 html.tiles-compact #home .music-bar {
     left: auto;
-    right: var(--music-right, 24px);
 }
 
 #home .music-meta {
     flex: 1 1 0;
     width: 0;
+    max-width: calc(100% - 144px); /* Three 36px controls, two 6px gaps, and 24px before text. */
     min-height: 51px;
-    margin-left: 16px;
+    margin-left: 24px;
 }
 
 #home .music-controls {
     gap: 6px;
+    transform: translateX(8px);
 }
 
 #home .music-btn {
@@ -413,7 +494,7 @@ html.tiles-compact #home .music-bar {
 .home-system {
     position: absolute;
     top: 16px;
-    right: 24px;
+    right: var(--home-resources-right, 24px);
     width: max-content;
     box-sizing: border-box;
     padding-left: 24px;
@@ -427,7 +508,7 @@ html.tiles-compact #home .music-bar {
 }
 
 .tiles-compact .home-system {
-    right: 24px;
+    right: var(--home-resources-right, 24px);
 }
 
 .home-system.hidden {
@@ -477,7 +558,10 @@ html.tiles-compact #home .music-bar {
 
 #home-sys-cpu .home-sys-value { min-width: 3.4ch; }
 #home-sys-mem .home-sys-value { min-width: 6.2ch; }
-#home-sys-storage .home-sys-value { min-width: 8.6ch; }
+#home-sys-storage .home-sys-value {
+    min-width: 8.6ch;
+    text-align: right;
+}
 
 .home-sys-item.warn .home-sys-value { color: #e0a73e; }
 .home-sys-item.critical .home-sys-value { color: #e05a4e; }
@@ -1909,12 +1993,252 @@ html.tiles-compact .quick-home-badge {
     letter-spacing: -0.5px;
 }
 
+#system-info .page-head {
+    align-items: center;
+}
+
+#system-info-port {
+    flex-shrink: 0;
+    width: 300px;
+    min-height: 56px;
+    margin: 0;
+    padding: 8px 18px;
+    border-radius: 14px;
+    font-size: 22px;
+    color: var(--fg);
+    background: rgba(35, 57, 84, 0.72);
+    box-shadow: inset 0 0 0 1px rgba(180, 205, 235, 0.22);
+}
+
+#system-info-port .setting-value {
+    font-size: 20px;
+}
+
+#system-info-port.focused {
+    color: var(--bg);
+    background: var(--fg);
+}
+
+#system-info-port.focused .setting-value,
+#system-info-port.focused .setting-chevron {
+    color: rgba(9, 11, 16, 0.55);
+}
+
 .settings-detail .settings-body {
     top: 168px;
     bottom: 120px;
     padding: 8px 6px 48px;
     box-sizing: border-box;
 }
+
+/* Vetro-style resource monitor: compact summary tiles over two detailed panels. */
+#system-info-body .resource-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 20px;
+    margin-bottom: 14px;
+}
+
+#system-info-updated {
+    width: 580px;
+    margin: 0 0 8px auto;
+    font-size: 17px;
+    text-align: left;
+}
+
+#system-info-refresh {
+    flex-shrink: 0;
+    width: 260px;
+    min-height: 60px;
+    margin: 0;
+    padding: 10px 20px;
+    border-radius: 14px;
+    font-size: 24px;
+    color: var(--fg);
+    background: rgba(35, 57, 84, 0.72);
+    box-shadow: inset 0 0 0 1px rgba(180, 205, 235, 0.22);
+}
+
+#system-info-refresh .setting-label {
+    white-space: nowrap;
+}
+
+#system-info-refresh.focused {
+    color: var(--bg);
+    background: var(--fg);
+}
+
+#system-info-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+#system-info-summary .resource-metric {
+    min-width: 0;
+    min-height: 100px;
+    padding: 14px 20px;
+    border: 1px solid rgba(160, 190, 225, 0.2);
+    border-radius: 16px;
+    background: rgba(24, 43, 68, 0.72);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.resource-metric-label,
+.resource-gauge-label {
+    color: rgba(244, 245, 247, 0.76);
+    font-size: 18px;
+    line-height: 1.2;
+}
+
+.resource-metric-value {
+    color: var(--fg);
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.resource-metric-detail {
+    color: rgba(244, 245, 247, 0.82);
+    font-size: 16px;
+    line-height: 1.2;
+}
+
+#system-info-gauges,
+#system-info-panels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+#system-info-gauges .resource-gauge,
+#system-info-panels .resource-panel {
+    min-width: 0;
+    padding: 16px 22px;
+    border: 1px solid rgba(160, 190, 225, 0.2);
+    border-radius: 16px;
+    background: rgba(20, 36, 58, 0.78);
+}
+
+#system-info-gauges .resource-gauge {
+    min-height: 100px;
+}
+
+.resource-gauge-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.resource-gauge-value {
+    color: var(--fg);
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.resource-gauge-track,
+.resource-core-track {
+    display: block;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(220, 230, 245, 0.14);
+}
+
+.resource-gauge-track {
+    height: 12px;
+    margin-top: 16px;
+}
+
+.resource-gauge-fill,
+.resource-core-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #79aaff;
+}
+
+#system-info-panels {
+    margin-bottom: 12px;
+}
+
+.resource-panel-title {
+    margin: 0 0 14px;
+    color: var(--fg);
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.resource-core.hidden {
+    display: none;
+}
+
+.resource-core {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) 56px;
+    align-items: center;
+    gap: 12px;
+    margin: 10px 0;
+    color: var(--fg);
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+.resource-core-name,
+.resource-core-value {
+    white-space: nowrap;
+}
+
+.resource-core-value {
+    text-align: right;
+}
+
+.resource-core-track {
+    height: 10px;
+}
+
+.resource-panel-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 18px;
+    color: rgba(244, 245, 247, 0.8);
+    font-size: 15px;
+}
+
+.resource-panel-metric {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 20px;
+    padding: 7px 0;
+    color: var(--fg);
+    font-size: 18px;
+}
+
+.resource-panel-label {
+    color: rgba(244, 245, 247, 0.78);
+}
+
+.resource-panel-value {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.resource-panel-note,
+#system-info-note {
+    margin: 10px 4px 0;
+    color: rgba(244, 245, 247, 0.76);
+    font-size: 15px;
+}
+
 
 .settings-detail#music-pick .settings-list {
     top: 168px;

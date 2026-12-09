@@ -15,9 +15,8 @@
             body: [
                 'Home has a top bar for the clock, weather, music controls, and Settings. Below it are the ' +
                     'Apps row and an optional lower shelf.',
-                'Settings → Home & Appearance → Apps row hides or restores the Apps row. Hiding it leaves an empty space; ' +
-                    'the lower shelf does not move up. Shelf labels hides the “Apps” and lower-shelf headings ' +
-                    'without moving either row.',
+                'Settings → Home & Appearance → Apps row hides or restores Apps. When hidden, Clock and Weather move down ' +
+                    'while the lower shelf stays put. Shelf labels hides the shelf headings without moving either row.',
                 'Use Settings → Home & Appearance → Lower shelf to show Consoles, Quick picks, or no lower shelf.',
                 'Hold OK on an app, console, or Quick pick to pick it up. Use ◀▶ to move it, then OK or Back ' +
                     'to place it. ▼ removes it from Home. ▲ moves an app or console to the other row; for consoles it ' +
@@ -139,10 +138,12 @@
         {
             title: 'System',
             body: [
-                'Turn on Home & Appearance → Top Home layout → Resource usage to show CPU load, memory status, and storage ' +
-                    'used in one line at the top-right of Home. It is off by default.',
-                'Tizen reports CPU load and memory status, but not CPU temperature or exact RAM usage. ' +
-                    'System stats shows only the information the TV provides.'
+                'Turn on Home & Appearance → Top Home layout → Resource usage to show CPU load, memory, and storage ' +
+                    'in one line at the top-right of Home. It is off by default.',
+                'Vetro supplies RAM totals and CPU load when reachable. Otherwise memory uses the TV status and CPU uses Tizen; ' +
+                    'N/A appears when unavailable. Set Vetro’s custom port on Resource details if needed.',
+                'Settings → System → Resource details shows CPU, RAM, swap, ZRAM, storage, network and temperature. ' +
+                    'Start live samples every 5 seconds; Stop live pauses. No Vetro polling occurs until started.'
             ]
         }
     ];

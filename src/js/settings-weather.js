@@ -52,10 +52,7 @@
         placeBlock.appendChild(placeChips);
         var tz = Weather.timeZone && Weather.timeZone();
         placeBlock.appendChild(note(
-            (tz
-                ? ('Home and screen-saver clock follow this place (' + tz + ').')
-                : 'Home and screen-saver clock follow this place when its time zone is available.') +
-            ' Hiding Weather in Top Home layout disables its forecasts.'
+            tz ? ('Clock follows ' + tz + '.') : 'Clock follows this place’s time zone when available.'
         ));
         body.appendChild(placeBlock);
 

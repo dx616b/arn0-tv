@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.9.12
+
+### Home
+- Align the corner clock and resource/music block with the visible app row's outer tile edges, including Compact mode and hidden Apps layouts
+- Increase the Home corner clock by 25% and the Settings clock by 15%, keeping their dedicated Space Grotesk typography
+- Keep the music player and text viewport at a fixed width so track changes and long scrolling titles never move the controls; the text viewport ends under the final Storage glyph
+- Refine playback icon/text spacing and remove the reserved blank space after the Storage value
+
+### Resource details
+- Keep Start live followed by Vetro port together on the right, with sample status above the buttons, clear of the Settings clock
+- Align the page title's left inset with the Settings clock text's right inset
+- Explicitly start the app's own resource bridge before requesting Vetro data, retry connections during startup, and allow time for port discovery
+- Bound Vetro discovery to six seconds and show whether readings come from Vetro or the TV fallback, including useful connection failure reasons
+
+## 0.9.11
+
+### Home
+- The shared clock/weather backing follows visible text and icons instead of fixed header slots, including in scaled previews, and disappears when Header plate is off
+- When the header clock is disabled, a smaller clock and date remain at the top left, aligned with the height of the resource/music block
+- Home and corner clocks use the dedicated Space Grotesk font from the screen saver, with shared formatting and date preferences
+- Compact mode lowers clock/weather by 45px and music by 8px; hiding Apps keeps the larger existing offsets without adding the two together
+- Solo clock or weather is centred over Compact's narrower app row, matching the paired layout
+
+### Settings
+- A smaller clock and date stay visible at the top right throughout Settings, regardless of the Home header clock setting
+
+### Resource details
+- Add a one-page dashboard for CPU/core, RAM, swap/ZRAM, storage and network metrics, using a local read-only Vetro bridge with built-in Tizen fallbacks
+- Support automatic or custom Vetro ports; saving samples once, while five-second live updates remain opt-in
+- Home resource usage continues to use built-in Tizen readings only
+
+### Build
+- Update the development dependency cross-spawn to 7.1.2 to resolve Windows command/argument injection advisories
+
+## 0.9.10
+
+### Home
+- When the Apps row is hidden, Clock and Weather move lower and Music shifts slightly down while resource usage, Settings, and the lower shelf stay in place
+
+### Music
+- Radio settings show the next provider and item, and explain the selected cycle order; navigation clicks remain audible while music plays
+
+### Settings
+- Shorter, clearer descriptions across Home, Appearance, Weather, Background, and Music settings
+
+### Docs
+- Refresh README screenshots, settings guide, and remote navigation instructions
+
 ## 0.9.9
 
 ### Home

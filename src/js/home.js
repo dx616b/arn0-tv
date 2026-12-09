@@ -2729,13 +2729,64 @@
         }
     }
 
+    // Measure visible text and icons, then undo #stage scaling before writing CSS coordinates.
+    function updateHeaderPlate() {
+        var home = $('home');
+        var clock = home && home.querySelector('.clock');
+        if (!clock || !clock.offsetWidth || !clock.offsetHeight) return;
+        var origin = clock.getBoundingClientRect();
+        var scaleX = origin.width / clock.offsetWidth;
+        var scaleY = origin.height / clock.offsetHeight;
+        if (!scaleX || !scaleY) return;
+        var bounds = null;
+        var range = document.createRange();
+        function include(rect) {
+            if (!rect.width || !rect.height) return;
+            if (!bounds) {
+                bounds = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+                return;
+            }
+            bounds.left = Math.min(bounds.left, rect.left);
+            bounds.top = Math.min(bounds.top, rect.top);
+            bounds.right = Math.max(bounds.right, rect.right);
+            bounds.bottom = Math.max(bounds.bottom, rect.bottom);
+        }
+        function measure(node) {
+            if (node.nodeType === 3) {
+                if (!node.textContent.trim()) return;
+                range.selectNodeContents(node);
+                include(range.getBoundingClientRect());
+            } else if (node.nodeType === 1) {
+                if (!node.getClientRects().length) return;
+                if (getComputedStyle(node).visibility === 'hidden') return;
+                if (node.localName === 'svg') include(node.getBoundingClientRect());
+                else Array.prototype.forEach.call(node.childNodes, measure);
+            }
+        }
+        if (!home.classList.contains('clock-hidden')) {
+            var main = home.querySelector('.clock-main');
+            if (main) measure(main);
+        }
+        var weather = $('home-weather');
+        if (weather && !weather.classList.contains('hidden') && clock.classList.contains('with-weather')) {
+            measure(weather);
+        }
+        clock.style.setProperty('--header-plate-display', bounds ? 'block' : 'none');
+        if (!bounds) return;
+        var padX = 24;
+        var padY = 18;
+        clock.style.setProperty('--header-plate-left', ((bounds.left - origin.left) / scaleX - padX) + 'px');
+        clock.style.setProperty('--header-plate-top', ((bounds.top - origin.top) / scaleY - padY) + 'px');
+        clock.style.setProperty('--header-plate-width', ((bounds.right - bounds.left) / scaleX + padX * 2) + 'px');
+        clock.style.setProperty('--header-plate-height', ((bounds.bottom - bounds.top) / scaleY + padY * 2) + 'px');
+    }
+
     function updateClock() {
         var d = Appearance.now();
-        var t = Appearance.time(d);
-        $('time-main').textContent = t.time;
-        $('time-suffix').textContent = t.suffix;
-        $('date').textContent = Appearance.date(d);
+        Appearance.renderClock($('home-clock'), d);
         fitHeaderClock();
+        UI.updateCornerClock(d);
+        updateHeaderPlate();
     }
 
     function updateWeather() {
@@ -2777,6 +2828,7 @@
         });
         updateHeaderSeparators();
         fitWeekTemps();
+        updateHeaderPlate();
     }
 
     function updateHeaderSeparators() {
@@ -2799,6 +2851,7 @@
         visible.slice(1).forEach(function (node) { node.classList.add('header-separator'); });
         home.classList.toggle('header-pair', visible.length === 2);
         fitHeaderClock();
+        updateHeaderPlate();
     }
 
     // Shrinks a day's max/min text just enough to fit its column (Fahrenheit's 3-digit highs —
@@ -2825,8 +2878,8 @@
     }
 
     // ---------- Optional Home display: CPU / memory / storage, one line top-right of Home.
-    // See system-info.js for what tizen.systeminfo actually exposes (no RAM bytes, no temperature).
-    var SYS_REFRESH_MS = 4000;
+    // Home uses only the TV's lightweight Tizen readings; detailed Vetro polling stays on-demand in System.
+    var SYS_REFRESH_MS = 5000;
 
     function systemStatsOn() {
         return !!(Prefs.get().appearance && Prefs.get().appearance.showSystem);
@@ -2848,13 +2901,14 @@
 
     var sysUnavailableLogged = false;
 
-    // Match both player edges to the resource content: the controls share the left inset,
-    // while the music text ends at the final Storage glyph, not its reserved value width.
+    // Keep a fixed-width player with its text viewport ending at the final Storage glyph.
+    // Long metadata scrolls inside that player without moving its controls.
     function alignMusicToStats() {
         var stats = $('home-system');
+        var first = $('home-sys-cpu');
         var last = $('home-sys-storage');
         var home = $('home');
-        if (!stats || !last || !home || stats.classList.contains('hidden')) {
+        if (!stats || !first || !last || !home || stats.classList.contains('hidden')) {
             if (home) {
                 home.style.removeProperty('--music-row-width');
                 home.style.removeProperty('--music-right');
@@ -2869,8 +2923,9 @@
         var statsRect = stats.getBoundingClientRect();
         // Preview scales the 1920px stage to the browser. Convert back to layout pixels.
         var scale = stats.offsetWidth ? statsRect.width / stats.offsetWidth : 1;
-        var width = (textRight - statsRect.left) / (scale || 1);
-        var right = 24 + (statsRect.right - textRight) / (scale || 1);
+        var width = (textRight - first.getBoundingClientRect().left) / (scale || 1);
+        // Keep only the text's internal gap here; CSS adds the shared clock-matched inset.
+        var right = (statsRect.right - textRight) / (scale || 1);
         if (width > 0) {
             home.style.setProperty('--music-row-width', width + 'px');
             home.style.setProperty('--music-right', right + 'px');
@@ -2885,8 +2940,8 @@
         var mem = snap.memory;
         var status = mem.ok && mem.value && mem.value.status;
         var memLevel = status === 'CRITICAL' ? 1 : (status === 'WARNING' ? 0.7 : (status ? 0 : null));
-        setSysItem($('home-sys-mem'), memLevel, 'Memory',
-            status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'n/a');
+        var memoryValue = status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'N/A';
+        setSysItem($('home-sys-mem'), memLevel, 'Memory', memoryValue);
 
         var units = (snap.storage.ok && snap.storage.value && snap.storage.value.units) || [];
         var unit = units[0];
@@ -3004,6 +3059,7 @@
                 if (shelfMode() === 'quick') renderHome();
                 tickSystemStats();
                 fitWeekTemps();
+                updateHeaderSeparators();
             },
             hints: function () {
                 if (rearrange.active) {
@@ -3247,7 +3303,10 @@
         renderLab();
         function refreshHeaderMeasurements() {
             fitHeaderClock();
+            fitWeekTemps();
+            updateHeaderPlate();
             alignMusicToStats();
+            UI.updateCornerClock();
         }
         window.addEventListener('resize', refreshHeaderMeasurements);
         if (document.fonts && document.fonts.ready) {

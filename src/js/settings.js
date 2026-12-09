@@ -220,7 +220,7 @@
             .concat([{ section: 'Advanced' }])
             .concat(SettingsAdvanced.entries());
         return entries.map(function (entry) {
-            if (!entry.section) {
+            if (!entry.section && entry.label !== 'Top Home layout') {
                 entry.description = entry.description || HUB_DESCRIPTIONS[entry.label] ||
                     'Open to view or change this setting.';
             }
@@ -229,29 +229,29 @@
     }
 
     var HUB_DESCRIPTIONS = {
-        'How Arn0+ works': 'A quick guide to Home, Backgrounds, Music, and remote controls.',
-        'Top Home layout': 'Arrange the header and toggle music or resource usage.',
-        'Apps row': 'Show or hide the Home apps row without changing its saved apps.',
-        'Shelf labels': 'Show or hide the headings above the lower Home shelves.',
-        'Lower shelf': 'Choose Consoles, Quick picks, or hide the lower shelf.',
-        'Quick picks': 'Add, remove, and reorder shortcuts on the Home screen.',
-        'Consoles': 'Choose which HDMI inputs appear and customize their names and icons.',
-        'Clock': 'Set the time format, date, size, time zone, and internet time sync.',
-        'Weather': 'Choose a location and temperature unit; Top Home layout controls whether it is enabled.',
-        'Appearance': 'Customize the Home font, labels, tiles, focus style, and header plate.',
-        'Background': 'Choose the wallpaper mode, Live sources, rotation, and saved photos.',
-        'Screen saver': 'Set when it starts, how photos change, and when its text dims.',
-        'Clear saved pins': 'Permanently remove all photos saved to the pin shelf.',
-        'Restore bundled photos': 'Unhide the built-in wallpapers previously hidden from Photo or Rotate.',
-        'Excluded Live photos': 'View excluded Live pictures as thumbnails and restore any of them.',
-        'Music': 'Choose a music source, configure playback, and adjust music volume.',
-        'Navigation sound': 'Enable or configure sounds made while navigating with the remote.',
-        'TV Settings': 'Open Samsung TV settings.',
-        'Samsung Home': 'Leave Arn0+ and open Samsung Smart Hub.',
-        'Refresh app list': 'Rescan the TV for installed apps and update Home.',
-        'Export settings': 'Send a diagnostic copy of settings to the configured development log.',
-        'Lab': 'Run diagnostics and view recent application logs.',
-        'Reset all settings': 'Restore Arn0+ settings to defaults. This cannot be undone.'
+        'How Arn0+ works': 'Home, shortcuts, backgrounds, music, and controls.',
+        'Apps row': 'Show or hide Home apps.',
+        'Shelf labels': 'Show or hide shelf headings.',
+        'Lower shelf': 'Choose Consoles, Quick picks, or hide it.',
+        'Quick picks': 'Manage shortcuts on Home.',
+        'Consoles': 'Manage HDMI and USB shortcuts.',
+        'Clock': 'Set time, date, format, zone, and sync.',
+        'Weather': 'Choose a place and °C or °F.',
+        'Appearance': 'Set fonts, tiles, focus, and Home style.',
+        'Resource details': 'Refresh CPU, RAM, swap, ZRAM, and storage.',
+        'Background': 'Set wallpaper mode, sources, and dimming.',
+        'Screen saver': 'Set timing, photo motion, captions, and dimming.',
+        'Clear saved pins': 'Delete all saved photos.',
+        'Restore bundled photos': 'Restore hidden built-in wallpapers.',
+        'Excluded Live photos': 'Review and restore excluded photos.',
+        'Music': 'Choose radio or library playback.',
+        'Navigation sound': 'Set remote navigation sounds.',
+        'TV Settings': 'Open Samsung TV Settings.',
+        'Samsung Home': 'Open Samsung Smart Hub.',
+        'Refresh app list': 'Rescan installed apps.',
+        'Export settings': 'Send settings to the developer log.',
+        'Lab': 'Run diagnostics and view logs.',
+        'Reset all settings': 'Restore defaults; this cannot be undone.'
     };
 
     function hubHints() {

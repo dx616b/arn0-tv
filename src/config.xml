@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-        id="http://arn0.tv/launcher" version="0.9.9" viewmodes="maximized">
+        id="http://arn0.tv/launcher" version="0.9.12" viewmodes="maximized">
     <!-- package must be exactly 10 alphanumeric characters -->
     <!-- KEEP THIS APPLICATION ID STABLE: the TV's Home-button mapping targets it directly.
          Changing it can leave Home pointing to an app ID that is no longer installed. -->
@@ -10,6 +10,7 @@
     <name>Arn0+</name>
 
     <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
+    <feature name="http://tizen.org/feature/web.service"/>
 
     <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
     <tizen:privilege name="http://tizen.org/privilege/application.info"/>
@@ -19,6 +20,7 @@
     <!-- Open-Meteo request for the screen saver (js/config.js → weather) and the development log -->
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
     <access origin="*" subdomains="true"/>
+    <access origin="http://127.0.0.1:8123" subdomains="false"/>
 
     <!-- Lets the TV start the app in the background at power-on so opening it is faster -->
     <tizen:metadata key="http://samsung.com/tv/metadata/prelaunch.support" value="true"/>
@@ -27,6 +29,14 @@
          forces a cold activate on many Home presses; platform app_launcher then times out
          near ~5s when resume hangs. JS must still gate network/decode on document.hidden. -->
     <tizen:profile name="tv-samsung"/>
+
+    <!-- Loopback-only, read-only bridge to Vetro's local RAM monitor; no shell or LAN listener. -->
+    <tizen:service id="Arn0Lnchr0.svc" auto-restart="true" on-boot="true">
+        <tizen:content src="service/main.js"/>
+        <tizen:name>Arn0+ Resource Bridge</tizen:name>
+        <tizen:description>Read-only local resource monitor bridge.</tizen:description>
+    </tizen:service>
+
     <tizen:setting screen-orientation="landscape" context-menu="disable"
                    background-support="enable" encryption="disable"
                    install-location="auto" hwkey-event="enable"/>
