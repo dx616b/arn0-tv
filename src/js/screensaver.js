@@ -97,6 +97,7 @@
         ['pixel-steps', 'drift in whole pixels (timer)'],
         ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
         ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
+        ['cap-layer', 'cap the drifting layer at the drift range (smaller layer for 4:3 photos, plain picture)'],
         ['old-drift', 'picture movement the original way (smooth CSS drift, original speed, plain picture)'],
         ['canvas-always', 'canvas for every photo, portrait too (default: only landscape ones with a big drifting layer)'],
         ['canvas-off', 'never use the canvas (plain picture for all)'],
@@ -201,6 +202,18 @@
     }
 
     var computeDrift = PanMath.computeDrift;
+
+    // Lab: a tall photo makes a bigger layer than a 16:9 one (margin = overflow after cover-fit). The
+    // drift only needs its own range as margin, so this shrinks the layer to that; the photo is
+    // cropped a little more at top and bottom instead.
+    function capLayer(drift) {
+        if (renderTestOn().indexOf('cap-layer') < 0 || !drift || !drift.padX) return drift;
+        return {
+            coverX: drift.coverX, coverY: drift.coverY, zoom: drift.zoom,
+            containX: drift.containX, containY: drift.containY,
+            padX: drift.coverX, padY: drift.coverY
+        };
+    }
 
     // The area of the layer that drifts: the screen plus the margin the drift needs. A 4:3 photo needs
     // more vertical margin than a 16:9 one, so its layer is bigger than the photo suggests.
@@ -828,7 +841,7 @@
                 photoKind(url) + ' ' + (w.source || 'local') + ' (~' + Math.round(ow * oh * 4 / 1048576) + ' MB decoded)');
             var contain = portrait;
             var wantBlur = contain && blurOn();
-            back._drift = computeDrift(ow, oh, portrait);
+            back._drift = capLayer(computeDrift(ow, oh, portrait));
             back._leg = null;
             back._frozen = null;
             applyLayerPad(back, back._drift, contain);

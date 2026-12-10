@@ -54,7 +54,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 15, 'fourteen switches and a reset');
+    assert.equal(actions.length, 16, 'fifteen switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
@@ -369,4 +369,20 @@ test('the canvas rule uses the drifting layer area, so a 4:3 photo counts as big
     assert.equal(big({ padX: 96, padY: 54 }), false, '1080p: 2112x1188');
     assert.equal(big({ padX: 96, padY: 180 }), true, '1920x1440: 2112x1440');
     assert.equal(big(null), false);
+});
+
+test('the "cap-layer" switch shrinks a tall photo\'s layer to its drift range and leaves the drift itself alone', () => {
+    let on = [];
+    const ctx = vm.createContext({ renderTestOn: () => on });
+    vm.runInContext(functionSource('capLayer'), ctx);
+    const drift = { coverX: 96, coverY: 72, zoom: 1, padX: 96, padY: 180 };
+    assert.deepEqual({ ...ctx.capLayer(drift) }, { ...drift }, 'off: untouched');
+    on = ['cap-layer'];
+    const capped = ctx.capLayer(drift);
+    assert.equal(capped.padY, 72);
+    assert.equal(capped.padX, 96);
+    assert.equal(capped.coverY, 72, 'same movement');
+    assert.equal((1920 + 2 * capped.padX) * (1080 + 2 * capped.padY) < 2800000, true, 'below the canvas threshold');
+    assert.equal(ctx.capLayer(null), null);
+    assert.match(source, /back\._drift = capLayer\(computeDrift\(ow, oh, portrait\)\);/);
 });
