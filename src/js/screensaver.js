@@ -92,8 +92,10 @@
         ['no-orient', 'ignore EXIF orientation'],
         ['no-overscan', 'no overscan margin (landscape)'],
         ['no-fade', 'portrait: hard cut, no fade'],
-        ['pixel-steps', 'drift in whole pixels (timer)']
+        ['pixel-steps', 'drift in whole pixels (timer)'],
+        ['canvas-photo', 'draw photos on a canvas']
     ];
+    var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
     var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
     var STEP_MAX_MS = 1000;         // ...and the longest it waits between looks
     var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
@@ -262,7 +264,43 @@
     }
 
     function sharpEl(layer) {
-        return layer.querySelector('.ss-photo-img');
+        return layer.querySelector(canvasMode ? '.ss-photo-canvas' : '.ss-photo-img');
+    }
+
+    // Canvas mode: the photo is drawn once onto a canvas, which the TV composites as a single
+    // texture. A large <img> layer is drawn in tiles, and at fractional drift positions the tile
+    // edges can show as moving lines; a canvas has no tile edges.
+    function photoCanvas(layer) {
+        var cv = layer.querySelector('.ss-photo-canvas');
+        if (!cv) {
+            cv = document.createElement('canvas');
+            cv.className = 'ss-photo-canvas';
+            layer.appendChild(cv);
+        }
+        return cv;
+    }
+
+    function drawPhoto(layer, img, ow, oh, contain) {
+        var w = contain ? VIEW_W : (parseInt(layer.style.width, 10) || VIEW_W);
+        var h = contain ? VIEW_H : (parseInt(layer.style.height, 10) || VIEW_H);
+        var cv = photoCanvas(layer);
+        cv.width = w;
+        cv.height = h;
+        // Same fit as the <img> it replaces: cover for landscape, contain for portrait, centred.
+        var scale = contain ? Math.min(w / ow, h / oh) : Math.max(w / ow, h / oh);
+        var dw = ow * scale;
+        var dh = oh * scale;
+        var g = cv.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    }
+
+    function releaseCanvas(layer) {
+        var cv = layer.querySelector('.ss-photo-canvas');
+        if (cv) {
+            cv.width = 0;
+            cv.height = 0;
+        }
     }
 
     // Writes a pose with no transition. Landscape moves the layer, portrait moves the sharp img.
@@ -606,6 +644,7 @@
             stopStep(layer);
             layer._leg = null;
             layer._frozen = null;
+            releaseCanvas(layer);
             var imgEl = layer.querySelector('.ss-photo-img');
             if (imgEl) imgEl.removeAttribute('src');
             var blurImgs = layer.querySelectorAll('.ss-photo-blur');
@@ -636,6 +675,7 @@
         if (!root) return;
         RENDER_TEST.forEach(function (pair) { root.classList.remove('rt-' + pair[0]); });
         var on = renderTestOn();
+        canvasMode = on.indexOf('canvas-photo') >= 0;
         on.forEach(function (flag) { root.classList.add('rt-' + flag); });
         if (on.length) DevLog.log('Screen saver render test: ' + on.join(', '));
     }
@@ -725,7 +765,10 @@
             back.classList.toggle('portrait', portrait);
             back.classList.toggle('landscape', !portrait);
             back.classList.toggle('no-blur', contain && !wantBlur);
-            if (imgEl) imgEl.src = url;
+            if (canvasMode && ow && oh) {
+                if (imgEl) imgEl.removeAttribute('src');
+                drawPhoto(back, img, ow, oh, contain);
+            } else if (imgEl) imgEl.src = url;
             else back.style.backgroundImage = 'url("' + url + '")';
             var bi;
             for (bi = 0; bi < blurImgs.length; bi++) {
@@ -1937,6 +1980,7 @@
             l.classList.remove('contain', 'portrait', 'landscape', 'no-blur');
             l._drift = null;
             stopStep(l);
+            releaseCanvas(l);
             l._leg = null;
             l._frozen = null;
             applyLayerPad(l, FALLBACK_DRIFT, true);

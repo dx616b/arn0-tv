@@ -53,7 +53,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 7, 'six switches and a reset');
+    assert.equal(actions.length, 8, 'seven switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
@@ -84,7 +84,7 @@ test('the switches are applied on open, listed in Lab, and each has a CSS rule',
     assert.match(fs.readFileSync(new URL('../src/js/prefs.js', import.meta.url), 'utf8'), /renderTest: \[\]/);
     const css = fs.readFileSync(new URL('../src/css/style.css', import.meta.url), 'utf8');
     // pixel-steps needs no CSS: it changes how the position is written, not how the layer is drawn
-    for (const flag of ['no-backface', 'no-willchange', 'no-orient', 'no-overscan', 'no-fade']) {
+    for (const flag of ['no-backface', 'no-willchange', 'no-orient', 'no-overscan', 'no-fade', 'canvas-photo']) {
         assert.ok(css.includes('#screensaver.rt-' + flag), flag);
     }
 });
@@ -172,11 +172,73 @@ test('stepping stops when its leg is replaced or cleared, and never runs for a c
 
 test('every place that ends or freezes a leg stops the timer, and the step branch is only used when switched on', () => {
     assert.match(source, /function applyPose\(layer, u\) \{\s*stopStep\(layer\);/);
-    assert.match(source, /stopStep\(layer\);\s*layer\._leg = null;\s*layer\._frozen = null;/, 'release');
-    assert.match(source, /stopStep\(l\);\s*l\._leg = null;/, 'teardown');
+    assert.match(source, /stopStep\(layer\);\s*layer\._leg = null;\s*layer\._frozen = null;\s*releaseCanvas\(layer\);/, 'release');
+    assert.match(source, /stopStep\(l\);\s*releaseCanvas\(l\);\s*l\._leg = null;/, 'teardown');
     assert.match(source, /stopStep\(layer0\);/, 'drift off / paused');
     assert.match(source, /if \(stepPanOn\(\)\) \{/);
     assert.match(source, /\['pixel-steps', 'drift in whole pixels \(timer\)'\]/);
+});
+
+test('canvas mode: photos are drawn with the same fit as the <img> they replace, and freed afterwards', () => {
+    const calls = [];
+    const canvases = [];
+    const makeCanvas = () => {
+        const cv = { width: -1, height: -1, className: '', getContext: () => ({ drawImage: (...a) => calls.push(a) }) };
+        canvases.push(cv);
+        return cv;
+    };
+    const ctx = vm.createContext({
+        VIEW_W: 1920, VIEW_H: 1080, canvasMode: true,
+        document: { createElement: tag => { assert.equal(tag, 'canvas'); return makeCanvas(); } }
+    });
+    for (const name of ['sharpEl', 'photoCanvas', 'drawPhoto', 'releaseCanvas']) vm.runInContext(functionSource(name), ctx);
+    const children = [];
+    const layer = {
+        style: { width: '2112px', height: '1188px' },
+        querySelector: sel => (sel === '.ss-photo-canvas' ? children.find(c => c.className === 'ss-photo-canvas') || null
+            : { cls: sel }),
+        appendChild: el => { children.push(el); }
+    };
+    const img = { id: 'preloaded' };
+
+    // Landscape: cover the oversized 2112x1188 layer with a 3840x2160 photo, centred
+    ctx.drawPhoto(layer, img, 3840, 2160, false);
+    assert.equal(canvases.length, 1);
+    assert.deepEqual([canvases[0].width, canvases[0].height], [2112, 1188]);
+    let [src, x, y, w, h] = calls[0];
+    assert.equal(src, img);
+    assert.ok(Math.abs(w / h - 3840 / 2160) < 1e-9, 'aspect kept');
+    assert.ok(w >= 2112 && h >= 1188, 'covers the whole layer');
+    assert.ok(Math.abs(x - (2112 - w) / 2) < 1e-9 && Math.abs(y - (1188 - h) / 2) < 1e-9, 'centred');
+
+    // A wider-than-16:9 photo is cropped at the sides, a taller one at the top and bottom
+    ctx.drawPhoto(layer, img, 4000, 1000, false);
+    [, , , w, h] = calls[1];
+    assert.equal(h, 1188);
+    assert.ok(w > 2112);
+
+    // Portrait: contained in the 1920x1080 view, so full height with side margins
+    ctx.drawPhoto(layer, img, 1000, 1500, true);
+    assert.deepEqual([canvases[0].width, canvases[0].height], [1920, 1080], 'contain uses the view, not the layer');
+    [, x, y, w, h] = calls[2];
+    assert.equal(h, 1080);
+    assert.ok(Math.abs(w - 720) < 1e-9);
+    assert.ok(Math.abs(x - (1920 - 720) / 2) < 1e-9 && y === 0);
+
+    // the canvas is reused for the next photo, and freed when the layer is released
+    assert.equal(canvases.length, 1);
+    ctx.releaseCanvas(layer);
+    assert.deepEqual([canvases[0].width, canvases[0].height], [0, 0]);
+
+    // the moving element follows the mode
+    assert.deepEqual(ctx.sharpEl(layer), canvases[0], 'canvas mode moves the canvas');
+    ctx.canvasMode = false;
+    assert.deepEqual(ctx.sharpEl(layer), { cls: '.ss-photo-img' });
+});
+
+test('canvas mode is fixed when the saver opens and the <img> is not loaded in it', () => {
+    assert.match(source, /canvasMode = on\.indexOf\('canvas-photo'\) >= 0;/);
+    assert.match(source, /if \(canvasMode && ow && oh\) \{\s*if \(imgEl\) imgEl\.removeAttribute\('src'\);\s*drawPhoto\(back, img, ow, oh, contain\);/);
 });
 
 test('Lab passes the row to an action and no longer stacks a log listener per render', () => {

@@ -3069,6 +3069,21 @@ html.preview, html.preview body {
 }
 #screensaver.rt-no-fade .ss-photo.contain { transition: none !important; }
 
+/* Canvas mode (Lab render test): the photo is drawn on a canvas, which the TV composites as one
+   texture instead of tiles. The <img> stays unused. */
+.ss-photo-canvas {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+#screensaver.rt-canvas-photo .ss-photo-canvas { display: block; }
+#screensaver.rt-canvas-photo .ss-photo-img { display: none; }
+.ss-photo.portrait .ss-photo-canvas { transform-origin: center center; }
+.ss-photo.contain .ss-photo-canvas { will-change: transform; }
+
 /* Keep-awake clip (Settings → Screen saver): full screen but behind every layer, never visible. */
 #keep-awake {
     position: absolute;

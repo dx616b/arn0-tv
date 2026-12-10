@@ -6,10 +6,14 @@ chip, so the app cannot know it; these switches let you find it on the TV in a f
 
 ## What we know so far
 
-On one TV the lines only appear while the picture **moves** (Drift: Off removes them). The drift is
-a CSS transition between two whole-pixel positions, so every frame in between sits on a fractional
-pixel, and a big layer drawn in tiles can show tile seams there. **Try "drift in whole pixels
-(timer)" first**: a timer writes only whole-pixel positions (about four times a second) instead.
+On one TV the lines only appear while the picture **moves** (Drift: Off removes them), and
+**"drift in whole pixels (timer)" removes them too**, at the cost of visible one-pixel steps. So the
+cause is the picture sitting on fractional pixels while it moves: a big layer drawn in tiles can
+show tile seams there.
+
+The smooth alternative is **"draw photos on a canvas"**: the photo is drawn once onto a canvas,
+which the TV composites as a single texture with no tile edges, so it can move smoothly again.
+Switch that one on with the whole-pixel switch **off** and see whether the lines stay away.
 
 ## Run the test
 
@@ -25,7 +29,8 @@ pixel, and a big layer drawn in tiles can show tile seams there. **Try "drift in
 
    | Switch | What it does |
    | --- | --- |
-   | drift in whole pixels (timer) | moves the picture by a timer in whole pixels instead of a CSS transition that lands on fractional pixels |
+   | draw photos on a canvas | draws the photo onto a canvas (one texture, no tiles) instead of an `<img>`; keeps the smooth movement |
+   | drift in whole pixels (timer) | moves the picture by a timer in whole pixels instead of a CSS transition that lands on fractional pixels (removes the lines, but ticks) |
    | no backface-visibility | `backface-visibility: hidden` on the photo layers |
    | no will-change layers | the permanent GPU layer hint on the photo layers |
    | ignore EXIF orientation | the rotation pass for photos that carry an orientation tag |

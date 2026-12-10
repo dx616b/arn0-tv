@@ -73,7 +73,7 @@ test('a hidden layer stops animating and drops its picture after the fade, unles
     const sharp = { style: { transition: 'transform 9ms', transform: 'scale(1.2)' } };
     const ctx = vm.createContext({
         FADE_MS: 2000, open: true, layers: [layer, {}], front: 1,
-        sharpEl: () => sharp, stopStep: () => {}, setTimeout: t.setTimeout, clearTimeout: t.clearTimeout
+        sharpEl: () => sharp, stopStep: () => {}, releaseCanvas: () => {}, setTimeout: t.setTimeout, clearTimeout: t.clearTimeout
     });
     vm.runInContext(functionSource('releaseHidden'), ctx);
 
