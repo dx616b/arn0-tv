@@ -1898,28 +1898,27 @@
             veil.style.opacity = '1';
         }
         DevLog.log('Screen saver dark after ' + darkAfter().label);
-        // Once the TV confirms its screen is off, the black overlay has nothing left to do: lift it
-        // at once, so the picture is simply there when the TV wakes instead of a black screen that
-        // then needs more key presses. Still dark inside: the first key only wakes the saver.
+        // Once the TV confirms its screen is off, being dark has nothing left to do. The key that wakes
+        // the TV is not always passed to the app, so waiting for one left the saver frozen and silent
+        // after the TV woke. Instead the saver runs again at once, with its text hidden (the first key
+        // only reveals it), so it is simply alive whenever the TV wakes.
         if (window.ScreenOff) {
             ScreenOff.onDark(function (reason) {
                 if (reason || !open || !dark) return;
-                var v = $('ss-dark');
-                if (v) {
-                    v.style.transition = 'none';
-                    v.style.opacity = '0';
-                }
                 screenIsOff = true;
-                DevLog.log('Screen saver: the TV screen is off; the black overlay is lifted so the picture is there when it wakes');
+                wakeFromDark({ quiet: true });
+                DevLog.log('Screen saver: the TV screen is off; the saver runs again with its text hidden, so nothing is stuck when the TV wakes');
             });
         }
     }
 
-    // Returns true when this call cleared the black screen.
-    function wakeFromDark() {
+    // Returns true when this call cleared the black screen. quiet: the TV's own screen is off, so
+    // nothing is shown to anyone: no keep-awake clip, and the text stays hidden for the first key.
+    function wakeFromDark(opts) {
         if (!dark) return false;
+        var quiet = !!(opts && opts.quiet);
         dark = false;
-        if (window.KeepAwake) KeepAwake.start();
+        if (window.KeepAwake && !quiet) KeepAwake.start();
         // Restart the go-dark clock — otherwise the next tick blacks out again immediately.
         openedAt = Date.now();
         var root = $('screensaver');
@@ -1927,14 +1926,10 @@
         var veil = $('ss-dark');
         if (veil) {
             // The black fades in slowly (10 s) but must not fade out slowly: waking should be quick.
-            veil.style.transition = 'opacity 250ms linear';
+            veil.style.transition = quiet ? 'none' : 'opacity 250ms linear';
             veil.style.opacity = '0';
         }
-        if (screenIsOff) {
-            screenIsOff = false;
-            DevLog.log('Screen saver woke after the TV screen was off');
-        }
-        showChrome();
+        if (!quiet) showChrome();
         // A track may be unchanged throughout black mode, so no music update is guaranteed.
         // Explicitly rebuild its marquee after restoring visibility, bypassing text caching.
         renderMusic(true);
@@ -2027,7 +2022,8 @@
         updateClock();
         var hideAfter = chromeHide().ms;
         if (hideAfter && !chromeHidden && now - lastChromeAt >= hideAfter) hideChrome();
-        if (!paused && rotating() && now >= nextPhotoAt) {
+        // While the TV's own screen is off nobody sees a new photo, so none is fetched until a key arrives.
+        if (!paused && !screenIsOff && rotating() && now >= nextPhotoAt) {
             advancePhoto();
         } else if (nextPanAt && now >= nextPanAt) {
             // A held photo has reached the far corner; send it back the other way.
@@ -2218,6 +2214,10 @@
                     enterTimer = null;
                 }
                 // Black screen: wake only. Chrome hidden: show writings only.
+                if (screenIsOff) {
+                    screenIsOff = false;
+                    DevLog.log('Screen saver: key ' + k + ' after the TV screen was off');
+                }
                 if (dark) {
                     DevLog.log('Screen saver: key ' + k + ' while black wakes it');
                     wakeFromDark();

@@ -53,11 +53,13 @@ Every answer is written to the Lab log as `Screen off via Vetro: …` or `Vetro 
 ## Turning the screen on again
 
 The app never turns the screen back on by itself, because that needs root as well. The TV does it:
-press **any button on the remote**. The TV tells the app nothing when its panel goes off or on, so once the
-TV confirms the screen is off the saver lifts its own black overlay: the picture is there when the TV wakes.
-The first key the app sees only wakes the saver. That is the same as Picture Off from a remote key. The press wakes
-the panel; whether it also wakes the saver or is used up by the TV depends on the TV, so a second
-press may be needed to bring the saver off the black screen.
+press **any button on the remote**.
+
+The TV tells the app nothing when its panel goes off or on (measured: no visibility, focus or blur
+event, and animation frames keep running), and the key that wakes it is not always passed on to the
+app. So the saver does not wait for a key: once the TV confirms the screen is off, the saver runs
+again at once with its text hidden. No new photo is fetched while the screen is off; the clock and the
+slow drift keep going. The first key the app sees reveals the text and photo changes continue.
 
 ## Limits
 

@@ -144,7 +144,7 @@ test('the saver drives it: starts on open and wake, stops on close and on the bl
     assert.match(saver, /if \(window\.KeepAwake\) KeepAwake\.start\(\);\s*var hintsBar/);
     assert.match(saver, /instantFirst = false;\s*if \(window\.KeepAwake\) KeepAwake\.stop\(\);/);
     assert.match(saver, /dark = true;[\s\S]{0,200}KeepAwake\.stop\(\);/);
-    assert.match(saver, /dark = false;\s*if \(window\.KeepAwake\) KeepAwake\.start\(\);/);
+    assert.match(saver, /dark = false;\s*if \(window\.KeepAwake && !quiet\) KeepAwake\.start\(\);/);
 });
 
 test('Samsung webapis.js is loaded first, the module before the saver, and the option is offered and off by default', () => {
