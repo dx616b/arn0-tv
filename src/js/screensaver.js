@@ -91,8 +91,10 @@
         ['no-willchange', 'no will-change layers'],
         ['no-orient', 'ignore EXIF orientation'],
         ['no-overscan', 'no overscan margin (landscape)'],
-        ['no-fade', 'portrait: hard cut, no fade']
+        ['no-fade', 'portrait: hard cut, no fade'],
+        ['pixel-steps', 'drift in whole pixels (timer)']
     ];
+    var STEP_MS = 250;              // whole-pixel drift: how often the position is re-evaluated
     var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
     var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
@@ -263,7 +265,41 @@
     }
 
     // Writes a pose with no transition. Landscape moves the layer, portrait moves the sharp img.
+    // Whole-pixel drift (Lab render test). A CSS transition between two whole-pixel poses still
+    // lands on a fractional pixel every frame, and on some TVs a big tiled layer at a fractional
+    // position shows tile seams as moving lines. Here a timer writes only whole-pixel poses.
+    function stepPanOn() {
+        return renderTestOn().indexOf('pixel-steps') >= 0;
+    }
+
+    function stopStep(layer) {
+        if (layer && layer._step) {
+            clearInterval(layer._step);
+            layer._step = 0;
+        }
+    }
+
+    function stepLeg(layer, el) {
+        stopStep(layer);
+        var last = '';
+        layer._step = setInterval(function () {
+            var leg = layer._leg;
+            if (!leg || !open) {
+                stopStep(layer);
+                return;
+            }
+            var now = Date.now();
+            var t = pose(layer, legU(leg, now));
+            if (t !== last) {
+                last = t;
+                el.style.transform = t;
+            }
+            if (now >= leg.start + leg.dur) stopStep(layer);
+        }, STEP_MS);
+    }
+
     function applyPose(layer, u) {
+        stopStep(layer);
         var sharp = sharpEl(layer);
         layer.style.transition = 'none';
         if (layer.classList.contains('contain')) {
@@ -319,6 +355,7 @@
         if (!panOn() || paused) {
             nextPanAt = 0;
             var layer0 = layers[front];
+            stopStep(layer0);
             var sharp0 = sharpEl(layer0);
             layer0.style.transition = 'opacity ' + FADE_MS + 'ms linear';
             layer0.style.transform = layer0.classList.contains('contain') ? 'none' : 'translate3d(0,0,0)';
@@ -438,6 +475,20 @@
         nextPanAt = now + flip;
         var anim = Math.max(800, animMs != null ? animMs : flip);
         layer._leg = { from: fromU, to: panSign, start: now, dur: anim };
+        stopStep(layer);
+        if (stepPanOn()) {
+            var mover = contain ? sharp : layer;
+            if (mover) {
+                // Same layers as below, but the position is written by a timer in whole pixels.
+                layer.style.transition = contain ? 'opacity ' + FADE_MS + 'ms linear' : 'none';
+                if (contain) layer.style.transform = 'none';
+                mover.style.transition = 'none';
+                mover.style.transform = pose(layer, fromU);
+                stepLeg(layer, mover);
+                syncClockDrift({ fromU: fromU, toU: panSign, animMs: anim });
+                return;
+            }
+        }
         // Opacity and transform on separate transitions — combining them on Tizen caused scan lines.
         if (contain) {
             layer.style.transition = 'opacity ' + FADE_MS + 'ms linear';
@@ -541,6 +592,7 @@
                 sharp.style.transition = 'none';
                 sharp.style.transform = 'translate3d(0,0,0)';
             }
+            stopStep(layer);
             layer._leg = null;
             layer._frozen = null;
             var imgEl = layer.querySelector('.ss-photo-img');
@@ -1873,6 +1925,7 @@
             l.style.backgroundImage = '';
             l.classList.remove('contain', 'portrait', 'landscape', 'no-blur');
             l._drift = null;
+            stopStep(l);
             l._leg = null;
             l._frozen = null;
             applyLayerPad(l, FALLBACK_DRIFT, true);
