@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const name = process.argv[2] || 'arn0-screen-off';
+const name = process.argv[2] || 'arn0';
 const dir = join(root, 'shards', name);
 const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
 const files = {};

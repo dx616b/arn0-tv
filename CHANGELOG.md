@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Screensaver
-- Add **Turn the screen off when it goes black (needs Vetro)** (Settings → Screen saver, off by default). When the saver goes black it asks Vetro's new **Arn0+ screen off** Shard (`shards/arn0-screen-off`, built with `npm run pack:shard`) to switch the panel off with Samsung's Picture Off; to turn it on again, press any button on the remote. The Shard runs one fixed command and Arn0+ calls only its two routes, through its own background service; every answer is written to the Lab log. The new page **Settings → System → Vetro** holds the Vetro port (moved from Resource details, which uses the same setting) with **Test connection** and **Test screen off** buttons. See docs/screen-off.md
+- Add **Turn the screen off when it goes black (needs Vetro)** (Settings → Screen saver, off by default). When the saver goes black it asks Vetro's new **Arn0+** Shard (`shards/arn0`, built with `npm run pack:shard`) to switch the panel off with Samsung's Picture Off; to turn it on again, press any button on the remote. The Shard runs one fixed command and Arn0+ calls only its two routes, through its own background service; every answer is written to the Lab log. The new page **Settings → System → Vetro** holds the Vetro port (moved from Resource details, which uses the same setting) with **Test connection** and **Test screen off** buttons. See docs/screen-off.md
 
 ## 0.9.14-rc.3 (prerelease; WGT version 0.9.14)
 

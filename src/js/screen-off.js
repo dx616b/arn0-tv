@@ -5,7 +5,7 @@
  * webapis.systemcontrol / remotepower calls throw NotSupportedError on a consumer TV. What does
  * work is Samsung's Picture Off (the deviced display state "lcdoff"; the sound keeps playing and any
  * remote button wakes the TV), which needs root. Vetro has a root agent, and the Vetro Shard
- * "Arn0+ screen off" (shards/arn0-screen-off) runs exactly that one fixed command.
+ * "Arn0+" (shards/arn0) runs exactly that one fixed command.
  *
  * This asks our own packaged service, which finds Vetro and calls only the Shard's two routes. No
  * command, key or root call is ever sent from here. Every answer is written to the Lab log.
@@ -16,7 +16,7 @@
     var ENDPOINT = 'http://127.0.0.1:8123/screen-off';
     var STATUS_ENDPOINT = 'http://127.0.0.1:8123/vetro-status';
     var TIMEOUT_MS = 14000;     // the service looks for Vetro for up to 6 s, then waits up to 5 s
-    var SHARD = 'Arn0+ screen off';
+    var SHARD = 'Arn0+';
 
     var MESSAGES = {
         'no-shard': 'the "' + SHARD + '" Shard is not installed in Vetro (install the file from the Arn0+ release)',

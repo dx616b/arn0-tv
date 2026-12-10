@@ -4,9 +4,9 @@ var http = require('http');
 var os = require('os');
 var VetroMemory = require('./vetro-memory.js');
 
-// Vetro's "Arn0+ screen off" Shard (shards/arn0-screen-off) runs one fixed command, Samsung's
+// Vetro's "Arn0+" Shard (shards/arn0) runs one fixed command, Samsung's
 // Picture Off. Arn0+ only ever calls its two routes: nothing else is sent to Vetro.
-var SHARD_ID = 'arn0-screen-off';
+var SHARD_ID = 'arn0';
 var OFF_PATH = '/plugins/' + SHARD_ID + '/api/off';
 var STATUS_PATH = '/plugins/' + SHARD_ID + '/api/status';
 var REQUEST_TIMEOUT_MS = 6000;

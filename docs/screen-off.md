@@ -7,12 +7,12 @@ consumer TV (measured on a Tizen 9 TV).
 
 What does work is Samsung's **Picture Off**: the TV's display service switches to the state
 `lcdoff`, the panel goes dark, the sound keeps playing, and any remote button wakes it. That call
-needs root. Vetro has a root agent, and the **Arn0+ screen off Shard** in `shards/arn0-screen-off/`
+needs root. Vetro has a root agent, and the **Arn0+ Shard** in `shards/arn0/`
 runs exactly that one fixed command when Arn0+ asks.
 
 ## Set it up
 
-1. Install the Shard in Vetro: **Shards → Install from file** → `arn0-screen-off-0.1.0.vplugin`
+1. Install the Shard in Vetro: **Shards → Install from file** → `arn0-0.1.0.vplugin`
    (from the Arn0+ release; or build it with `npm run pack:shard`). Then switch it **on**.
    An unsigned file needs Vetro's **Developer mode** to be on.
 2. In Arn0+ open **Settings → System → Vetro**. Leave the port on **Auto**, or set the port Vetro uses
@@ -26,7 +26,7 @@ runs exactly that one fixed command when Arn0+ asks.
 
 The saver asks Arn0+'s own background service (`127.0.0.1:8123`), which finds Vetro on its usual ports
 (9005, 8099, 9000) by its agent status route (it answers at once, even when Vetro's root agent is
-stuck) and then calls the Shard: `POST /plugins/arn0-screen-off/api/off`, an empty request. The
+stuck) and then calls the Shard: `POST /plugins/arn0/api/off`, an empty request. The
 Shard runs one fixed command through Vetro's root agent:
 
 ```

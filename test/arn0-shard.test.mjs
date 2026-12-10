@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const require = createRequire(import.meta.url);
-const makeShard = require('../shards/arn0-screen-off/index.js');
-const manifest = JSON.parse(readFileSync(new URL('../shards/arn0-screen-off/manifest.json', import.meta.url), 'utf8'));
+const makeShard = require('../shards/arn0/index.js');
+const manifest = JSON.parse(readFileSync(new URL('../shards/arn0/manifest.json', import.meta.url), 'utf8'));
 const COMMAND = 'busctl --timeout=3 call org.tizen.system.deviced /Org/Tizen/System/DeviceD/Display org.tizen.system.deviced.display ChangeState s lcdoff';
 
 function call(shard, method, sub) {
@@ -67,7 +67,7 @@ test('npm run pack:shard writes the one-file bundle Vetro installs', () => {
     assert.equal(bundle.format, 'vetro-plugin');
     assert.equal(bundle.version, 1);
     assert.deepEqual(bundle.manifest, manifest);
-    assert.equal(bundle.files['index.js'], readFileSync(new URL('../shards/arn0-screen-off/index.js', import.meta.url), 'utf8'));
+    assert.equal(bundle.files['index.js'], readFileSync(new URL('../shards/arn0/index.js', import.meta.url), 'utf8'));
     assert.ok(bundle.files['README.md']);
     assert.equal(bundle.files['manifest.json'], undefined, 'the manifest travels beside the files, not in them');
 });

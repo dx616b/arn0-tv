@@ -1,5 +1,5 @@
 'use strict';
-// Arn0+ screen off: runs Samsung's Picture Off, and nothing else, when Arn0+ asks for it.
+// Arn0+: runs Samsung's Picture Off, and nothing else, when Arn0+ asks for it.
 // Needs the "exec" permission. Plain ES5 for Node 4.4+ on older TVs.
 
 // The TV's display service switches to "lcdoff": the panel goes dark, the sound keeps playing, and

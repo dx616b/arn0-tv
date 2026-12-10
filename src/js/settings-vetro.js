@@ -1,7 +1,7 @@
 /*
  * Settings → System → Vetro: the one place for how Arn0+ reaches Vetro. The port is shared by
  * Resource details (RAM readings) and Turn the screen off (Settings → Screen saver); the two
- * buttons check that Vetro and its "Arn0+ screen off" Shard are found and that the screen turns off.
+ * buttons check that Vetro and its "Arn0+" Shard are found and that the screen turns off.
  */
 (function () {
     'use strict';
@@ -78,7 +78,7 @@
         testChips.appendChild(chip('Test connection', false, { kind: 'check' }));
         testChips.appendChild(chip('Test screen off', false, { kind: 'screenoff' }));
         testBlock.appendChild(testChips);
-        testBlock.appendChild(note('Both need the "Arn0+ screen off" Shard installed and switched on in Vetro. Test screen off turns the screen off. To turn it on again, press any button on the remote.'));
+        testBlock.appendChild(note('Both need the "Arn0+" Shard installed and switched on in Vetro. Test screen off turns the screen off. To turn it on again, press any button on the remote.'));
         var result = note(status);
         result.id = 'vetro-status';
         testBlock.appendChild(result);

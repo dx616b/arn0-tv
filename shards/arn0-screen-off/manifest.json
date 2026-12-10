@@ -1,9 +1,0 @@
-{
-  "id": "arn0-screen-off",
-  "name": "Arn0+ screen off",
-  "version": "0.1.0",
-  "apiVersion": 1,
-  "permissions": ["exec"],
-  "author": "dx616b",
-  "description": "Lets Arn0+ turn the TV screen off (Samsung Picture Off) when its screen saver goes black. Runs one fixed command."
-}

@@ -34,7 +34,7 @@ test('it calls the Shard\'s off route with an empty POST and sends nothing else'
         assert.equal(await run(v.port), null);
         assert.equal(v.seen.length, 1);
         assert.equal(v.seen[0].method, 'POST');
-        assert.equal(v.seen[0].url, '/plugins/arn0-screen-off/api/off');
+        assert.equal(v.seen[0].url, '/plugins/arn0/api/off');
         assert.equal(v.seen[0].body, '', 'no command, no key: nothing in the body');
     } finally { v.server.close(); }
 });
@@ -73,13 +73,13 @@ test('it needs no healthy root agent to find Vetro: only the instant status rout
     const server = http.createServer((req, res) => {
         hits.push(req.method + ' ' + req.url);
         if (req.url === '/exec' && req.method === 'GET') { res.end('{"connected":true,"agent":{}}'); return; }
-        if (req.url === '/plugins/arn0-screen-off/api/off') { reply(res, 200, { ok: true }); return; }
+        if (req.url === '/plugins/arn0/api/off') { reply(res, 200, { ok: true }); return; }
         /* /monitor and anything else would hang, like Vetro with a stuck agent */
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     try {
         assert.equal(await run(server.address().port), null);
-        assert.deepEqual(hits, ['GET /exec', 'POST /plugins/arn0-screen-off/api/off']);
+        assert.deepEqual(hits, ['GET /exec', 'POST /plugins/arn0/api/off']);
     } finally { server.close(); }
 });
 
@@ -100,7 +100,7 @@ test('status says where Vetro is, whether the agent is connected, and whether th
             const info = await status(v.port);
             assert.deepEqual(info, { found: true, port: v.port, agentConnected: true, shard: expected });
             assert.equal(v.seen[0].method, 'GET');
-            assert.equal(v.seen[0].url, '/plugins/arn0-screen-off/api/status');
+            assert.equal(v.seen[0].url, '/plugins/arn0/api/status');
         } finally { v.server.close(); }
     }
     assert.deepEqual(await status(1999), { found: false });
@@ -118,5 +118,5 @@ test('find reports which port answered and whether the root agent is connected',
 });
 
 test('the Shard id matches the one packed in shards/', () => {
-    assert.equal(ScreenOff.SHARD_ID, 'arn0-screen-off');
+    assert.equal(ScreenOff.SHARD_ID, 'arn0');
 });

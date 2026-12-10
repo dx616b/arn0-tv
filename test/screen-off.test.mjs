@@ -60,7 +60,7 @@ test('the configured Vetro port is passed on', async () => {
 
 test('every failure is logged in words, and tells the user what is missing', async () => {
     const reasons = {
-        'no-shard': /"Arn0\+ screen off" Shard is not installed/,
+        'no-shard': /"Arn0\+" Shard is not installed/,
         'shard-off': /installed but switched off/,
         'agent-unavailable': /root agent is not available/,
         'vetro-no-answer': /did not answer/,
@@ -166,7 +166,7 @@ function vetroPage({ port = 0 } = {}) {
         },
         Prefs: { get: () => prefs, save: () => { saved++; return true; } },
         ScreenOff: {
-            TRIGGER: 'arn0-screen-off',
+            SHARD: 'Arn0+',
             describe: r => 'described ' + r,
             shardText: s => (s === 'ready' ? 'ready' : 'not installed'),
             check: cb => { calls.push('check'); cb(ctx.__check); },

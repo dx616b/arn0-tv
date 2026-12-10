@@ -77,7 +77,7 @@ var server = http.createServer(function (req, res) {
     }
     var parsed = url.parse(String(req.url || ''), true);
     if (req.method === 'POST' && parsed.pathname === '/screen-off') {
-        // Asks Vetro's "Arn0+ screen off" Shard to turn the screen off; see vetro-screen-off.js.
+        // Asks Vetro's "Arn0+" Shard to turn the screen off; see vetro-screen-off.js.
         req.resume();
         var offPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
         if (offPort === null) {

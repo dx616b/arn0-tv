@@ -1,4 +1,4 @@
-# Arn0+ screen off (Vetro Shard)
+# Arn0+ (Vetro Shard)
 
 Lets Arn0+ turn the TV screen off when its screen saver goes black (**Settings → Screen saver →
 Turn the screen off when it goes black**).
@@ -6,13 +6,13 @@ Turn the screen off when it goes black**).
 ## Install
 
 1. In the Vetro dashboard open **Shards**, choose **Install from file**, and pick
-   `arn0-screen-off-0.1.0.vplugin` (from the Arn0+ release).
+   `arn0-0.1.0.vplugin` (from the Arn0+ release).
 2. Switch the Shard **on**.
 3. In Arn0+ open **Settings → System → Vetro** and press **Test connection**, then **Test screen off**.
 
 ## What it does
 
-`POST /plugins/arn0-screen-off/api/off` runs one fixed command through Vetro's root agent:
+`POST /plugins/arn0/api/off` runs one fixed command through Vetro's root agent:
 
 ```
 busctl --timeout=3 call org.tizen.system.deviced /Org/Tizen/System/DeviceD/Display \
