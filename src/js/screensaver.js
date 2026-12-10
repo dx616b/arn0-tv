@@ -98,7 +98,7 @@
         ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
         ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
         ['old-drift', 'picture movement the original way (smooth CSS drift, original speed, plain picture)'],
-        ['canvas-always', 'canvas for every photo (default: only big ones)'],
+        ['canvas-big-only', 'canvas only for big pictures (over 3 megapixels)'],
         ['canvas-off', 'never use the canvas (plain picture for all)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
         ['canvas-3x', 'canvas at three times the resolution (heavy)'],
@@ -107,10 +107,10 @@
     var SLOW_DRAW_MS = 400;         // a canvas draw slower than this drops to a lighter mode
     var canvasSoft = false;         // a very light blur while drawing, to even out sharp / soft pulsing
     var canvasScale = 1;            // backing-store size relative to CSS pixels; 2 = supersampled
-    // The tile lines only show on big pictures, so by default only those are drawn on a canvas and
-    // the plain <img> (sharper to start, cheaper) is used for the rest.
+    // Lines were seen on 1080p pictures too, so every photo is drawn on a canvas by default; the Lab
+    // switch "canvas only for big pictures" limits it to pictures over this many pixels.
     var BIG_PHOTO_PX = 3000000;
-    var canvasAlways = false;
+    var canvasBigOnly = false;
     var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
     var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
     var STEP_MAX_MS = 1000;         // ...and the longest it waits between looks
@@ -737,7 +737,7 @@
         canvasSoft = !plain && on.indexOf('canvas-soft') >= 0;
         canvasScale = plain ? 1 : (on.indexOf('canvas-3x') >= 0 ? 3 : (on.indexOf('canvas-2x') >= 0 || canvasSoft ? 2 : 1));
         canvasMode = !plain;
-        canvasAlways = !plain && (canvasSoft || canvasScale > 1 || on.indexOf('canvas-always') >= 0);
+        canvasBigOnly = !plain && on.indexOf('canvas-big-only') >= 0;
         on.forEach(function (flag) { root.classList.add('rt-' + flag); });
         if (on.length) DevLog.log('Screen saver render test: ' + on.join(', '));
     }
@@ -829,7 +829,7 @@
             back.classList.toggle('landscape', !portrait);
             back.classList.toggle('no-blur', contain && !wantBlur);
             var viaCanvas = false;
-            var wantCanvas = canvasMode && ow && oh && (canvasAlways || ow * oh > BIG_PHOTO_PX);
+            var wantCanvas = canvasMode && ow && oh && (!canvasBigOnly || ow * oh > BIG_PHOTO_PX);
             back.classList.toggle('ss-canvas', !!wantCanvas);
             if (wantCanvas) {
                 var drawStart = Date.now();

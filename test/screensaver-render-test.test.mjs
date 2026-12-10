@@ -299,7 +299,7 @@ test('a canvas that cannot be made is not a failure: the saver falls back to the
 });
 
 test('canvas mode is fixed when the saver opens, the draw is guarded, and a slow draw drops a mode', () => {
-    assert.match(source, /var plain = on\.indexOf\('canvas-off'\) >= 0 \|\| on\.indexOf\('old-drift'\) >= 0 \|\| on\.indexOf\('old-photos'\) >= 0;\s*canvasSoft = !plain && on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = plain \? 1 : \(on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\)\);\s*canvasMode = !plain;\s*canvasAlways = !plain && \(canvasSoft \|\| canvasScale > 1 \|\| on\.indexOf\('canvas-always'\) >= 0\);/);
+    assert.match(source, /var plain = on\.indexOf\('canvas-off'\) >= 0 \|\| on\.indexOf\('old-drift'\) >= 0 \|\| on\.indexOf\('old-photos'\) >= 0;\s*canvasSoft = !plain && on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = plain \? 1 : \(on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\)\);\s*canvasMode = !plain;/);
     assert.match(source, /try \{\s*drawPhoto\(back, img, ow, oh, contain\);\s*viaCanvas = true;\s*\} catch \(e\) \{\s*releaseCanvas\(back\);\s*back\.classList\.remove\('ss-canvas'\);\s*canvasFallback\(/);
     assert.match(source, /if \(!viaCanvas\) \{\s*if \(imgEl\) imgEl\.src = url;/);
     assert.match(source, /if \(took > SLOW_DRAW_MS\) \{[\s\S]*?if \(canvasSoft\) \{\s*canvasSoft = false;[\s\S]*?canvasScale = canvasScale > 2 \? 2 : 1;/);
@@ -342,13 +342,10 @@ test('the "old-drift" switch uses the plain picture, no whole-pixel steps and th
     assert.match(source, /\['old-drift', 'picture movement the original way/);
 });
 
-test('by default only big pictures use the canvas; the plain picture is used for the rest', () => {
+test('every photo uses the canvas by default; the Lab switch limits it to big pictures', () => {
     assert.match(source, /var BIG_PHOTO_PX = 3000000;/);
-    assert.match(source, /var wantCanvas = canvasMode && ow && oh && \(canvasAlways \|\| ow \* oh > BIG_PHOTO_PX\);\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
-    const big = (w, h) => w * h > 3000000;
-    assert.equal(big(1920, 1080), false, 'a 1080p Bing photo stays a plain picture');
-    assert.equal(big(2560, 1440), true);
-    assert.equal(big(3840, 2160), true);
+    assert.match(source, /var wantCanvas = canvasMode && ow && oh && \(!canvasBigOnly \|\| ow \* oh > BIG_PHOTO_PX\);\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
+    assert.match(source, /canvasBigOnly = !plain && on\.indexOf\('canvas-big-only'\) >= 0;/);
     assert.match(css, /#screensaver \.ss-photo\.ss-canvas \.ss-photo-canvas \{ display: block; \}/);
     assert.match(css, /#screensaver \.ss-photo\.ss-canvas \.ss-photo-img \{ display: none; \}/);
 });
