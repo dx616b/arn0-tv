@@ -74,6 +74,14 @@
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
     }
 
+    // Running out of unseen photos is not a failure, and a log that calls it one sends people
+    // hunting a network problem that does not exist (Bing, for one, only has about 8 days).
+    function noUnseen(key, e) {
+        var message = e && e.message ? e.message : '';
+        return message === 'empty ' + key || message === 'all saved photos planned' ||
+            message === 'no fresh photos';
+    }
+
     // Short timeout per try; Immich gets longer. Mix walks the roster in order on failure.
     // allowReuse: plan fill uses false so a small unique pool stops cleanly; takeNext may reuse.
     function advanceOne(g, allowReuse) {
@@ -83,10 +91,13 @@
         var tries = 0;
         var maxTries = keys.length === 1 ? 2 : keys.length * 2;
         var reuse = !!allowReuse;
+        var failed = false;
 
         function attempt() {
             if (g !== LiveState.generation) return Promise.reject(new Error('stale'));
-            if (tries >= maxTries) return Promise.reject(new Error('all sources failed'));
+            if (tries >= maxTries) {
+                return Promise.reject(new Error(failed ? 'all sources failed' : 'no unseen photos left'));
+            }
             var slot = (start + tries) % keys.length;
             var k = keys[slot];
             tries++;
@@ -111,7 +122,12 @@
                 }
                 return entry;
             }, function (e) {
-                DevLog.log('Live wallpaper: skip ' + k + ': ' + (e && e.message ? e.message : e));
+                if (noUnseen(k, e)) {
+                    DevLog.log('Live wallpaper: ' + k + ' has no unseen photos left');
+                } else {
+                    failed = true;
+                    DevLog.log('Live wallpaper: skip ' + k + ': ' + (e && e.message ? e.message : e));
+                }
                 // Saved photos are a fixed list: when nothing is left to plan, stop at once.
                 if (k === 'photos') return Promise.reject(e);
                 return attempt();
