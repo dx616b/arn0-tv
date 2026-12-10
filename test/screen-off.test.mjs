@@ -189,11 +189,19 @@ test('the Vetro page shows the port and both tests, and each test reports in wor
     f.ctx.__check = { ok: false, reason: 'vetro-not-found' };
     f.ctx.SettingsVetro.activate({ kind: 'check' });
     assert.equal(f.status.textContent, 'Vetro: described vetro-not-found');
+    // Turning the screen off asks first; only the confirmed row sends anything
     f.ctx.__off = null;
     f.ctx.SettingsVetro.activate({ kind: 'screenoff' });
+    assert.deepEqual([...f.calls], ['check', 'check'], 'nothing sent before the confirmation');
+    let menu = f.menus[f.menus.length - 1];
+    assert.equal(menu.title, 'Turn the screen off?');
+    assert.match(menu.opts.detail, /stays off until you press a remote key/);
+    assert.equal(menu.items[1].label, 'Cancel');
+    menu.items[0].run();
     assert.equal(f.status.textContent, 'Screen off: Vetro ran the rule');
     f.ctx.__off = 'no-rule';
     f.ctx.SettingsVetro.activate({ kind: 'screenoff' });
+    f.menus[f.menus.length - 1].items[0].run();
     assert.equal(f.status.textContent, 'Screen off: described no-rule');
     assert.deepEqual([...f.calls], ['check', 'check', 'request', 'request']);
 });

@@ -78,7 +78,7 @@
         testChips.appendChild(chip('Test connection', false, { kind: 'check' }));
         testChips.appendChild(chip('Test screen off', false, { kind: 'screenoff' }));
         testBlock.appendChild(testChips);
-        testBlock.appendChild(note('Test screen off turns the screen off now; any remote key wakes it. It needs a Vetro Remapper rule with trigger HTTP "' +
+        testBlock.appendChild(note('Test screen off turns the screen off until you press a remote key. It needs a Vetro Remapper rule with trigger HTTP "' +
             (window.ScreenOff ? ScreenOff.TRIGGER : 'arn0-screen-off') + '" and action Turn off screen.'));
         var result = note(status);
         result.id = 'vetro-status';
@@ -109,11 +109,20 @@
                 else setStatus('Vetro found on port ' + result.port + '; root agent ' + (result.agentConnected ? 'connected' : 'not connected'));
             });
         } else if (item.kind === 'screenoff') {
-            busy = true;
-            UI.busyShow();
-            ScreenOff.request(function (reason) {
-                setStatus(reason ? 'Screen off: ' + ScreenOff.describe(reason) : 'Screen off: Vetro ran the rule');
-            });
+            // Nothing turns the screen back on except a remote key, so ask first.
+            UI.menu('Turn the screen off?', [
+                {
+                    label: 'Turn off now',
+                    run: function () {
+                        busy = true;
+                        UI.busyShow();
+                        ScreenOff.request(function (reason) {
+                            setStatus(reason ? 'Screen off: ' + ScreenOff.describe(reason) : 'Screen off: Vetro ran the rule');
+                        });
+                    }
+                },
+                { label: 'Cancel', kind: 'action' }
+            ], { detail: 'The screen goes off and stays off until you press a remote key.' });
         }
     }
 

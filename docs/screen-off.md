@@ -18,7 +18,7 @@ runs exactly it, and a Remapper rule can be started with an **HTTP trigger**.
 2. In Arn0+, open **Settings → System → Vetro**. Leave the port on **Auto**, or set the port Vetro
    uses if it is not 9005, 8099 or 9000 (Resource details uses the same port). Press **Test
    connection**: it says where Vetro was found and whether its root agent is connected.
-3. Press **Test screen off**. The screen goes off; press a key to wake it. If it says Vetro has no
+3. Press **Test screen off** and confirm. The screen goes off and stays off until you press a remote key. If it says Vetro has no
    rule for it, create the rule from step 1.
 4. **Settings → Screen saver → Turn the screen off when it goes black (needs Vetro)** → **On**.
 
