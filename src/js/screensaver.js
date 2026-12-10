@@ -95,6 +95,7 @@
         ['no-overscan', 'no overscan margin (landscape)'],
         ['no-fade', 'portrait: hard cut, no fade'],
         ['pixel-steps', 'drift in whole pixels (timer)'],
+        ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
         ['canvas-off', 'plain picture instead of the canvas (the old way)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
         ['canvas-3x', 'canvas at three times the resolution (heavy)'],
@@ -1695,6 +1696,10 @@
     // blocks the TV for 200-300 ms of native layout and paint; a fade started before that finishes
     // just jumps. Without requestAnimationFrame it falls back to a short timer.
     function afterPaint(cb) {
+        if (renderTestOn().indexOf('old-fade') >= 0) {
+            cb();
+            return;
+        }
         if (typeof requestAnimationFrame !== 'function') {
             setTimeout(cb, PRIME_MS);
             return;
@@ -1732,6 +1737,11 @@
     function afterFirstPhoto(cb) {
         clearTimeout(firstPhotoTimer);
         firstPhotoCb = cb;
+        if (renderTestOn().indexOf('old-fade') >= 0) {
+            firstPhotoTimer = 0;
+            firstPhotoReady();
+            return;
+        }
         firstPhotoTimer = setTimeout(firstPhotoReady, FIRST_PHOTO_MAX_MS);
     }
 
@@ -1774,6 +1784,13 @@
         transitionDone = finish;
         afterFirstPhoto(function () {
             if (!open || transitionDone !== finish) return;
+            if (renderTestOn().indexOf('old-fade') >= 0) {
+                root.classList.add('ss-fading');
+                fadeEl(root, 0, 1);
+                if (hints) fadeEl(hints, 1, 0);
+                transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
+                return;
+            }
             // Raised and barely visible for a moment first, so the TV paints and uploads the big
             // picture layer before the fade, not during it.
             root.classList.add('ss-fading');
@@ -2092,6 +2109,10 @@
 
     // Clock, chrome classes and the photo layers go back to rest. The images are dropped because
     // full-screen textures are costly on a 2 GB device; this waits for the closing fade.
+    function stagedMs(ms) {
+        return renderTestOn().indexOf('old-fade') >= 0 ? 0 : ms;
+    }
+
     function teardownVisuals() {
         clockHome();
         var root = $('screensaver');
@@ -2127,8 +2148,8 @@
                         blurImgs[bi].onerror = null;
                         blurImgs[bi].removeAttribute('src');
                     }
-                }, 60);
-            }, 60 + li * 120);
+                }, stagedMs(60));
+            }, stagedMs(60 + li * 120));
         });
     }
 

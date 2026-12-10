@@ -53,7 +53,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 11, 'ten switches and a reset');
+    assert.equal(actions.length, 12, 'eleven switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
