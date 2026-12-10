@@ -54,7 +54,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 15, 'fourteen switches and a reset');
+    assert.equal(actions.length, 16, 'fifteen switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
@@ -196,7 +196,7 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
         return cv;
     };
     const ctx = vm.createContext({
-        VIEW_W: 1920, VIEW_H: 1080, canvasMode: true, canvasScale: 1, canvasSoft: false, canvasFeather: false, EDGE_FEATHER_PX: 10,
+        VIEW_W: 1920, VIEW_H: 1080, canvasMode: true, canvasScale: 1, canvasSoft: false, canvasFeather: false, canvasFeatherPx: 10, EDGE_FEATHER_PX: 10,
         document: { createElement: tag => { assert.equal(tag, 'canvas'); return makeCanvas(); } }
     });
     for (const name of ['sharpEl', 'photoCanvas', 'drawPhoto', 'releaseCanvas']) vm.runInContext(functionSource(name), ctx);
@@ -349,7 +349,7 @@ test('every photo uses the canvas by default, portrait ones drawn at the size of
     assert.doesNotMatch(source, /cap-layer|BIG_LAYER_PX|layerPixels|canvas-always/, 'the disproved size rule and layer cap are gone');
     const mk = (zoom, canvasScale = 1) => {
         const cv = { style: {}, getContext: () => ({ drawImage() {} }) };
-        const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale, canvasSoft: false, canvasFeather: false, EDGE_FEATHER_PX: 10, photoCanvas: () => cv });
+        const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale, canvasSoft: false, canvasFeather: false, canvasFeatherPx: 10, EDGE_FEATHER_PX: 10, photoCanvas: () => cv });
         vm.runInContext(functionSource('drawPhoto'), ctx);
         return { cv, draw: () => ctx.drawPhoto({ style: {}, _drift: { zoom } }, {}, 1440, 1920, true) };
     };
@@ -372,7 +372,7 @@ test('portrait: the left and right edges fade out into the blurred fill, unless 
             set globalCompositeOperation(v) { ops.push('op:' + v); }
         };
         const cv = { style: {}, getContext: () => g };
-        const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale: 1, canvasSoft: false, canvasFeather: feather, EDGE_FEATHER_PX: 10, photoCanvas: () => cv });
+        const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale: 1, canvasSoft: false, canvasFeather: feather, canvasFeatherPx: 10, EDGE_FEATHER_PX: 10, photoCanvas: () => cv });
         vm.runInContext(functionSource('drawPhoto'), ctx);
         ctx.drawPhoto({ style: {}, _drift: { zoom: 1.5 } }, {}, 1440, 1920, true);
         return cv;
@@ -385,9 +385,15 @@ test('portrait: the left and right edges fade out into the blurred fill, unless 
     assert.deepEqual(ops, ['draw'], 'hard edges: just the picture');
     ops.length = 0;
     const g = { drawImage: () => ops.push('draw') };
-    const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale: 1, canvasSoft: false, canvasFeather: true, EDGE_FEATHER_PX: 10, photoCanvas: () => ({ style: {}, getContext: () => g }) });
+    const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale: 1, canvasSoft: false, canvasFeather: true, canvasFeatherPx: 10, EDGE_FEATHER_PX: 10, photoCanvas: () => ({ style: {}, getContext: () => g }) });
     vm.runInContext(functionSource('drawPhoto'), ctx);
     ctx.drawPhoto({ style: { width: '2112px', height: '1188px' } }, {}, 3840, 2160, false);
     assert.deepEqual(ops, ['draw'], 'landscape is never feathered');
     assert.match(source, /canvasFeather = on\.indexOf\('hard-edges'\) < 0;/);
+});
+
+test('"narrow-edges" feathers 3 px instead of 10', () => {
+    assert.match(source, /canvasFeatherPx = on\.indexOf\('narrow-edges'\) >= 0 \? NARROW_EDGE_PX : EDGE_FEATHER_PX;/);
+    assert.match(source, /var NARROW_EDGE_PX = 3;/);
+    assert.match(source, /Math\.min\(cv\.width \/ 4, canvasFeatherPx \* factor\)/);
 });
