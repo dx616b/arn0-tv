@@ -10,6 +10,7 @@
 ### Screensaver
 - Add a Clock option in Screen saver settings: Fade (default, fades a few seconds after the text) or Keep showing (stays until the screen goes dark)
 - Widen the clock's drift range (±48 px, same speed); the clock drifts with the pictures while Drift is On
+- Crossfade between Home (or Settings) and the screen saver in about a fifth of a second instead of cutting; the first portrait photo no longer fades up from dark, and closing from the black screen stays instant
 - Correct the screen saver notes that said the clock always stays
 
 ## 0.9.13-rc.1 (prerelease; WGT version 0.9.13)

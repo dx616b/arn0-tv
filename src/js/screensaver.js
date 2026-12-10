@@ -84,12 +84,16 @@
     var HELD_LEG_MS = 90 * 1000;    // one leg of the drift when a single photo is held
     var FADE_MS = 2000;             // crossfade, also set as the default in the stylesheet
     var CLOCK_FADE_MS = 900;
+    var TRANSITION_MS = 220;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
     var POLL_MS = 1000;
     var FALLBACK_DRIFT = PanMath.FALLBACK_DRIFT;
 
     var open = false;
     var returnTo = 'home';
+    var transitionTimer = 0;
+    var transitionDone = null;
+    var instantFirst = false;       // the first photo after opening shows at once, not after a fade
     var lastInput = Date.now();
     var layers = [];
     var front = 0;              // which of the two photo layers is showing
@@ -567,7 +571,17 @@
                 // crossfade and the drift both animate instead of jumping.
                 startPan();
             }
-            back.style.opacity = '1';
+            if (instantFirst && contain) {
+                // Portrait: no fade up from dark when the saver opens (landscape already has none).
+                var keepTransition = back.style.transition;
+                back.style.transition = 'none';
+                back.style.opacity = '1';
+                void back.offsetWidth;
+                back.style.transition = keepTransition;
+            } else {
+                back.style.opacity = '1';
+            }
+            instantFirst = false;
             old.style.opacity = '0';
         };
         // EXIF re-measure is a second full decode — only needed for Immich / local pins.
@@ -1361,8 +1375,46 @@
 
     // ---------- Open, tick, close
 
+    // Both views share one wallpaper, so the change is only the foreground: a short opacity
+    // crossfade, with the other view kept mounted for just those few frames.
+    function settleTransition() {
+        clearTimeout(transitionTimer);
+        transitionTimer = 0;
+        var done = transitionDone;
+        transitionDone = null;
+        if (done) done();
+    }
+
+    function runTransition(done) {
+        settleTransition();
+        transitionDone = done;
+        transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
+    }
+
+    function fadeRoot(root, from, to) {
+        root.style.transition = 'none';
+        root.style.opacity = String(from);
+        void root.offsetWidth;
+        root.style.transition = 'opacity ' + TRANSITION_MS + 'ms linear';
+        root.style.opacity = String(to);
+    }
+
+    function crossfadeIn(leaving) {
+        var root = $('screensaver');
+        var under = leaving && leaving !== 'screensaver' ? $(leaving) : null;
+        if (!root || !under) return;
+        under.classList.remove('hidden');
+        fadeRoot(root, 0, 1);
+        runTransition(function () {
+            root.style.transition = '';
+            root.style.opacity = '';
+            if (UI.current() !== leaving) under.classList.add('hidden');
+        });
+    }
+
     function openSaver() {
         if (open) return;
+        settleTransition();
         returnTo = UI.current() || 'home';
         open = true;
         directionDown = 0;
@@ -1387,7 +1439,9 @@
         nextPhotoAt = now + photoEvery().ms;
         nextPanAt = 0;
 
+        instantFirst = true;
         UI.show('screensaver');
+        crossfadeIn(returnTo);
         showChrome();
         updateClock();
         // Shows the cached reading at once, and asks for a new one only if the hour is up.
@@ -1652,34 +1706,10 @@
         if (Wallpaper.apply) Wallpaper.apply();
     }
 
-    function close() {
-        if (!open) return;
-        open = false;
-        directionDown = 0;
-        advancing = false;
-        paused = false;
-        shownPhoto = null;
-        closeMenu();
-        if (enterTimer) clearTimeout(enterTimer);
-        enterTimer = null;
-        chromeHidden = false;
-        dark = false;
+    // Clock, chrome classes and the photo layers go back to rest. The images are dropped because
+    // full-screen textures are costly on a 2 GB device; this waits for the closing fade.
+    function teardownVisuals() {
         clockHome();
-        var keepKey = shownKey;
-        // Snap mid-leg matrix, then store pose for the next saver open on this key.
-        freezePan();
-        capturePanResume(keepKey);
-        syncHomeFromSaver(keepKey);
-        shownKey = '';
-        lastInput = Date.now();
-        photoToken++;
-        if (clockFadeTimer) clearTimeout(clockFadeTimer);
-        clockFadeTimer = 0;
-        clearTimeout(providerFlashTimer);
-        clearPeeks();
-        captionSub = '';
-        lastMusicSig = '';
-        lastMusicLine = '';
         var root = $('screensaver');
         if (root) root.classList.remove('clock-hidden', 'clock-off', 'chrome-off', 'is-dark', 'caption-peek', 'music-peek');
         var veil = $('ss-dark');
@@ -1689,7 +1719,6 @@
             flash.classList.remove('on');
             flash.textContent = '';
         }
-        // Dropping the images releases full-screen textures on a 2 GB device.
         layers.forEach(function (l) {
             l.style.opacity = '0';
             l.style.backgroundImage = '';
@@ -1707,7 +1736,54 @@
                 blurImgs[bi].removeAttribute('src');
             }
         });
+    }
+
+    function close() {
+        if (!open) return;
+        settleTransition();
+        open = false;
+        instantFirst = false;
+        directionDown = 0;
+        advancing = false;
+        paused = false;
+        shownPhoto = null;
+        closeMenu();
+        if (enterTimer) clearTimeout(enterTimer);
+        enterTimer = null;
+        // From a black screen the photo must not flash back, so that close stays instant.
+        var fade = !dark;
+        chromeHidden = false;
+        dark = false;
+        var keepKey = shownKey;
+        // Snap mid-leg matrix, then store pose for the next saver open on this key.
+        freezePan();
+        capturePanResume(keepKey);
+        syncHomeFromSaver(keepKey);
+        shownKey = '';
+        lastInput = Date.now();
+        photoToken++;
+        if (clockFadeTimer) clearTimeout(clockFadeTimer);
+        clockFadeTimer = 0;
+        clearTimeout(providerFlashTimer);
+        clearPeeks();
+        captionSub = '';
+        lastMusicSig = '';
+        lastMusicLine = '';
         UI.show(returnTo, { back: true });
+        var root = $('screensaver');
+        if (!fade || !root) {
+            teardownVisuals();
+            return;
+        }
+        // Home is already showing underneath; the saver fades away over it.
+        root.classList.remove('hidden');
+        fadeRoot(root, 1, 0);
+        runTransition(function () {
+            root.classList.add('hidden');
+            root.style.transition = '';
+            root.style.opacity = '';
+            teardownVisuals();
+        });
     }
 
     // Any launcher screen after idle — not while HDMI/TV input is up, or the app is backgrounded.
