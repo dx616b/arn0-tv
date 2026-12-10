@@ -2176,118 +2176,9 @@
         }), { onBack: root });
     }
 
+    // Same station picker as the screen saver's music menu; here a pick becomes a Quick pick.
     function openQuickRadio() {
-        UI.menu('Add radio shortcut', [
-            { label: 'Radio Browser', value: 'Browse', run: function () {
-                SettingsMusicPickers.pickRadioBrowser({ overlay: true, onBack: openQuickRadio, onSelect: function (station) {
-                    addQuickPick({ type: 'radio', id: station.id, label: station.title, station: station });
-                } });
-            } },
-            { label: 'SomaFM', value: 'Browse', run: function () { openQuickRadioGenres('soma'); } },
-            { label: 'Favourites', value: 'Saved stations', run: openQuickRadioFavourites },
-            { label: 'Your list', value: 'Browse', run: openQuickYourList }
-        ], { onBack: quickPickerRoot, stayOpen: true });
-    }
-
-    function openQuickRadioFavourites() {
-        var favourites = SettingsMusicPickers.favs().filter(function (entry) {
-            return entry.type === 'station' || entry.type === 'soma' || entry.type === 'custom';
-        });
-        if (!favourites.length) {
-            UI.toast('No favourite stations yet — save one in Music & Radio');
-            return;
-        }
-        var stations = Music.radioStations().concat(Music.customStations());
-        quickActionMenu('Add favourite radio shortcut', favourites.map(function (entry) {
-            var station = stations.find(function (item) { return item.id === entry.id; });
-            var available = entry.type === 'soma' || !!station;
-            return { label: entry.title + (available ? '' : ' ⚠'), value: available ? 'Add' : '', run: function () {
-                if (!available) { UI.toast('This station is no longer available'); return; }
-                if (entry.type === 'soma') {
-                    addQuickPick({ type: 'soma', id: entry.id, label: entry.title });
-                } else {
-                    addQuickPick({ type: 'radio', id: entry.id, label: entry.title,
-                        station: /^rb:/.test(entry.id) ? station : undefined });
-                }
-            } };
-        }), { onBack: openQuickRadio });
-    }
-
-    function quickRadioSource(key) {
-        return {
-            name: 'SomaFM',
-            refresh: function () { return window.SomaFM ? SomaFM.refresh() : Promise.resolve([]); },
-            groups: function () {
-                return window.SomaFM ? SomaFM.groupByGenre(SomaFM.current()) : [];
-            }
-        };
-    }
-
-    function openQuickRadioGenres(key) {
-        var source = quickRadioSource(key);
-        quickAsyncStep(source.refresh(), function () {
-            var groups = source.groups();
-            if (!groups.length) {
-                UI.toast(source.name + ' unavailable — check the connection');
-                return;
-            }
-            UI.menu('Add ' + source.name + ' · Genre', groups.map(function (group) {
-                return {
-                    label: group.genre,
-                    value: String(group.channels.length),
-                    run: function () { openQuickRadioStations(key, group); }
-                };
-            }), { onBack: openQuickRadio, stayOpen: true });
-        });
-    }
-
-    function openQuickRadioStations(key, group) {
-        var source = quickRadioSource(key);
-        quickActionMenu('Add ' + source.name + ' · ' + group.genre, group.channels.map(function (station) {
-            var type = key === 'soma' ? 'soma' : 'radio';
-            return {
-                label: station.title,
-                run: function () { addQuickPick({ type: type, id: station.id, label: station.title }); }
-            };
-        }), { onBack: function () { openQuickRadioGenres(key); } });
-    }
-
-    function openQuickYourList() {
-        var stations = Music.customStations ? Music.customStations() : [];
-        var options = [];
-        if (stations.length > 1) {
-            options.push({
-                label: 'Your list · all ' + stations.length + ' streams (Next steps through)',
-                run: function () {
-                    addQuickPick({ type: 'radio-list', id: 'yourlist', label: 'Your list' });
-                }
-            });
-        }
-        stations.forEach(function (station) {
-            options.push({
-                label: station.title,
-                run: function () {
-                    addQuickPick({ type: 'radio', id: station.id, label: station.title });
-                }
-            });
-        });
-        options.push({ label: 'Add custom stream URL…', run: addQuickRadioUrl });
-        quickActionMenu('Add from Your list', options, { onBack: openQuickRadio });
-    }
-
-    function addQuickRadioUrl() {
-        if (!window.SettingsCore || !SettingsCore.rename) {
-            UI.toast('Custom radio entry is unavailable');
-            return;
-        }
-        SettingsCore.rename('https://', function (url) {
-            var entry = Music.addCustomUrl(url);
-            if (!entry) {
-                UI.toast('Enter an HTTPS stream URL');
-                return;
-            }
-            addQuickPick({ type: 'radio', id: 'custom:' + entry.id, label: entry.title });
-        }, { title: 'Custom stream URL', maxLength: 200 });
+        RadioPicker.open({ add: true, onBack: quickPickerRoot, onSelect: addQuickPick });
     }
 
     function openQuickPlaylists() {
@@ -2413,58 +2304,12 @@
         Wallpaper.ensureLiveQuiet();
     }
 
-    function playQuickSoma(id) {
-        if (!window.SomaFM) {
-            UI.toast('SomaFM is unavailable');
-            return;
-        }
-        function resolveChannel(channels) {
-            var channel = (channels || []).find(function (entry) { return entry.id === id; });
-            if (!channel) {
-                UI.toast('This SomaFM channel is no longer available');
-                return;
-            }
-            UI.busy(SomaFM.resolve(channel)).then(function (urls) {
-                if (!urls.length) {
-                    UI.toast('Could not load this SomaFM channel');
-                    return;
-                }
-                Music.setSomaChannel(channel, urls, true);
-            }, function () { UI.toast('Could not load this SomaFM channel'); });
-        }
-        var cached = SomaFM.current ? SomaFM.current() : [];
-        if (cached.some(function (entry) { return entry.id === id; })) resolveChannel(cached);
-        else UI.busy(SomaFM.refresh()).then(resolveChannel, function () { resolveChannel(SomaFM.current()); });
-    }
-
-    function playQuickRadioList() {
-        var stations = Music.customStations ? Music.customStations() : [];
-        if (!stations.length) {
-            UI.toast('Your list is empty');
-            return;
-        }
-        if (Music.setRadioNav) Music.setRadioNav('list');
-        var current = Prefs.get().music.radioId;
-        var resume = stations.some(function (s) { return s.id === current; }) ? current : stations[0].id;
-        Music.setRadio(resume, true);
-    }
-
     function runQuickPick(pick) {
         if (!pick) return;
         if (pick.type === 'app') {
             launchApp({ id: pick.id, label: pick.label });
-        } else if (pick.type === 'radio') {
-            var stations = (Music.radioStations ? Music.radioStations() : []).concat(
-                Music.customStations ? Music.customStations() : []);
-            if (!stations.some(function (station) { return station.id === pick.id; })) {
-                UI.toast('This radio station is no longer available');
-                return;
-            }
-            Music.setRadio(pick.id, true);
-        } else if (pick.type === 'soma') {
-            playQuickSoma(pick.id);
-        } else if (pick.type === 'radio-list') {
-            playQuickRadioList();
+        } else if (pick.type === 'radio' || pick.type === 'soma' || pick.type === 'radio-list') {
+            RadioPicker.play(pick);
         } else if (pick.type === 'live-provider') {
             activateLiveProviderPick(pick);
         } else if (pick.type === 'playlist') {

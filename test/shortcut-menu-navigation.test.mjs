@@ -77,42 +77,55 @@ test('empty USB picker reports no drives without opening or closing a view', () 
     assert.match(toasts[0], /No USB drives/);
 });
 
-test('saved radio favourites can be pinned with stream snapshots, while retired entries remain unavailable', () => {
-    let rows;
-    const added = [];
+const pickerSource = readFileSync(new URL('../src/js/radio-picker.js', import.meta.url), 'utf8');
+
+function picker(extra) {
+    const menus = [];
     const toasts = [];
+    const ctx = vm.createContext(Object.assign({
+        UI: { toast: text => toasts.push(text), menu: (title, rows, opts) => menus.push({ title, rows, opts }),
+            current: () => 'menu', menuVersion: () => 1, busy: promise => promise },
+        document: { hidden: false },
+        Music: { radioStations: () => [], customStations: () => [] },
+        SettingsMusicPickers: { favs: () => [] }
+    }, extra));
+    ctx.window = ctx;
+    vm.runInContext(pickerSource, ctx);
+    return { ctx, menus, toasts };
+}
+
+test('saved radio favourites can be pinned with stream snapshots, while retired entries remain unavailable', () => {
+    const picked = [];
     const station = { id: 'rb:test', title: 'Saved jazz', urls: ['https://radio.example/live'] };
-    const ctx = vm.createContext({
+    const f = picker({
         SettingsMusicPickers: { favs: () => [
             { type: 'station', id: station.id, title: station.title },
             { type: 'soma', id: 'groovesalad', title: 'Groove Salad' },
             { type: 'station', id: 'rrdeep', title: 'Retired station' },
             { type: 'playlist', id: 'library', title: 'Library playlist' }
         ] },
-        Music: { radioStations: () => [station], customStations: () => [] },
-        UI: { toast: text => toasts.push(text) }, openQuickRadio() {},
-        quickActionMenu(title, entries) { rows = entries; },
-        addQuickPick: entry => added.push(entry)
+        Music: { radioStations: () => [station], customStations: () => [] }
     });
-    vm.runInContext(fn(homeSource, 'openQuickRadioFavourites'), ctx);
-    ctx.openQuickRadioFavourites();
+    f.ctx.RadioPicker.open({ add: true, onSelect: entry => picked.push(entry) });
+    f.menus[0].rows.find(r => r.label === 'Favourites').run();
+    const rows = f.menus[1].rows;
+    assert.equal(f.menus[1].title, 'Add favourite radio shortcut');
     assert.equal(rows.length, 3);
-    rows[0].run();rows[1].run();rows[2].run();
-    assert.equal(added[0].station, station);
-    assert.equal(added[0].type, 'radio');
-    assert.equal(added[1].type, 'soma');
-    assert.equal(added.length, 2);
+    rows[0].run(); rows[1].run(); rows[2].run();
+    assert.equal(picked[0].station, station);
+    assert.equal(picked[0].type, 'radio');
+    assert.equal(picked[1].type, 'soma');
+    assert.equal(picked.length, 2);
     assert.match(rows[2].label, /⚠/);
-    assert.match(toasts[0], /no longer available/);
+    assert.match(f.toasts[0], /no longer available/);
 });
 
 test('an empty favourites shortcut list shows a message without replacing the parent menu', () => {
-    const toasts = [];
-    const ctx = vm.createContext({ SettingsMusicPickers: { favs: () => [] }, UI: { toast: text => toasts.push(text) },
-        quickActionMenu() { assert.fail('keep the parent menu'); } });
-    vm.runInContext(fn(homeSource, 'openQuickRadioFavourites'), ctx);
-    ctx.openQuickRadioFavourites();
-    assert.match(toasts[0], /No favourite stations/);
+    const f = picker({});
+    f.ctx.RadioPicker.open({ add: true });
+    f.menus[0].rows.find(r => r.label === 'Favourites').run();
+    assert.equal(f.menus.length, 1, 'the parent menu stays');
+    assert.match(f.toasts[0], /No favourite stations/);
 });
 
 test('async empty results and failures are handled without leaving their parent menu', async () => {

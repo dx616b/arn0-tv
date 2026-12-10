@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Screensaver
+- Choose the radio station from the screen saver's Music menu (hold OK → Music → Choose radio station): the same Radio Browser, SomaFM, Favourites and Your list menus as Home's Add radio shortcut, shared in one place, and picking a station plays it
 - Add **Turn the screen off when it goes black (needs Vetro)** (Settings → Screen saver, off by default). When the saver goes black it asks Vetro's new **Arn0+** Shard (`shards/arn0`, built with `npm run pack:shard`) to switch the panel off with Samsung's Picture Off; to turn it on again, press any button on the remote. The Shard runs one fixed command and drops it if Vetro's agent is more than 15 s late and Arn0+ calls only its two routes, through its own background service; every answer is written to the Lab log. The key that wakes the TV is not always passed to the app, so once the TV confirms its screen is off the saver runs again at once with its text hidden (no new photo is fetched until a key arrives) instead of waiting, frozen, for a key; waking from black now clears the overlay in a quarter of a second (it faded out over 10 s). The new page **Settings → System → Vetro** holds the Vetro port (moved from Resource details, which uses the same setting) with **Test connection** and **Test screen off** buttons. See docs/screen-off.md
 
 ## 0.9.14-rc.3 (prerelease; WGT version 0.9.14)
