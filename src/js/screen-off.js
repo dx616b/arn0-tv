@@ -140,8 +140,9 @@
     }
 
     // Called by the saver when its screen goes black.
-    function onDark() {
-        if (enabled()) request();
+    // callback(reason) is optional, as for request(): reason is null when the screen is off.
+    function onDark(callback) {
+        if (enabled()) request(callback);
     }
 
     window.ScreenOff = {

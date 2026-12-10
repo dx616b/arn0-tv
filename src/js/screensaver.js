@@ -123,6 +123,7 @@
     var panSign = 1;            // flipped on each leg, so the drift alternates direction
     var lastClockText = '';
     var dark = false;
+    var screenIsOff = false;    // the TV's screen was switched off through Vetro while the saver was black
     var chromeHidden = false;   // caption/music/legend faded; clock stays; next key reveals chrome
     var lastChromeAt = 0;       // last time chrome was shown or touched
     var captionPeekTimer = 0;   // brief description-only reveal while chrome-off
@@ -1730,6 +1731,7 @@
         paused = false;
         pausedLeg = null;
         dark = false;
+        screenIsOff = false;
         front = 0;
         photoIndex = startIndex();
         panSign = 1;
@@ -1891,9 +1893,26 @@
         var root = $('screensaver');
         if (root) root.classList.add('is-dark');
         var veil = $('ss-dark');
-        if (veil) veil.style.opacity = '1';
+        if (veil) {
+            veil.style.transition = '';
+            veil.style.opacity = '1';
+        }
         DevLog.log('Screen saver dark after ' + darkAfter().label);
-        if (window.ScreenOff) ScreenOff.onDark();
+        // Once the TV confirms its screen is off, the black overlay has nothing left to do: lift it
+        // at once, so the picture is simply there when the TV wakes instead of a black screen that
+        // then needs more key presses. Still dark inside: the first key only wakes the saver.
+        if (window.ScreenOff) {
+            ScreenOff.onDark(function (reason) {
+                if (reason || !open || !dark) return;
+                var v = $('ss-dark');
+                if (v) {
+                    v.style.transition = 'none';
+                    v.style.opacity = '0';
+                }
+                screenIsOff = true;
+                DevLog.log('Screen saver: the TV screen is off; the black overlay is lifted so the picture is there when it wakes');
+            });
+        }
     }
 
     // Returns true when this call cleared the black screen.
@@ -1906,7 +1925,15 @@
         var root = $('screensaver');
         if (root) root.classList.remove('is-dark');
         var veil = $('ss-dark');
-        if (veil) veil.style.opacity = '0';
+        if (veil) {
+            // The black fades in slowly (10 s) but must not fade out slowly: waking should be quick.
+            veil.style.transition = 'opacity 250ms linear';
+            veil.style.opacity = '0';
+        }
+        if (screenIsOff) {
+            screenIsOff = false;
+            DevLog.log('Screen saver woke after the TV screen was off');
+        }
         showChrome();
         // A track may be unchanged throughout black mode, so no music update is guaranteed.
         // Explicitly rebuild its marquee after restoring visibility, bypassing text caching.
@@ -2086,6 +2113,7 @@
         var fade = !dark && !neverShown;
         chromeHidden = false;
         dark = false;
+        screenIsOff = false;
         var keepKey = shownKey;
         // Snap mid-leg matrix, then store pose for the next saver open on this key.
         freezePan();
@@ -2191,6 +2219,7 @@
                 }
                 // Black screen: wake only. Chrome hidden: show writings only.
                 if (dark) {
+                    DevLog.log('Screen saver: key ' + k + ' while black wakes it');
                     wakeFromDark();
                     return true;
                 }

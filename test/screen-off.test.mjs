@@ -116,7 +116,7 @@ test('it is wired in: script order, preference, setting row, saver hook and Lab 
     assert.match(read('src/js/settings-screensaver.js'),
         /title: 'Turn the screen off when it goes black \(needs Vetro\)', key: 'screenOff', options: \[\[false, 'Off'\], \[true, 'On'\]\]/);
     assert.match(read('src/js/settings-screensaver.js'), /screenOff: 'Needs Vetro\./);
-    assert.match(read('src/js/screensaver.js'), /DevLog\.log\('Screen saver dark after ' \+ darkAfter\(\)\.label\);\s*if \(window\.ScreenOff\) ScreenOff\.onDark\(\);/);
+    assert.match(read('src/js/screensaver.js'), /DevLog\.log\('Screen saver dark after ' \+ darkAfter\(\)\.label\);[\s\S]*?if \(window\.ScreenOff\) \{\s*ScreenOff\.onDark\(function \(reason\) \{/);
     assert.match(read('src/js/home.js'), /if \(window\.ScreenOff\) actions = actions\.concat\(ScreenOff\.actions\(\)\);/);
 });
 
@@ -237,3 +237,21 @@ test('the page is reachable from System, Resource details no longer has a port r
     assert.match(read('src/js/settings-system.js'), /rows: function \(\) \{ return \[\[refreshRow\]\]; \}/);
 });
 
+
+test('onDark passes the result on, so the saver knows when the TV screen is really off', async () => {
+    const f = setup({ response: ok });
+    const reasons = [];
+    f.ScreenOff.onDark(r => reasons.push(r));
+    await flush(); await flush();
+    assert.deepEqual(reasons, [null]);
+    const failed = setup({ response: { status: 200, body: '{"ok":false,"reason":"no-shard"}' } });
+    const r2 = [];
+    failed.ScreenOff.onDark(r => r2.push(r));
+    await flush(); await flush();
+    assert.deepEqual(r2, ['no-shard']);
+    const off = setup({ screenOff: false, response: ok });
+    const r3 = [];
+    off.ScreenOff.onDark(r => r3.push(r));
+    await flush(); await flush();
+    assert.deepEqual(r3, [], 'setting off: nothing is asked and nobody is told');
+});
