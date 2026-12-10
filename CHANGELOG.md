@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Screensaver
+- Fix a Settings clock that stayed frozen in the top right corner over the screen saver on the TV: the page the saver fades in over stays mounted for a moment, a clock refresh in that moment showed the corner clock, and nothing hid it again
+
 ## 0.9.14-rc.3 (prerelease; WGT version 0.9.14)
 
 ### Screensaver

@@ -35,6 +35,7 @@ function setup({ homeVisible = true, inSettings = false, headerClock = true, sho
     const now = new Date('2026-12-06T22:24:00Z');
     const calls = [];
     const context = {
+        current: inSettings ? 'screensaver-settings' : 'home',
         $: (id) => nodes[id],
         fitCornerClock: () => {},
         Prefs: { get: () => prefs },
