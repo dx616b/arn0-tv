@@ -356,6 +356,7 @@
         pct: pct,
         gbPair: gbPair,
         snapshot: snapshot,
+        startService: startResourceBridge,
         actions: function () {
             return [{ label: 'System info probe: CPU / Memory / Storage', run: probe }];
         }

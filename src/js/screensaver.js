@@ -1893,6 +1893,7 @@
         var veil = $('ss-dark');
         if (veil) veil.style.opacity = '1';
         DevLog.log('Screen saver dark after ' + darkAfter().label);
+        if (window.ScreenOff) ScreenOff.onDark();
     }
 
     // Returns true when this call cleared the black screen.

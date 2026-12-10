@@ -146,13 +146,14 @@ function request(callback, customPort, force) {
     catch (e) { endpoints = endpointCandidates({}, customPort); }
     var deadline = setTimeout(function () { finish(null, 'discovery-timeout'); }, DISCOVERY_TIMEOUT_MS);
 
-    function finish(value, reason) {
+    // The third argument says which endpoint answered, so a caller can talk to the same Vetro.
+    function finish(value, reason, endpoint) {
         if (finished) return;
         finished = true;
         clearTimeout(deadline);
         clearTimeout(activeTimer);
         if (activeRequest) activeRequest.abort();
-        callback(value, reason || null);
+        callback(value, reason || null, endpoint || null);
     }
 
     function attempt(index, lastReason) {
@@ -207,7 +208,7 @@ function request(callback, customPort, force) {
                     if (value) {
                         settled = true;
                         clearTimeout(timer);
-                        finish(value, null);
+                        finish(value, null, { host: endpoint.host, port: endpoint.port });
                     } else {
                         next(prefix + 'invalid-response');
                     }

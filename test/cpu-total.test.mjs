@@ -88,6 +88,7 @@ test('local /cpu endpoint samples total CPU without triggering Vetro requests', 
         console,
         require(name) {
             if (name === './vetro-memory.js') return { request() { vetroRequests++; } };
+            if (name === './vetro-screen-off.js') return { run() { vetroRequests++; } };
             if (name === './cpu-total.js') return { createSampler: () => () => ({ ok: true, load: 0.25, coreCount: 4 }) };
             return require(name);
         }
@@ -107,4 +108,41 @@ test('local /cpu endpoint samples total CPU without triggering Vetro requests', 
             .on('error', reject);
     });
     assert.equal(foreignHost, 403);
+});
+
+test('local POST /screen-off runs the Vetro rule, answers with the reason, and refuses web pages and other methods', async t => {
+    const runs = [];
+    const source = readFileSync(new URL('../src/service/main.js', import.meta.url), 'utf8')
+        .replace('var PORT = 8123;', 'var PORT = 0;');
+    let outcome = null;
+    const context = {
+        console,
+        require(name) {
+            if (name === './vetro-memory.js') return { request() {}, normalizePort: value => (value ? Number(value) : 0) };
+            if (name === './vetro-screen-off.js') return { run(port, done) { runs.push(port); done(outcome); } };
+            if (name === './cpu-total.js') return { createSampler: () => () => ({}) };
+            return require(name);
+        }
+    };
+    vm.runInNewContext(source, context);
+    await once(context.server, 'listening');
+    t.after(() => new Promise(resolve => { context.server.close(resolve); context.server.closeAllConnections(); }));
+    const base = `http://127.0.0.1:${context.server.address().port}`;
+
+    let response = await fetch(base + '/screen-off', { method: 'POST' });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true });
+    assert.deepEqual(runs, [0], 'auto-discovery when no port is given');
+
+    outcome = 'no-rule';
+    response = await fetch(base + '/screen-off?port=9005', { method: 'POST', headers: { Origin: 'null' } });
+    assert.deepEqual(await response.json(), { ok: false, reason: 'no-rule' });
+    assert.deepEqual(runs, [0, 9005]);
+
+    const before = runs.length;
+    response = await fetch(base + '/screen-off', { method: 'POST', headers: { Origin: 'https://example.com' } });
+    assert.equal(response.status, 403, 'an ordinary web page cannot turn the screen off');
+    response = await fetch(base + '/screen-off');
+    assert.equal(response.status, 404, 'a GET is just an unknown route and never changes anything');
+    assert.equal(runs.length, before);
 });

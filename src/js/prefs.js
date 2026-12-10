@@ -64,6 +64,7 @@
                 chromeHide: '20s',      // see Screensaver.CHROME_HIDE (caption/music/legend fade)
                 renderTest: [],         // Lab: render variants to try on the TV (see Screensaver.actions)
                 keepAwake: false,       // hold the TV's own (OLED) screen saver off while ours shows pictures
+                screenOff: false,       // when the saver goes black, ask Vetro to really turn the screen off (Picture Off)
                 clock: 'fade',          // 'fade' (fades a few seconds after the text) | 'keep' (stays until dark)
                 pan: true,              // Ken Burns drift / portrait zoom
                 panSpeed: 'normal',     // 'slow' | 'normal' | 'fast' (amount is auto from image vs stage)

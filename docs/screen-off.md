@@ -1,0 +1,46 @@
+# Really turning the screen off (needs Vetro)
+
+After **Go dark after** the screen saver draws a black screen. The panel is still on, so an OLED
+still draws power. A web app cannot switch it off: `tizen.power` does not exist, and
+`webapis.systemcontrol.setPanelMute` and `webapis.remotepower` throw `NotSupportedError` on a
+consumer TV (measured on a Tizen 9 TV).
+
+What does work is Samsung's **Picture Off**: the TV's display service switches to the state
+`lcdoff`, the panel goes dark, the sound keeps playing, and any remote key wakes it. That call needs
+root. Vetro has a root agent and a Remapper action **Turn off screen** that
+runs exactly it, and a Remapper rule can be started with an **HTTP trigger**.
+
+## Set it up
+
+1. In Vetro, open the **Remapper** and add a rule:
+   - Trigger: **HTTP**, value `arn0-screen-off`
+   - Action: **Turn off screen**
+2. In Arn0+, **Settings → Screen saver → Turn the screen off when it goes black (needs Vetro)** → **On**.
+3. To try it without waiting: **Settings → Advanced → Lab → Screen off via Vetro: test now**. The
+   screen goes off; press a key to wake it.
+
+## What it sends
+
+The saver asks Arn0+'s own background service (`127.0.0.1:8123`), which finds Vetro the way the
+Vetro RAM readings do and sends one request: `POST /remap/run` with
+`{"type":"http","value":"arn0-screen-off"}`. Vetro runs the rule the user made. No command, no key and
+no root call is sent by Arn0+, and an ordinary web page cannot reach the route (the same loopback and
+origin checks as the other service routes).
+
+Every answer is written to the Lab log as `Screen off via Vetro: …`:
+
+| Log text | Meaning |
+| --- | --- |
+| `ok, the rule ran` | Vetro ran the rule |
+| `Vetro has no rule for it` | Vetro answered but has no rule with HTTP trigger `arn0-screen-off` |
+| `Vetro did not answer in time` | Vetro's root agent is not answering (the request gives up after 5 s) |
+| `could not reach Vetro` / `Vetro was not found` | Vetro is not running, or on another port (set Vetro's custom port on the Resource details page) |
+| `the Arn0+ background service is not running` | the packaged service did not start |
+
+## Limits
+
+- It happens once, when the saver goes black. Closing the saver by any other means leaves the TV as
+  it is; the next remote key wakes it.
+- It is off by default and does nothing without Vetro.
+- The first key press after Picture Off wakes the TV. Whether that same key also reaches Arn0+ and
+  wakes the saver depends on the TV; the Lab log shows what happened.
