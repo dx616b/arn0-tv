@@ -84,6 +84,7 @@
     var HELD_LEG_MS = 90 * 1000;    // one leg of the drift when a single photo is held
     var FADE_MS = 2000;             // crossfade, also set as the default in the stylesheet
     var CLOCK_FADE_MS = 900;
+    var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
     var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
     var POLL_MS = 1000;
@@ -497,6 +498,59 @@
     var photoUrls = PhotoUtil.photoUrls;
     var orientedSize = PhotoUtil.orientedSize;
 
+    // Wait until the TV has decoded the picture. Without it a big layer becomes visible and starts
+    // to drift while its tiles are still being drawn, which shows as moving squares and lines.
+    function whenDecoded(img, done) {
+        var called = false;
+        function go() {
+            if (called) return;
+            called = true;
+            clearTimeout(timer);
+            done();
+        }
+        var timer = setTimeout(go, DECODE_MAX_MS);
+        if (img && typeof img.decode === 'function') {
+            try {
+                img.decode().then(go, go);
+                return;
+            } catch (e) { /* fall through to showing it now */ }
+        }
+        go();
+    }
+
+    // The hidden layer keeps its drift animation and its decoded picture until they are dropped,
+    // which costs memory and compositor work on a 2 GB TV for nothing.
+    function releaseHidden(layer) {
+        clearTimeout(layer._release);
+        layer._release = setTimeout(function () {
+            layer._release = 0;
+            if (!open || layers[front] === layer) return;
+            var sharp = sharpEl(layer);
+            layer.style.transition = 'none';
+            layer.style.transform = layer.classList.contains('contain') ? 'none' : 'translate3d(0,0,0)';
+            if (sharp) {
+                sharp.style.transition = 'none';
+                sharp.style.transform = 'translate3d(0,0,0)';
+            }
+            layer._leg = null;
+            layer._frozen = null;
+            var imgEl = layer.querySelector('.ss-photo-img');
+            if (imgEl) imgEl.removeAttribute('src');
+            var blurImgs = layer.querySelectorAll('.ss-photo-blur');
+            var bi;
+            for (bi = 0; bi < blurImgs.length; bi++) {
+                blurImgs[bi].onerror = null;
+                blurImgs[bi].removeAttribute('src');
+            }
+        }, FADE_MS + 200);
+    }
+
+    // File type for the Lab log. Some hosts keep the extension in the query string.
+    function photoKind(url) {
+        var m = String(url || '').match(/\.(jpe?g|png|webp|avif|gif|bmp|heic)(?=$|[?&#])/i);
+        return m ? m[1].toLowerCase() : 'image';
+    }
+
     function showPhoto(w) {
         var token = ++photoToken;
         if (!w) {
@@ -528,11 +582,15 @@
             failStreak = 0;
             var back = layers[1 - front];
             var old = layers[front];
+            clearTimeout(back._release);
+            back._release = 0;
             var imgEl = back.querySelector('.ss-photo-img');
             var blurImgs = back.querySelectorAll('.ss-photo-blur');
             // Portrait = taller than wide after EXIF orientation. Full stage height + side
             // pillars (blur fill when On) + focus zoom. Landscape: cover + pan.
             var portrait = !!(ow && oh && oh > ow);
+            DevLog.log('Screen saver photo: ' + ow + 'x' + oh + (portrait ? ' portrait ' : ' landscape ') +
+                photoKind(url) + ' ' + (w.source || 'local') + ' (~' + Math.round(ow * oh * 4 / 1048576) + ' MB decoded)');
             var contain = portrait;
             var wantBlur = contain && blurOn();
             back._drift = computeDrift(ow, oh, portrait);
@@ -583,17 +641,18 @@
             }
             instantFirst = false;
             old.style.opacity = '0';
+            releaseHidden(old);
         };
         // EXIF re-measure is a second full decode — only needed for Immich / local pins.
         var needOrient = !w.remote || w.source === 'immich';
         var img = new Image();
         img.onload = function () {
             if (!needOrient) {
-                swap(urls[ui], img.naturalWidth, img.naturalHeight);
+                whenDecoded(img, function () { swap(urls[ui], img.naturalWidth, img.naturalHeight); });
                 return;
             }
             orientedSize(urls[ui], img, function (ow, oh) {
-                swap(urls[ui], ow, oh);
+                whenDecoded(img, function () { swap(urls[ui], ow, oh); });
             });
         };
         img.onerror = function () {
@@ -611,10 +670,10 @@
         img.src = urls[0];
         if (img.complete && img.naturalWidth) {
             if (!needOrient) {
-                swap(urls[0], img.naturalWidth, img.naturalHeight);
+                whenDecoded(img, function () { swap(urls[0], img.naturalWidth, img.naturalHeight); });
             } else {
                 orientedSize(urls[0], img, function (ow, oh) {
-                    swap(urls[0], ow, oh);
+                    whenDecoded(img, function () { swap(urls[0], ow, oh); });
                 });
             }
         }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Screensaver
+- Decode each screen saver photo before it is shown and starts moving, and release the hidden layer (its drift animation and decoded picture) once it has faded out, to reduce the moving squares and lines some photos showed on the TV when the picture changed
+- Log each screen saver photo's size, orientation, file type and source to the Lab log, so a photo that shows artefacts can be identified
+
 ## 0.9.14-rc.2 (prerelease; WGT version 0.9.14)
 
 ### Screensaver
