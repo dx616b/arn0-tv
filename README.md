@@ -131,7 +131,7 @@ npm run check          # lint + unit tests (same as CI)
 `DEV_LOG_HOST` if needed. Arrow keys + Enter; Esc = Back.
 
 Every push to `main` builds a WGT. Normal versions also update the rolling prerelease;
-RC versions wait for an explicit tag. Tags such as `v0.9.13-rc.1` publish an opt-in prerelease
+RC versions wait for an explicit tag. Tags such as `v0.9.14-rc.1` publish an opt-in prerelease
 without replacing stable; normal `v*` tags publish stable versioned WGTs.
 
 ## Thanks
