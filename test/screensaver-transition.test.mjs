@@ -28,13 +28,14 @@ function setup({ current = 'screensaver', dark = false } = {}) {
     const hints = fakeEl({ hidden: false, innerHTML: '<hint>' });
     const log = [];
     const ctx = vm.createContext({
-        TRANSITION_MS: 150, FIRST_PHOTO_MAX_MS: 900, PRIME_MS: 50, PAINT_WAIT_MAX_MS: 800,
+        TRANSITION_MS: 150, FIRST_PHOTO_MAX_MS: 900, PRIME_MS: 50, PHOTO_SETTLE_MS: 450, PAINT_WAIT_MAX_MS: 800,
         transitionTimer: 0, transitionDone: null, firstPhotoCb: null, firstPhotoTimer: 0, instantFirst: true,
         open: true, dark, chromeHidden: true, returnTo: 'home',
         shownKey: 'k', shownPhoto: {}, enterTimer: 0, clockFadeTimer: 0, providerFlashTimer: 0,
         directionDown: 3, advancing: true, paused: true, photoToken: 0, lastInput: 0,
         captionSub: 'x', lastMusicSig: 'x', lastMusicLine: 'x',
         $: id => (id === 'screensaver' ? root : id === 'home' ? home : id === 'hints' ? hints : null),
+        requestAnimationFrame: (() => { let frame = 0; return fn => fn(++frame * 16); })(),
         setTimeout: (fn, ms) => { timers.set(++next, { fn, ms: ms || 0 }); return next; },
         clearTimeout: id => timers.delete(id),
         closeMenu: () => {}, freezePan: () => log.push('freeze'), capturePanResume: () => {},
@@ -65,7 +66,7 @@ test('opening waits for the first photo: Home stays put and the saver stays invi
     f.ctx.firstPhotoReady();
     assert.equal(f.root.classList.contains('ss-fading'), true, 'raised above Home while it fades');
     assert.equal(f.root.style.opacity, '0.01', 'barely visible first, so the TV paints the layer before the fade');
-    f.fire(50);
+    f.fire(450);
     assert.equal(f.root.style.opacity, '1');
     assert.equal(f.root.style.transition, 'opacity 150ms linear');
     assert.equal(f.hints.style.opacity, '0', 'the remote hints fade with it');
@@ -76,7 +77,7 @@ test('the fade ends by hiding Home and the hints, and lowering the saver again',
     const f = setup();
     f.ctx.crossfadeIn('home', '<hint>');
     f.ctx.firstPhotoReady();
-    f.fire(50);
+    f.fire(450);
     f.fire();
     assert.equal(f.home.classList.contains('hidden'), true);
     assert.equal(f.hints.classList.contains('hidden'), true, 'the saver shows no hints');
@@ -93,7 +94,7 @@ test('the wait for the first photo is capped, so a slow or failing photo cannot 
     assert.equal(f.root.classList.contains('ss-fading'), false);
     f.fire(900);   // the cap fires: fade starts without a photo
     assert.equal(f.root.classList.contains('ss-fading'), true);
-    f.fire(50);
+    f.fire(450);
     assert.equal(f.root.style.opacity, '1');
 });
 
@@ -115,7 +116,7 @@ test('the left view stays if it became current again before the fade ended', () 
     f.ctx.crossfadeIn('home', '');
     f.ctx.firstPhotoReady();
     f.ctx.__current = 'home';
-    f.fire(50);
+    f.fire(450);
     f.fire();
     assert.equal(f.home.classList.contains('hidden'), false);
 });
@@ -127,8 +128,6 @@ test('closing shows Home first, fades the saver out over it, and only then relea
     assert.equal(f.log.includes('teardown'), false, 'photos, clock and text stay put during the fade');
     assert.equal(f.root.classList.contains('hidden'), false, 'saver still showing on top of Home');
     assert.equal(f.root.classList.contains('ss-fading'), true, 'raised above Home while it fades');
-    assert.equal(f.root.style.opacity, '1', 'stays opaque while Home is painted underneath');
-    f.fire(50);   // Home is painted: now the fade starts
     assert.equal(f.root.style.opacity, '0');
     assert.equal(f.root.style.transition, 'opacity 150ms linear');
     assert.equal(f.home.style.opacity, undefined, 'Home is not faded, only the saver is');

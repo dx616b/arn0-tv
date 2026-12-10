@@ -97,6 +97,7 @@
     var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
     var FIRST_PHOTO_MAX_MS = 900;
     var PRIME_MS = 50;              // fallback wait for a paint when requestAnimationFrame is missing
+    var PHOTO_SETTLE_MS = 450;      // the opening fade starts this long after the photo layer is first shown (see crossfadeIn)
     var PAINT_WAIT_MAX_MS = 800;   // the opening fade waits this long at most for the first photo
     var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
@@ -1711,13 +1712,22 @@
             // picture layer before the fade, not during it.
             root.classList.add('ss-fading');
             root.style.opacity = '0.01';
+            var primedAt = Date.now();
             transitionTimer = setTimeout(settleTransition, PAINT_WAIT_MAX_MS);
-            afterPaint(function () {
+            function startFade() {
                 if (!open || transitionDone !== finish) return;
                 clearTimeout(transitionTimer);
                 fadeEl(root, 0.01, 1);
                 if (hints) fadeEl(hints, 1, 0);
                 transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
+            }
+            afterPaint(function () {
+                // Painted frames are not enough: the TV puts a big photo on screen a few hundred
+                // milliseconds after its layer is first shown, and fading before that showed the
+                // saver's black background with the clock and text, then the photo.
+                var wait = PHOTO_SETTLE_MS - (Date.now() - primedAt);
+                if (wait > 0) setTimeout(startFade, wait);
+                else startFade();
             });
         });
     }
