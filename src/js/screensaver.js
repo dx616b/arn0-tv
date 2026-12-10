@@ -85,37 +85,18 @@
     var HELD_LEG_MS = 90 * 1000;    // one leg of the drift when a single photo is held
     var FADE_MS = 2000;             // crossfade, also set as the default in the stylesheet
     var CLOCK_FADE_MS = 900;
-    // Lab (Settings -> Advanced -> Lab): switches for finding which rendering feature makes a given
-    // TV draw moving squares or lines. Each one only changes CSS (see `#screensaver.rt-*`).
+    // Lab (Settings -> Advanced -> Lab): a switch for a TV that has trouble with the canvas.
     var RENDER_TEST = [
-        ['no-backface', 'no backface-visibility'],
-        ['no-willchange', 'no will-change layers'],
-        ['no-orient', 'ignore EXIF orientation'],
-        ['no-overscan', 'no overscan margin (landscape)'],
-        ['no-fade', 'portrait: hard cut, no fade'],
-        ['pixel-steps', 'drift in whole pixels (timer)'],
-        ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
-        ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
-        ['old-drift', 'picture movement the original way (smooth CSS drift on the plain picture)'],
-        ['hard-edges', 'portrait: hard side edges (the default blends them into the blurred fill)'],
-        ['canvas-off', 'plain picture instead of the canvas (use this if the canvas gives problems)'],
-        ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
-        ['canvas-3x', 'canvas at three times the resolution (heavy)'],
-        ['canvas-soft', 'canvas, very slightly softened (uses 2x)']
+        ['canvas-off', 'plain picture instead of the canvas (use this if the canvas gives problems)']
     ];
-    var SLOW_DRAW_MS = 400;         // a canvas draw slower than this drops to a lighter mode
-    var EDGE_FEATHER_PX = 4;       // portrait canvas: width of the soft left / right edge, in canvas pixels per zoom
-    var canvasFeather = true;       // a hard edge zooming past whole pixels ticks; a soft one blends with the fill
-    var canvasSoft = false;         // a very light blur while drawing, to even out sharp / soft pulsing
-    var canvasScale = 1;            // backing-store size relative to CSS pixels; 2 = supersampled
+    var SLOW_DRAW_MS = 400;         // a canvas draw slower than this switches to the plain picture
+    var EDGE_FEATHER_PX = 4;        // portrait canvas: the left / right edge fades over this many pixels, because a hard edge zooming past whole pixels ticks
     // Photos drift in a large tiled layer that shows moving lines on the TV, whatever the photo's
     // size, so they are drawn on a canvas (portrait ones at the size of their largest zoom).
     var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
-    var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
-    var STEP_MAX_MS = 1000;         // ...and the longest it waits between looks
     var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
     var FIRST_PHOTO_MAX_MS = 900;
-    var PRIME_MS = 50;
+    var PRIME_MS = 50;              // fallback wait for a paint when requestAnimationFrame is missing
     var PAINT_WAIT_MAX_MS = 800;   // the opening fade waits this long at most for the first photo
     var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
@@ -319,13 +300,10 @@
         } else {
             cv.style.left = cv.style.top = cv.style.width = cv.style.height = '';
         }
-        // A larger backing store is only drawn at higher resolution (the element is sized in CSS);
-        // the TV then averages several texels per pixel, which softens the sharp / soft pulsing of
-        // fine detail as the picture moves by fractions of a pixel.
         // A portrait photo is zoomed by the drift (up to drift.zoom), so its bitmap is drawn at that
         // size (as far as the photo has pixels): the TV then only ever shrinks it. Drawn at 1x and
         // stretched, the picture and its edges looked scaled.
-        var factor = canvasScale;
+        var factor = 1;
         if (contain) {
             var zoomMax = (layer._drift && layer._drift.zoom) || 1;
             factor = Math.max(factor, Math.min(zoomMax, 1 / scale));
@@ -335,30 +313,26 @@
         var g = cv.getContext('2d');
         if (!g) throw new Error('no 2d context');
         g.imageSmoothingQuality = 'high';
-        // About half a CSS pixel of blur, in canvas pixels.
-        if (canvasSoft) g.filter = 'blur(' + (0.5 * factor) + 'px)';
-        if (contain) {
-            g.drawImage(img, 0, 0, cv.width, cv.height);
-            if (canvasFeather) {
-                // Fade the left and right edges to transparent so they blend into the blurred fill.
-                var fw = Math.min(cv.width / 4, EDGE_FEATHER_PX * factor);
-                g.filter = 'none';
-                g.globalCompositeOperation = 'destination-out';
-                var lg = g.createLinearGradient(0, 0, fw, 0);
-                lg.addColorStop(0, 'rgba(0,0,0,1)');
-                lg.addColorStop(1, 'rgba(0,0,0,0)');
-                g.fillStyle = lg;
-                g.fillRect(0, 0, fw, cv.height);
-                var rg = g.createLinearGradient(cv.width, 0, cv.width - fw, 0);
-                rg.addColorStop(0, 'rgba(0,0,0,1)');
-                rg.addColorStop(1, 'rgba(0,0,0,0)');
-                g.fillStyle = rg;
-                g.fillRect(cv.width - fw, 0, fw, cv.height);
-                g.globalCompositeOperation = 'source-over';
-            }
+        if (!contain) {
+            g.drawImage(img, (cv.width - dw * factor) / 2, (cv.height - dh * factor) / 2,
+                dw * factor, dh * factor);
+            return;
         }
-        else g.drawImage(img, (cv.width - dw * factor) / 2, (cv.height - dh * factor) / 2,
-            dw * factor, dh * factor);
+        g.drawImage(img, 0, 0, cv.width, cv.height);
+        // Fade the left and right edges to transparent so they blend into the blurred fill.
+        var fw = Math.min(cv.width / 4, EDGE_FEATHER_PX * factor);
+        g.globalCompositeOperation = 'destination-out';
+        var lg = g.createLinearGradient(0, 0, fw, 0);
+        lg.addColorStop(0, 'rgba(0,0,0,1)');
+        lg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = lg;
+        g.fillRect(0, 0, fw, cv.height);
+        var rg = g.createLinearGradient(cv.width, 0, cv.width - fw, 0);
+        rg.addColorStop(0, 'rgba(0,0,0,1)');
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = rg;
+        g.fillRect(cv.width - fw, 0, fw, cv.height);
+        g.globalCompositeOperation = 'source-over';
     }
 
     // The canvas is an optimisation of how the photo is drawn, never a requirement: if a TV cannot
@@ -377,55 +351,7 @@
     }
 
     // Writes a pose with no transition. Landscape moves the layer, portrait moves the sharp img.
-    // Whole-pixel drift (Lab render test). A CSS transition between two whole-pixel poses still
-    // lands on a fractional pixel every frame, and on some TVs a big tiled layer at a fractional
-    // position shows tile seams as moving lines. Here a timer writes only whole-pixel poses.
-    function oldDrift() {
-        return renderTestOn().indexOf('old-drift') >= 0;
-    }
-
-    function stepPanOn() {
-        return !oldDrift() && renderTestOn().indexOf('pixel-steps') >= 0;
-    }
-
-    function stopStep(layer) {
-        if (layer && layer._step) {
-            clearTimeout(layer._step);
-            layer._step = 0;
-        }
-    }
-
-    // How long until the pose next changes by a whole pixel, so each step lands when it is due
-    // instead of on the next tick of a fixed timer (which made the rhythm uneven).
-    function nextStepDelay(layer, leg, now) {
-        var current = pose(layer, legU(leg, now));
-        for (var d = STEP_SCAN_MS; d < STEP_MAX_MS; d += STEP_SCAN_MS) {
-            if (pose(layer, legU(leg, now + d)) !== current) return d;
-        }
-        return STEP_MAX_MS;
-    }
-
-    function stepLeg(layer, el) {
-        stopStep(layer);
-        var last = '';
-        function stepTick() {
-            layer._step = 0;
-            var leg = layer._leg;
-            if (!leg || !open) return;
-            var now = Date.now();
-            var t = pose(layer, legU(leg, now));
-            if (t !== last) {
-                last = t;
-                el.style.transform = t;
-            }
-            if (now >= leg.start + leg.dur) return;
-            layer._step = setTimeout(stepTick, nextStepDelay(layer, leg, now));
-        }
-        stepTick();
-    }
-
     function applyPose(layer, u) {
-        stopStep(layer);
         var sharp = sharpEl(layer);
         layer.style.transition = 'none';
         if (layer.classList.contains('contain')) {
@@ -481,7 +407,6 @@
         if (!panOn() || paused) {
             nextPanAt = 0;
             var layer0 = layers[front];
-            stopStep(layer0);
             var sharp0 = sharpEl(layer0);
             layer0.style.transition = 'opacity ' + FADE_MS + 'ms linear';
             layer0.style.transform = layer0.classList.contains('contain') ? 'none' : 'translate3d(0,0,0)';
@@ -601,20 +526,6 @@
         nextPanAt = now + flip;
         var anim = Math.max(800, animMs != null ? animMs : flip);
         layer._leg = { from: fromU, to: panSign, start: now, dur: anim };
-        stopStep(layer);
-        if (stepPanOn()) {
-            var mover = contain ? sharp : layer;
-            if (mover) {
-                // Same layers as below, but the position is written by a timer in whole pixels.
-                layer.style.transition = contain ? 'opacity ' + FADE_MS + 'ms linear' : 'none';
-                if (contain) layer.style.transform = 'none';
-                mover.style.transition = 'none';
-                mover.style.transform = pose(layer, fromU);
-                stepLeg(layer, mover);
-                syncClockDrift({ fromU: fromU, toU: panSign, animMs: anim });
-                return;
-            }
-        }
         // Opacity and transform on separate transitions — combining them on Tizen caused scan lines.
         if (contain) {
             layer.style.transition = 'opacity ' + FADE_MS + 'ms linear';
@@ -687,10 +598,6 @@
     // Wait until the TV has decoded the picture. Without it a big layer becomes visible and starts
     // to drift while its tiles are still being drawn, which shows as moving squares and lines.
     function whenDecoded(img, done) {
-        if (renderTestOn().indexOf('old-photos') >= 0) {
-            done();
-            return;
-        }
         var called = false;
         function go() {
             if (called) return;
@@ -711,7 +618,6 @@
     // The hidden layer keeps its drift animation and its decoded picture until they are dropped,
     // which costs memory and compositor work on a 2 GB TV for nothing.
     function releaseHidden(layer) {
-        if (renderTestOn().indexOf('old-photos') >= 0) return;
         clearTimeout(layer._release);
         layer._release = setTimeout(function () {
             layer._release = 0;
@@ -723,7 +629,6 @@
                 sharp.style.transition = 'none';
                 sharp.style.transform = 'translate3d(0,0,0)';
             }
-            stopStep(layer);
             layer._leg = null;
             layer._frozen = null;
             releaseCanvas(layer);
@@ -759,11 +664,7 @@
         var on = renderTestOn();
         // The canvas is the default: it has no tile edges, so the picture can drift smoothly without
         // the moving lines a tiled <img> layer shows on some TVs, and it is the same picture quality.
-        var plain = on.indexOf('canvas-off') >= 0 || on.indexOf('old-drift') >= 0 || on.indexOf('old-photos') >= 0;
-        canvasSoft = !plain && on.indexOf('canvas-soft') >= 0;
-        canvasScale = plain ? 1 : (on.indexOf('canvas-3x') >= 0 ? 3 : (on.indexOf('canvas-2x') >= 0 || canvasSoft ? 2 : 1));
-        canvasMode = !plain;
-        canvasFeather = on.indexOf('hard-edges') < 0;
+        canvasMode = on.indexOf('canvas-off') < 0;
         on.forEach(function (flag) { root.classList.add('rt-' + flag); });
         if (on.length) DevLog.log('Screen saver render test: ' + on.join(', '));
     }
@@ -872,19 +773,8 @@
                     var drawn = photoCanvas(back);
                     var took = Date.now() - drawStart;
                     DevLog.log('Screen saver canvas: ' + drawn.width + 'x' + drawn.height + ' drawn in ' + took + ' ms');
-                    // Too slow for this TV: drop to a lighter mode for the following photos.
-                    if (took > SLOW_DRAW_MS) {
-                        // Lose the cheapest-to-lose first: the softening, then resolution, then the canvas.
-                        if (canvasSoft) {
-                            canvasSoft = false;
-                            DevLog.log('Screen saver canvas: slow (' + took + ' ms), dropping the softening');
-                        } else if (canvasScale > 1) {
-                            canvasScale = canvasScale > 2 ? 2 : 1;
-                            DevLog.log('Screen saver canvas: slow (' + took + ' ms), dropping to ' + canvasScale + 'x');
-                        } else {
-                            canvasFallback('slow (' + took + ' ms)');
-                        }
-                    }
+                    // Too slow for this TV: use the plain picture for the following photos.
+                    if (took > SLOW_DRAW_MS) canvasFallback('slow (' + took + ' ms)');
                 }
             }
             if (!viaCanvas) {
@@ -1737,10 +1627,6 @@
     // blocks the TV for 200-300 ms of native layout and paint; a fade started before that finishes
     // just jumps. Without requestAnimationFrame it falls back to a short timer.
     function afterPaint(cb) {
-        if (renderTestOn().indexOf('old-fade') >= 0) {
-            cb();
-            return;
-        }
         if (typeof requestAnimationFrame !== 'function') {
             setTimeout(cb, PRIME_MS);
             return;
@@ -1778,11 +1664,6 @@
     function afterFirstPhoto(cb) {
         clearTimeout(firstPhotoTimer);
         firstPhotoCb = cb;
-        if (renderTestOn().indexOf('old-fade') >= 0) {
-            firstPhotoTimer = 0;
-            firstPhotoReady();
-            return;
-        }
         firstPhotoTimer = setTimeout(firstPhotoReady, FIRST_PHOTO_MAX_MS);
     }
 
@@ -1825,13 +1706,6 @@
         transitionDone = finish;
         afterFirstPhoto(function () {
             if (!open || transitionDone !== finish) return;
-            if (renderTestOn().indexOf('old-fade') >= 0) {
-                root.classList.add('ss-fading');
-                fadeEl(root, 0, 1);
-                if (hints) fadeEl(hints, 1, 0);
-                transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
-                return;
-            }
             // Raised and barely visible for a moment first, so the TV paints and uploads the big
             // picture layer before the fade, not during it.
             root.classList.add('ss-fading');
@@ -2150,10 +2024,6 @@
 
     // Clock, chrome classes and the photo layers go back to rest. The images are dropped because
     // full-screen textures are costly on a 2 GB device; this waits for the closing fade.
-    function stagedMs(ms) {
-        return renderTestOn().indexOf('old-fade') >= 0 ? 0 : ms;
-    }
-
     function teardownVisuals() {
         clockHome();
         var root = $('screensaver');
@@ -2170,7 +2040,6 @@
             l.style.backgroundImage = '';
             l.classList.remove('contain', 'portrait', 'landscape', 'no-blur', 'ss-canvas');
             l._drift = null;
-            stopStep(l);
             l._leg = null;
             l._frozen = null;
             // Freeing the textures is slow on the TV (a 200 ms stall right after the fade), so each
@@ -2189,8 +2058,8 @@
                         blurImgs[bi].onerror = null;
                         blurImgs[bi].removeAttribute('src');
                     }
-                }, stagedMs(60));
-            }, stagedMs(60 + li * 120));
+                }, 60);
+            }, 60 + li * 120);
         });
     }
 

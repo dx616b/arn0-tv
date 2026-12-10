@@ -20,7 +20,7 @@ function fakeEl(extra = {}) {
     };
 }
 
-function setup({ current = 'screensaver', dark = false, oldFade = false } = {}) {
+function setup({ current = 'screensaver', dark = false } = {}) {
     const timers = new Map();
     let next = 0;
     const root = fakeEl({ hidden: true });
@@ -28,7 +28,6 @@ function setup({ current = 'screensaver', dark = false, oldFade = false } = {}) 
     const hints = fakeEl({ hidden: false, innerHTML: '<hint>' });
     const log = [];
     const ctx = vm.createContext({
-        renderTestOn: () => (oldFade ? ['old-fade'] : []),
         TRANSITION_MS: 150, FIRST_PHOTO_MAX_MS: 900, PRIME_MS: 50, PAINT_WAIT_MAX_MS: 800,
         transitionTimer: 0, transitionDone: null, firstPhotoCb: null, firstPhotoTimer: 0, instantFirst: true,
         open: true, dark, chromeHidden: true, returnTo: 'home',
@@ -179,22 +178,4 @@ test('while fading the saver is raised above Home\'s own levels, but stays below
 test('the crossfade is quick: 150 ms in the real source', () => {
     assert.match(source, /var TRANSITION_MS = 150;/);
     assert.match(source, /var FIRST_PHOTO_MAX_MS = 900;/);
-});
-
-test('the Lab switch "old-fade" starts both fades at once, without waiting for the first photo or the paint', () => {
-    const f = setup({ oldFade: true });
-    f.ctx.crossfadeIn('home', '<hint>');
-    f.ctx.firstPhotoReady();
-    assert.equal(f.root.style.opacity, '1', 'fading straight away');
-    assert.equal(f.root.style.transition, 'opacity 150ms linear');
-    f.fire();
-    const g = setup({ oldFade: true });
-    g.ctx.close();
-    assert.equal(g.root.style.opacity, '0', 'closing fade starts at once');
-    assert.equal(g.root.style.transition, 'opacity 150ms linear');
-});
-
-test('without the switch, afterPaint waits for quick frames; the switch is documented in the source', () => {
-    assert.match(source, /\['old-fade', 'Home \/ saver fade the original way/);
-    assert.match(source, /function stagedMs\(ms\) \{\s*return renderTestOn\(\)\.indexOf\('old-fade'\) >= 0 \? 0 : ms;/);
 });

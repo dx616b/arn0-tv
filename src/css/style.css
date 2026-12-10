@@ -3052,25 +3052,8 @@ html.preview, html.preview body {
     line-height: 36px;
 }
 
-/* Lab render test (Settings → Advanced → Lab): each switch removes one rendering feature so a TV
-   that draws moving squares or lines can show which one is responsible. Off unless switched on. */
-#screensaver.rt-no-backface .ss-photo,
-#screensaver.rt-no-backface .ss-photo-img { backface-visibility: visible; }
-#screensaver.rt-no-willchange .ss-photo,
-#screensaver.rt-no-willchange .ss-photo.contain,
-#screensaver.rt-no-willchange .ss-photo-img { will-change: auto; }
-#screensaver.rt-no-orient .ss-photo-img,
-#screensaver.rt-no-orient .ss-photo-blur { image-orientation: none; }
-#screensaver.rt-no-overscan .ss-photo:not(.contain) {
-    top: 0 !important;
-    left: 0 !important;
-    width: 1920px !important;
-    height: 1080px !important;
-}
-#screensaver.rt-no-fade .ss-photo.contain { transition: none !important; }
-
-/* Canvas mode (Lab render test): the photo is drawn on a canvas, which the TV composites as one
-   texture instead of tiles. The <img> stays unused. */
+/* Canvas mode: the photo is drawn on a canvas, which the TV composites as one texture instead of
+   tiles, and the <img> stays unused. A layer gets .ss-canvas when it is drawn that way. */
 .ss-photo-canvas {
     display: none;
     position: absolute;
