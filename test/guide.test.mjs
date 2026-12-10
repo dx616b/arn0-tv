@@ -17,7 +17,7 @@ function fakeEl(tag, cls, text) {
     return e;
 }
 
-function setup({ fresh = true, stored = null } = {}) {
+function setup({ stored = null } = {}) {
     const listeners = {};
     const timeouts = new Map();
     let nextId = 0;
@@ -42,7 +42,7 @@ function setup({ fresh = true, stored = null } = {}) {
             current: () => state.view, show: name => { state.view = name; },
             menu: (title, options) => { state.menu = { title, options }; state.view = 'menu'; }
         },
-        Prefs: { get: () => prefs, isFresh: () => fresh },
+        Prefs: { get: () => prefs },
         Home: {
             isRearranging: () => state.rearranging, tvMode: () => false,
             shelfMode: () => state.shelf, setShelfMode: m => { state.shelf = m; }
@@ -88,21 +88,17 @@ test('every step has a way to finish and ids are unique', () => {
     for (const s of Guide.steps) assert.ok(s.info || s.watch || s.done, s.id);
 });
 
-test('auto-starts on a fresh install only, and resumes or stays off from saved progress', () => {
-    const fresh = setup({ fresh: true });
-    fresh.Guide.maybeStart();
-    assert.equal(fresh.Guide.isActive(), true);
-    assert.match(stepText(fresh), /Welcome to Arn0\+/);
+test('starts once for everyone, and resumes or stays off from saved progress', () => {
+    const first = setup();
+    first.Guide.maybeStart();
+    assert.equal(first.Guide.isActive(), true, 'no saved state: new and existing users alike');
+    assert.match(stepText(first), /Welcome to Arn0\+/);
 
-    const existing = setup({ fresh: false });
-    existing.Guide.maybeStart();
-    assert.equal(existing.Guide.isActive(), false);
-
-    const done = setup({ fresh: true, stored: { done: true } });
+    const done = setup({ stored: { done: true } });
     done.Guide.maybeStart();
-    assert.equal(done.Guide.isActive(), false);
+    assert.equal(done.Guide.isActive(), false, 'never shown again once finished or ended');
 
-    const resume = setup({ fresh: false, stored: { step: 3 } });
+    const resume = setup({ stored: { step: 3 } });
     resume.Guide.maybeStart();
     assert.equal(resume.Guide.isActive(), true);
     assert.match(stepText(resume), /Step 4 of/);
@@ -407,6 +403,19 @@ test('no menu opens on top of another menu, and other keys cancel a pending hold
     f.key(40);
     f.fireTimers();
     assert.equal(f.state.menu, undefined);
+});
+
+test('OK belongs to an open menu: on an info step it picks the menu option instead of continuing', () => {
+    const f = setup();
+    f.Guide.start(0);
+    f.key(10009);
+    f.fireTimers();
+    assert.equal(f.state.view, 'menu');
+    const ok = f.key(13);
+    assert.equal(ok.stopped, false, 'the tour leaves OK to the menu');
+    assert.match(stepText(f), /Welcome/, 'and does not advance');
+    f.state.menu.options[1].run();
+    assert.equal(f.Guide.isActive(), false, 'End tour works from the welcome step');
 });
 
 test('colour keys still work on remotes that have them', () => {

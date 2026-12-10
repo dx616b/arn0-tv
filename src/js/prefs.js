@@ -303,18 +303,11 @@
         return prefs;
     }
 
-    // Read before load()/save() can write anything: true only for a brand-new install.
-    var fresh = (function () {
-        try { return localStorage.getItem(KEY) === null; } catch (e) { return false; }
-    })();
-    var saveListeners = [];
-
     var prefs = load();
 
     function save() {
         try {
             localStorage.setItem(KEY, JSON.stringify(prefs));
-            saveListeners.forEach(function (fn) { fn(); });
             return true;
         } catch (e) {
             DevLog.log('Could not save settings: ' + DevLog.errorText(e));
@@ -343,8 +336,6 @@
 
     window.Prefs = {
         get: function () { return prefs; },
-        isFresh: function () { return fresh; },
-        onSave: function (fn) { saveListeners.push(fn); },
         save: save,
         reset: reset
     };

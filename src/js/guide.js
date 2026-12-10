@@ -3,8 +3,9 @@
  * A step finishes when the matching thing really happens (a view opens, a tile is placed, a
  * pref changes), checked from key events and a slow poll, so no other module needs hooks.
  *
- * Starts once on a fresh install; progress is kept in its own key so an interrupted tour
- * resumes. Replay from Settings → How Arn0+ works. Red ends the tour, Green skips a step.
+ * Shown once to everyone, on the first launch after it is installed or updated. Progress is
+ * kept in its own key so an interrupted tour resumes. Replay from Settings → How Arn0+ works.
+ * Hold Back for skip / end options.
  */
 (function () {
     'use strict';
@@ -435,7 +436,8 @@
             backTimer = null;
         }
         var step = current();
-        if (step.info && k === UI.KEY.ENTER) {
+        // A menu on top (the tour's own options) owns OK; only a bare info step continues on it.
+        if (step.info && k === UI.KEY.ENTER && view() !== 'menu') {
             consume(e);
             if (!e.repeat && !completing) advance();
             return;
@@ -467,7 +469,7 @@
         var saved = read();
         if (saved && saved.done) return;
         if (saved && typeof saved.step === 'number') { start(saved.step); return; }
-        if (window.Prefs && Prefs.isFresh && Prefs.isFresh()) start(0);
+        start(0);
     }
 
     function init() {
