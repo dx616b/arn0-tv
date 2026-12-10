@@ -1693,7 +1693,10 @@
         function finish() {
             root.classList.remove('ss-fading');
             clearFade(root);
-            if (UI.current() !== leaving) under.classList.add('hidden');
+            if (UI.current() !== leaving) {
+                under.classList.add('hidden');
+                if (window.UI && UI.updateCornerClock) UI.updateCornerClock();
+            }
             if (hints) {
                 clearFade(hints);
                 if (UI.current() === 'screensaver') {

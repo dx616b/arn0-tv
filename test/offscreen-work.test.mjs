@@ -14,14 +14,17 @@ function functionSource(source, name) {
 }
 
 test('Home clock skips hidden Home layout work but updates the Settings clock', () => {
+    const hiddenCalls = [];
     const hidden = vm.createContext({
         $: () => ({ classList: { contains: () => true } }),
-        UI: { isVisible: () => false, updateCornerClock: () => assert.fail('hidden view should not update corner clock') },
+        // Only the cheap re-check that keeps the corner clock hidden, with no time to render
+        UI: { isVisible: () => false, updateCornerClock: (...args) => hiddenCalls.push(args) },
         document: { querySelector: () => null },
         Appearance: { now: () => assert.fail('hidden view should not read the clock') }
     });
     vm.runInContext(functionSource(homeSource, 'updateClock'), hidden);
     hidden.updateClock();
+    assert.deepEqual(hiddenCalls, [[]], 'no clock value: nothing to render, it can only hide');
 
     const date = new Date('2026-12-09T12:00:00Z');
     let rendered = null;

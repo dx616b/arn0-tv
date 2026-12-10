@@ -2836,7 +2836,10 @@
         // A menu can own focus while Home and its corner clock remain visible underneath.
         var homeVisible = !!(home && !home.classList.contains('hidden'));
         var settingsVisible = !!document.querySelector('#settings:not(.hidden), .settings-detail:not(.hidden)');
-        if (!homeVisible && !settingsVisible) return;
+        if (!homeVisible && !settingsVisible) {
+            UI.updateCornerClock();
+            return;
+        }
         var d = Appearance.now();
         if (homeVisible) {
             if (!home.classList.contains('clock-hidden')) {
