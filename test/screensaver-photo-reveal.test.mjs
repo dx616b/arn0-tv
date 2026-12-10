@@ -23,7 +23,7 @@ function timers() {
 
 test('a photo is revealed only after the TV has decoded it', async () => {
     const t = timers();
-    const ctx = vm.createContext({ DECODE_MAX_MS: 1500, setTimeout: t.setTimeout, clearTimeout: t.clearTimeout });
+    const ctx = vm.createContext({ DECODE_MAX_MS: 1500, renderTestOn: () => [], setTimeout: t.setTimeout, clearTimeout: t.clearTimeout });
     vm.runInContext(functionSource('whenDecoded'), ctx);
     let finishDecode;
     const img = { decode: () => new Promise(resolve => { finishDecode = resolve; }) };
@@ -40,7 +40,7 @@ test('a photo is revealed only after the TV has decoded it', async () => {
 
 test('a failed decode, a missing decode() and a stuck decode all still reveal, once', async () => {
     const t = timers();
-    const ctx = vm.createContext({ DECODE_MAX_MS: 1500, setTimeout: t.setTimeout, clearTimeout: t.clearTimeout });
+    const ctx = vm.createContext({ DECODE_MAX_MS: 1500, renderTestOn: () => [], setTimeout: t.setTimeout, clearTimeout: t.clearTimeout });
     vm.runInContext(functionSource('whenDecoded'), ctx);
 
     let a = 0;
@@ -72,7 +72,7 @@ test('a hidden layer stops animating and drops its picture after the fade, unles
     };
     const sharp = { style: { transition: 'transform 9ms', transform: 'scale(1.2)' } };
     const ctx = vm.createContext({
-        FADE_MS: 2000, open: true, layers: [layer, {}], front: 1,
+        FADE_MS: 2000, renderTestOn: () => [], open: true, layers: [layer, {}], front: 1,
         sharpEl: () => sharp, stopStep: () => {}, releaseCanvas: () => {}, setTimeout: t.setTimeout, clearTimeout: t.clearTimeout
     });
     vm.runInContext(functionSource('releaseHidden'), ctx);

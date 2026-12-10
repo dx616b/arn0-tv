@@ -96,6 +96,7 @@
         ['no-fade', 'portrait: hard cut, no fade'],
         ['pixel-steps', 'drift in whole pixels (timer)'],
         ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
+        ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
         ['canvas-off', 'plain picture instead of the canvas (the old way)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
         ['canvas-3x', 'canvas at three times the resolution (heavy)'],
@@ -652,6 +653,10 @@
     // Wait until the TV has decoded the picture. Without it a big layer becomes visible and starts
     // to drift while its tiles are still being drawn, which shows as moving squares and lines.
     function whenDecoded(img, done) {
+        if (renderTestOn().indexOf('old-photos') >= 0) {
+            done();
+            return;
+        }
         var called = false;
         function go() {
             if (called) return;
@@ -672,6 +677,7 @@
     // The hidden layer keeps its drift animation and its decoded picture until they are dropped,
     // which costs memory and compositor work on a 2 GB TV for nothing.
     function releaseHidden(layer) {
+        if (renderTestOn().indexOf('old-photos') >= 0) return;
         clearTimeout(layer._release);
         layer._release = setTimeout(function () {
             layer._release = 0;
@@ -720,7 +726,7 @@
         var on = renderTestOn();
         // The canvas is the default: it has no tile edges, so the picture can drift smoothly without
         // the moving lines a tiled <img> layer shows on some TVs, and it is the same picture quality.
-        var plain = on.indexOf('canvas-off') >= 0;
+        var plain = on.indexOf('canvas-off') >= 0 || on.indexOf('old-photos') >= 0;
         canvasSoft = !plain && on.indexOf('canvas-soft') >= 0;
         canvasScale = plain ? 1 : (on.indexOf('canvas-3x') >= 0 ? 3 : (on.indexOf('canvas-2x') >= 0 || canvasSoft ? 2 : 1));
         canvasMode = !plain;

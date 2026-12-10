@@ -53,7 +53,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 12, 'eleven switches and a reset');
+    assert.equal(actions.length, 13, 'twelve switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
@@ -299,7 +299,7 @@ test('a canvas that cannot be made is not a failure: the saver falls back to the
 });
 
 test('canvas mode is fixed when the saver opens, the draw is guarded, and a slow draw drops a mode', () => {
-    assert.match(source, /var plain = on\.indexOf\('canvas-off'\) >= 0;\s*canvasSoft = !plain && on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = plain \? 1 : \(on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\)\);\s*canvasMode = !plain;/);
+    assert.match(source, /var plain = on\.indexOf\('canvas-off'\) >= 0 \|\| on\.indexOf\('old-photos'\) >= 0;\s*canvasSoft = !plain && on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = plain \? 1 : \(on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\)\);\s*canvasMode = !plain;/);
     assert.match(source, /if \(canvasMode\) root\.classList\.add\('rt-canvas-photo'\);/);
     assert.match(source, /try \{\s*drawPhoto\(back, img, ow, oh, contain\);\s*viaCanvas = true;\s*\} catch \(e\) \{\s*releaseCanvas\(back\);\s*canvasFallback\(/);
     assert.match(source, /if \(!viaCanvas\) \{\s*if \(imgEl\) imgEl\.src = url;/);
@@ -329,4 +329,10 @@ test('drift speed: every step is a leg of the photo interval times its factor, 3
     });
     vm.runInContext(functionSource('legMs'), ctx);
     assert.equal(ctx.legMs(), 97500);
+});
+
+test('the "old-photos" switch skips the decode wait and the hidden-layer release, and implies the plain picture', () => {
+    assert.match(source, /function whenDecoded\(img, done\) \{\s*if \(renderTestOn\(\)\.indexOf\('old-photos'\) >= 0\) \{\s*done\(\);\s*return;/);
+    assert.match(source, /function releaseHidden\(layer\) \{\s*if \(renderTestOn\(\)\.indexOf\('old-photos'\) >= 0\) return;/);
+    assert.match(source, /\['old-photos', 'photo changes the original way/);
 });

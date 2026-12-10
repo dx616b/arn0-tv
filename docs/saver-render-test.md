@@ -39,6 +39,7 @@ than 400 ms drops the softening first, then the resolution (3x to 2x to 1x), the
    | Switch | What it does |
    | --- | --- |
    | Home / saver fade the original way | both fades start at once, with no waiting for the first photo or for the TV to paint, and the photos are freed straight after closing (the way it worked before the smoothing fix); for comparing on a TV |
+   | photo changes the original way | a photo is shown as soon as it loads (no waiting for the TV to decode it), the hidden photo is kept instead of released, and the plain picture is used instead of the canvas; the way photos changed before this work |
    | plain picture instead of the canvas | the old way: an `<img>` in a tiled layer (the canvas is the default) |
    | canvas at twice the resolution | the canvas drawn at 2x so fine detail pulses less as the picture moves by fractions of a pixel; about 4x the memory and slower to draw (the log says how long: `Screen saver canvas: … drawn in N ms`) |
    | canvas at three times the resolution | 3x: closest to a still picture, but about 86 MB per layer and slower to draw |
