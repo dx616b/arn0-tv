@@ -107,7 +107,9 @@
     var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
     var STEP_MAX_MS = 1000;         // ...and the longest it waits between looks
     var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
-    var FIRST_PHOTO_MAX_MS = 900;   // the opening fade waits this long at most for the first photo
+    var FIRST_PHOTO_MAX_MS = 900;
+    var PRIME_MS = 50;
+    var PAINT_WAIT_MAX_MS = 800;   // the opening fade waits this long at most for the first photo
     var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
     var POLL_MS = 1000;
@@ -1689,10 +1691,25 @@
         if (done) done();
     }
 
-    function runTransition(done) {
-        settleTransition();
-        transitionDone = done;
-        transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
+    // Runs cb once the browser has painted what was just changed. Showing a view that was hidden
+    // blocks the TV for 200-300 ms of native layout and paint; a fade started before that finishes
+    // just jumps. Without requestAnimationFrame it falls back to a short timer.
+    function afterPaint(cb) {
+        if (typeof requestAnimationFrame !== 'function') {
+            setTimeout(cb, PRIME_MS);
+            return;
+        }
+        // Two or three heavy frames can follow (100 ms, then 200 ms), so wait for a quick one.
+        var last = 0;
+        var frames = 0;
+        function onFrame(now) {
+            frames++;
+            var quick = last && now - last < 25;
+            last = now;
+            if ((quick && frames >= 3) || frames > 60) cb();
+            else requestAnimationFrame(onFrame);
+        }
+        requestAnimationFrame(onFrame);
     }
 
     function fadeEl(el, from, to) {
@@ -1757,10 +1774,18 @@
         transitionDone = finish;
         afterFirstPhoto(function () {
             if (!open || transitionDone !== finish) return;
+            // Raised and barely visible for a moment first, so the TV paints and uploads the big
+            // picture layer before the fade, not during it.
             root.classList.add('ss-fading');
-            fadeEl(root, 0, 1);
-            if (hints) fadeEl(hints, 1, 0);
-            transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
+            root.style.opacity = '0.01';
+            transitionTimer = setTimeout(settleTransition, PAINT_WAIT_MAX_MS);
+            afterPaint(function () {
+                if (!open || transitionDone !== finish) return;
+                clearTimeout(transitionTimer);
+                fadeEl(root, 0.01, 1);
+                if (hints) fadeEl(hints, 1, 0);
+                transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
+            });
         });
     }
 
@@ -2078,24 +2103,32 @@
             flash.classList.remove('on');
             flash.textContent = '';
         }
-        layers.forEach(function (l) {
+        layers.forEach(function (l, li) {
             l.style.opacity = '0';
             l.style.backgroundImage = '';
             l.classList.remove('contain', 'portrait', 'landscape', 'no-blur');
             l._drift = null;
             stopStep(l);
-            releaseCanvas(l);
             l._leg = null;
             l._frozen = null;
-            applyLayerPad(l, FALLBACK_DRIFT, true);
-            var imgEl = l.querySelector('.ss-photo-img');
-            if (imgEl) imgEl.removeAttribute('src');
-            var blurImgs = l.querySelectorAll('.ss-photo-blur');
-            var bi;
-            for (bi = 0; bi < blurImgs.length; bi++) {
-                blurImgs[bi].onerror = null;
-                blurImgs[bi].removeAttribute('src');
-            }
+            // Freeing the textures is slow on the TV (a 200 ms stall right after the fade), so each
+            // layer is released on its own turn instead of all at once.
+            setTimeout(function () {
+                if (open) return;
+                releaseCanvas(l);
+                applyLayerPad(l, FALLBACK_DRIFT, true);
+                setTimeout(function () {
+                    if (open) return;
+                    var imgEl = l.querySelector('.ss-photo-img');
+                    if (imgEl) imgEl.removeAttribute('src');
+                    var blurImgs = l.querySelectorAll('.ss-photo-blur');
+                    var bi;
+                    for (bi = 0; bi < blurImgs.length; bi++) {
+                        blurImgs[bi].onerror = null;
+                        blurImgs[bi].removeAttribute('src');
+                    }
+                }, 60);
+            }, 60 + li * 120);
         });
     }
 
@@ -2146,15 +2179,26 @@
         var hints = $('hints');
         var showHints = !!hints && !hints.classList.contains('hidden');
         root.classList.remove('hidden');
+        // Home is painted under the still opaque saver first, then the saver fades off it.
         root.classList.add('ss-fading');
-        fadeEl(root, 1, 0);
-        if (showHints) fadeEl(hints, 0, 1);
-        runTransition(function () {
+        root.style.transition = 'none';
+        root.style.opacity = '1';
+        settleTransition();
+        var closing = function () {
             root.classList.add('hidden');
             root.classList.remove('ss-fading');
             clearFade(root);
             if (showHints) clearFade(hints);
             teardownVisuals();
+        };
+        transitionDone = closing;
+        transitionTimer = setTimeout(settleTransition, PAINT_WAIT_MAX_MS);
+        afterPaint(function () {
+            if (transitionDone !== closing) return;
+            clearTimeout(transitionTimer);
+            fadeEl(root, 1, 0);
+            if (showHints) fadeEl(hints, 0, 1);
+            transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
         });
     }
 

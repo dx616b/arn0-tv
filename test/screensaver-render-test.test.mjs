@@ -173,7 +173,7 @@ test('stepping stops when its leg is replaced or cleared, and never runs for a c
 test('every place that ends or freezes a leg stops the timer, and the step branch is only used when switched on', () => {
     assert.match(source, /function applyPose\(layer, u\) \{\s*stopStep\(layer\);/);
     assert.match(source, /stopStep\(layer\);\s*layer\._leg = null;\s*layer\._frozen = null;\s*releaseCanvas\(layer\);/, 'release');
-    assert.match(source, /stopStep\(l\);\s*releaseCanvas\(l\);\s*l\._leg = null;/, 'teardown');
+    assert.match(source, /stopStep\(l\);\s*l\._leg = null;[\s\S]*?releaseCanvas\(l\);/, 'teardown');
     assert.match(source, /stopStep\(layer0\);/, 'drift off / paused');
     assert.match(source, /if \(stepPanOn\(\)\) \{/);
     assert.match(source, /\['pixel-steps', 'drift in whole pixels \(timer\)'\]/);
