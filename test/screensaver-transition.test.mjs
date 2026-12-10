@@ -27,7 +27,7 @@ function setup({ current = 'screensaver', dark = false } = {}) {
     const hints = fakeEl({ hidden: false, innerHTML: '<hint>' });
     const log = [];
     const ctx = vm.createContext({
-        TRANSITION_MS: 220,
+        TRANSITION_MS: 140,
         transitionTimer: 0, transitionDone: null, instantFirst: true,
         open: true, dark, chromeHidden: true, returnTo: 'home',
         shownKey: 'k', shownPhoto: {}, enterTimer: 0, clockFadeTimer: 0, providerFlashTimer: 0,
@@ -57,7 +57,7 @@ test('opening fades the saver in and Home and its hints out together, then hides
     assert.equal(f.root.style.opacity, '1');
     assert.equal(f.home.style.opacity, '0', 'Home fades itself, so its clock and weather cannot outlast it');
     assert.equal(f.hints.style.opacity, '0');
-    for (const el of [f.root, f.home, f.hints]) assert.equal(el.style.transition, 'opacity 220ms linear');
+    for (const el of [f.root, f.home, f.hints]) assert.equal(el.style.transition, 'opacity 140ms linear');
     f.fire();
     assert.equal(f.home.classList.contains('hidden'), true, 'hidden once the fade is over');
     assert.equal(f.hints.classList.contains('hidden'), true, 'the saver shows no hints');
@@ -84,7 +84,7 @@ test('closing shows Home first, fades the saver out, and only then releases the 
     assert.equal(f.root.style.opacity, '0');
     assert.equal(f.home.style.opacity, '1', 'Home fades in as a whole, header included');
     assert.equal(f.hints.style.opacity, '1');
-    for (const el of [f.root, f.home, f.hints]) assert.equal(el.style.transition, 'opacity 220ms linear');
+    for (const el of [f.root, f.home, f.hints]) assert.equal(el.style.transition, 'opacity 140ms linear');
     f.fire();
     assert.equal(f.root.classList.contains('hidden'), true);
     for (const el of [f.root, f.home, f.hints]) assert.equal(el.style.opacity, '');
@@ -98,6 +98,10 @@ test('closing from the black screen stays instant, so the photo cannot flash bac
     assert.equal(f.log.includes('teardown'), true, 'torn down at once');
     assert.equal(f.timers.size, 0, 'no fade scheduled');
     assert.equal(f.root.classList.contains('hidden'), true);
+});
+
+test('the crossfade is quick: 140 ms in the real source', () => {
+    assert.match(source, /var TRANSITION_MS = 140;/);
 });
 
 test('a second transition completes the first at once instead of stacking', () => {
