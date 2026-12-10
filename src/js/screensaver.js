@@ -123,6 +123,7 @@
     var panSign = 1;            // flipped on each leg, so the drift alternates direction
     var lastClockText = '';
     var dark = false;
+    var screenIsOff = false;    // the TV's screen was switched off through Vetro while the saver was black
     var chromeHidden = false;   // caption/music/legend faded; clock stays; next key reveals chrome
     var lastChromeAt = 0;       // last time chrome was shown or touched
     var captionPeekTimer = 0;   // brief description-only reveal while chrome-off
@@ -1730,6 +1731,7 @@
         paused = false;
         pausedLeg = null;
         dark = false;
+        screenIsOff = false;
         front = 0;
         photoIndex = startIndex();
         panSign = 1;
@@ -1891,22 +1893,43 @@
         var root = $('screensaver');
         if (root) root.classList.add('is-dark');
         var veil = $('ss-dark');
-        if (veil) veil.style.opacity = '1';
+        if (veil) {
+            veil.style.transition = '';
+            veil.style.opacity = '1';
+        }
         DevLog.log('Screen saver dark after ' + darkAfter().label);
+        // Once the TV confirms its screen is off, being dark has nothing left to do. The key that wakes
+        // the TV is not always passed to the app, so waiting for one left the saver frozen and silent
+        // after the TV woke. Instead the saver runs again at once, with its text hidden (the first key
+        // only reveals it), so it is simply alive whenever the TV wakes.
+        if (window.ScreenOff) {
+            ScreenOff.onDark(function (reason) {
+                if (reason || !open || !dark) return;
+                screenIsOff = true;
+                wakeFromDark({ quiet: true });
+                DevLog.log('Screen saver: the TV screen is off; the saver runs again with its text hidden, so nothing is stuck when the TV wakes');
+            });
+        }
     }
 
-    // Returns true when this call cleared the black screen.
-    function wakeFromDark() {
+    // Returns true when this call cleared the black screen. quiet: the TV's own screen is off, so
+    // nothing is shown to anyone: no keep-awake clip, and the text stays hidden for the first key.
+    function wakeFromDark(opts) {
         if (!dark) return false;
+        var quiet = !!(opts && opts.quiet);
         dark = false;
-        if (window.KeepAwake) KeepAwake.start();
+        if (window.KeepAwake && !quiet) KeepAwake.start();
         // Restart the go-dark clock — otherwise the next tick blacks out again immediately.
         openedAt = Date.now();
         var root = $('screensaver');
         if (root) root.classList.remove('is-dark');
         var veil = $('ss-dark');
-        if (veil) veil.style.opacity = '0';
-        showChrome();
+        if (veil) {
+            // The black fades in slowly (10 s) but must not fade out slowly: waking should be quick.
+            veil.style.transition = quiet ? 'none' : 'opacity 250ms linear';
+            veil.style.opacity = '0';
+        }
+        if (!quiet) showChrome();
         // A track may be unchanged throughout black mode, so no music update is guaranteed.
         // Explicitly rebuild its marquee after restoring visibility, bypassing text caching.
         renderMusic(true);
@@ -1999,7 +2022,8 @@
         updateClock();
         var hideAfter = chromeHide().ms;
         if (hideAfter && !chromeHidden && now - lastChromeAt >= hideAfter) hideChrome();
-        if (!paused && rotating() && now >= nextPhotoAt) {
+        // While the TV's own screen is off nobody sees a new photo, so none is fetched until a key arrives.
+        if (!paused && !screenIsOff && rotating() && now >= nextPhotoAt) {
             advancePhoto();
         } else if (nextPanAt && now >= nextPanAt) {
             // A held photo has reached the far corner; send it back the other way.
@@ -2085,6 +2109,7 @@
         var fade = !dark && !neverShown;
         chromeHidden = false;
         dark = false;
+        screenIsOff = false;
         var keepKey = shownKey;
         // Snap mid-leg matrix, then store pose for the next saver open on this key.
         freezePan();
@@ -2189,7 +2214,12 @@
                     enterTimer = null;
                 }
                 // Black screen: wake only. Chrome hidden: show writings only.
+                if (screenIsOff) {
+                    screenIsOff = false;
+                    DevLog.log('Screen saver: key ' + k + ' after the TV screen was off');
+                }
                 if (dark) {
+                    DevLog.log('Screen saver: key ' + k + ' while black wakes it');
                     wakeFromDark();
                     return true;
                 }

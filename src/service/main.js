@@ -3,6 +3,7 @@
 var http = require('http');
 var url = require('url');
 var VetroMemory = require('./vetro-memory.js');
+var VetroScreenOff = require('./vetro-screen-off.js');
 var sampleCpu = require('./cpu-total.js').createSampler();
 var PORT = 8123;
 var CACHE_MS = 5000;
@@ -62,7 +63,7 @@ var server = http.createServer(function (req, res) {
     }
     if (req.method === 'OPTIONS') {
         var headers = {
-            'Access-Control-Allow-Methods': 'GET, OPTIONS',
+            'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
             'Access-Control-Allow-Headers': 'Content-Type',
             'Cache-Control': 'no-store'
         };
@@ -74,11 +75,37 @@ var server = http.createServer(function (req, res) {
         res.end();
         return;
     }
+    var parsed = url.parse(String(req.url || ''), true);
+    if (req.method === 'POST' && parsed.pathname === '/screen-off') {
+        // Asks Vetro's "Arn0+" Shard to turn the screen off; see vetro-screen-off.js.
+        req.resume();
+        var offPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
+        if (offPort === null) {
+            json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
+            return;
+        }
+        VetroScreenOff.run(offPort, function (reason) {
+            json(res, 200, reason ? { ok: false, reason: reason } : { ok: true }, origin);
+        });
+        return;
+    }
+    if (req.method === 'GET' && parsed.pathname === '/vetro-status') {
+        var statusPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
+        if (statusPort === null) {
+            json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
+            return;
+        }
+        VetroScreenOff.status(statusPort, function (info) {
+            json(res, 200, info.found
+                ? { ok: true, port: info.port, agentConnected: info.agentConnected, shard: info.shard }
+                : { ok: false, reason: 'vetro-not-found' }, origin);
+        });
+        return;
+    }
     if (req.method !== 'GET') {
         json(res, 405, { ok: false }, origin);
         return;
     }
-    var parsed = url.parse(String(req.url || ''), true);
     if (parsed.pathname === '/cpu') {
         json(res, 200, sampleCpu(), origin);
         return;

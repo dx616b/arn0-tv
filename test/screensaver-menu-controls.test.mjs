@@ -73,7 +73,7 @@ test('held OK repeats cannot select the first item until the opening key is rele
 
 function controls() {
     const counts = { next: 0, prev: 0, right: 0, left: 0, holds: [] };
-    const ctx = vm.createContext({ directionDown: 0, menuOpen: false, dark: false, chromeHidden: false,
+    const ctx = vm.createContext({ directionDown: 0, menuOpen: false, dark: false, screenIsOff: false, chromeHidden: false,
         enterTimer: null, UI: { KEY }, touchChrome() {},
         musicReady: () => true, canAdvance: () => true,
         Music: { next: () => counts.next++, prev: () => counts.prev++ },

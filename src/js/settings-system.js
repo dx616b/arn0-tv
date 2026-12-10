@@ -15,8 +15,6 @@
     var queuedForce = false;
     var revision = 0;
     var pageActive = false;
-    var portRow = $('system-info-port');
-    var portValue = $('system-info-port-value');
     var refreshRow = $('system-info-refresh');
     var refreshLabel = refreshRow.querySelector('.setting-label');
     var updated = $('system-info-updated');
@@ -95,60 +93,6 @@
 
     function percent(value) {
         return typeof value === 'number' && isFinite(value) ? Math.max(0, Math.min(100, value)) : null;
-    }
-
-    function vetroPort() {
-        var appearance = Prefs.get().appearance || {};
-        var value = Number(appearance.vetroPort);
-        return isFinite(value) && Math.floor(value) === value && value >= 1024 && value <= 65535 ? value : 0;
-    }
-
-    function renderPort() {
-        setText(portValue, vetroPort() || 'Auto');
-    }
-
-    function saveVetroPort(value) {
-        Prefs.get().appearance.vetroPort = value;
-        if (!Prefs.save()) {
-            UI.toast('Could not save Vetro port');
-            return;
-        }
-        UI.toast(value ? 'Vetro port saved' : 'Vetro port set to Auto');
-        renderPort();
-        revision++;
-        queuedRequest = false;
-        queuedForce = false;
-        UI.focusOn(refreshRow);
-        refresh(true);
-    }
-
-    function editVetroPort() {
-        var current = vetroPort();
-        UI.menu('Vetro service port', [
-            {
-                label: 'Auto',
-                current: current === 0,
-                run: function () { saveVetroPort(0); }
-            },
-            {
-                label: current ? 'Custom port · ' + current : 'Custom port…',
-                current: current !== 0,
-                run: function () {
-                    SettingsCore.rename(current ? String(current) : '', function (value) {
-                        if (!/^\d{1,5}$/.test(value)) {
-                            UI.toast('Enter a port from 1024 to 65535');
-                            return;
-                        }
-                        var port = Number(value);
-                        if (port < 1024 || port > 65535) {
-                            UI.toast('Enter a port from 1024 to 65535');
-                            return;
-                        }
-                        saveVetroPort(port);
-                    }, { title: 'Vetro port · 1024–65535', maxLength: 5 });
-                }
-            }
-        ], { detail: 'Auto checks common Vetro ports. Set the custom port shown by Vetro if needed.' });
     }
 
     var metrics = {
@@ -356,26 +300,21 @@
         }, POLL_MS);
     }
 
-    portRow._item = { kind: 'resource-port' };
     refreshRow._item = { kind: 'resource-refresh' };
     UI.register('system-info', {
         el: $('system-info'),
         wrap: false,
-        rows: function () { return [[refreshRow, portRow]]; },
+        rows: function () { return [[refreshRow]]; },
         onFocus: function () { UI.refreshHints(); },
         onShow: function () {
             stopLive();
             pageActive = true;
             $('system-info-body').scrollTop = 0;
-            renderPort();
             setText(updated, 'Live updates off');
             setText(note, 'Press Start live to sample detailed resources.');
         },
         onBack: function () { stopLive(); pageActive = false; return false; },
-        activate: function (item) {
-            if (item.kind === 'resource-port') editVetroPort();
-            else startLive();
-        },
+        activate: function () { startLive(); },
         onKey: function (key) {
             if (key === KEY.LEFT && UI.atRowStart()) {
                 UI.back();
@@ -384,9 +323,7 @@
             return false;
         },
         hints: function () {
-            var focused = document.querySelector('#system-info .focused');
-            var isPort = focused && focused._item && focused._item.kind === 'resource-port';
-            return [['OK', isPort ? 'Set port' : 'Start / Stop'], ['◀', isPort ? 'Start / Stop' : 'Back']];
+            return [['OK', 'Start / Stop'], ['◀', 'Back']];
         }
     });
     document.addEventListener('visibilitychange', function () {

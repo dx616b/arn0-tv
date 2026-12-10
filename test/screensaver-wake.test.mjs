@@ -216,7 +216,7 @@ test('dark screensaver ticks do not update clock text or reset motion', () => {
 test('waking from black explicitly restarts music marquee and updates clock', () => {
     const events = [];
     const ctx = vm.createContext({
-        dark: true, openedAt: 0, layers: [], front: 0,
+        dark: true, screenIsOff: false, openedAt: 0, layers: [], front: 0, DevLog: { log() {} },
         $: () => null,
         showChrome: () => events.push('visible'),
         renderMusic: force => events.push(force === true ? 'restart music' : 'music'),

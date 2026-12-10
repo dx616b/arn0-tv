@@ -2620,6 +2620,7 @@
         if (window.RenderProbe) actions = actions.concat(RenderProbe.actions());
         if (window.Screensaver && Screensaver.actions) actions = actions.concat(Screensaver.actions());
         if (window.PlatformProbe) actions = actions.concat(PlatformProbe.actions());
+        if (window.ScreenOff) actions = actions.concat(ScreenOff.actions());
         if (window.SystemInfo) actions = actions.concat(SystemInfo.actions());
         if (window.Music) actions = actions.concat(Music.actions());
         if (window.Subsonic) actions = actions.concat(Subsonic.actions());
