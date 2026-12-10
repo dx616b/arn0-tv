@@ -1391,24 +1391,46 @@
         transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
     }
 
-    function fadeRoot(root, from, to) {
-        root.style.transition = 'none';
-        root.style.opacity = String(from);
-        void root.offsetWidth;
-        root.style.transition = 'opacity ' + TRANSITION_MS + 'ms linear';
-        root.style.opacity = String(to);
+    function fadeEl(el, from, to) {
+        el.style.transition = 'none';
+        el.style.opacity = String(from);
+        void el.offsetWidth;
+        el.style.transition = 'opacity ' + TRANSITION_MS + 'ms linear';
+        el.style.opacity = String(to);
     }
 
-    function crossfadeIn(leaving) {
+    function clearFade(el) {
+        if (!el) return;
+        el.style.transition = '';
+        el.style.opacity = '';
+    }
+
+    // Home's clock and weather have their own stacking level, so they only fade if Home itself
+    // does: every layer (Home, the saver and the remote hints) moves together or not at all.
+    function crossfadeIn(leaving, hintsHtml) {
         var root = $('screensaver');
         var under = leaving && leaving !== 'screensaver' ? $(leaving) : null;
         if (!root || !under) return;
+        var hints = hintsHtml ? $('hints') : null;
         under.classList.remove('hidden');
-        fadeRoot(root, 0, 1);
+        fadeEl(root, 0, 1);
+        fadeEl(under, 1, 0);
+        if (hints) {
+            hints.innerHTML = hintsHtml;
+            hints.classList.remove('hidden');
+            fadeEl(hints, 1, 0);
+        }
         runTransition(function () {
-            root.style.transition = '';
-            root.style.opacity = '';
+            clearFade(root);
+            clearFade(under);
             if (UI.current() !== leaving) under.classList.add('hidden');
+            if (hints) {
+                clearFade(hints);
+                if (UI.current() === 'screensaver') {
+                    hints.classList.add('hidden');
+                    hints.innerHTML = '';
+                }
+            }
         });
     }
 
@@ -1440,8 +1462,10 @@
         nextPanAt = 0;
 
         instantFirst = true;
+        var hintsBar = $('hints');
+        var hintsHtml = hintsBar && !hintsBar.classList.contains('hidden') ? hintsBar.innerHTML : '';
         UI.show('screensaver');
-        crossfadeIn(returnTo);
+        crossfadeIn(returnTo, hintsHtml);
         showChrome();
         updateClock();
         // Shows the cached reading at once, and asks for a new one only if the hour is up.
@@ -1775,13 +1799,19 @@
             teardownVisuals();
             return;
         }
-        // Home is already showing underneath; the saver fades away over it.
+        // Home is already showing underneath; it fades in as the saver fades away over it.
+        var arriving = $(returnTo);
+        var hints = $('hints');
+        var showHints = !!hints && !hints.classList.contains('hidden');
         root.classList.remove('hidden');
-        fadeRoot(root, 1, 0);
+        fadeEl(root, 1, 0);
+        if (arriving) fadeEl(arriving, 0, 1);
+        if (showHints) fadeEl(hints, 0, 1);
         runTransition(function () {
             root.classList.add('hidden');
-            root.style.transition = '';
-            root.style.opacity = '';
+            clearFade(root);
+            clearFade(arriving);
+            if (showHints) clearFade(hints);
             teardownVisuals();
         });
     }

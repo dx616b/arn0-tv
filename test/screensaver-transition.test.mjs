@@ -24,6 +24,7 @@ function setup({ current = 'screensaver', dark = false } = {}) {
     let next = 0;
     const root = fakeEl({ hidden: true });
     const home = fakeEl({ hidden: true });
+    const hints = fakeEl({ hidden: false, innerHTML: '<hint>' });
     const log = [];
     const ctx = vm.createContext({
         TRANSITION_MS: 220,
@@ -32,7 +33,7 @@ function setup({ current = 'screensaver', dark = false } = {}) {
         shownKey: 'k', shownPhoto: {}, enterTimer: 0, clockFadeTimer: 0, providerFlashTimer: 0,
         directionDown: 3, advancing: true, paused: true, photoToken: 0, lastInput: 0,
         captionSub: 'x', lastMusicSig: 'x', lastMusicLine: 'x',
-        $: id => (id === 'screensaver' ? root : id === 'home' ? home : null),
+        $: id => (id === 'screensaver' ? root : id === 'home' ? home : id === 'hints' ? hints : null),
         setTimeout: fn => { timers.set(++next, fn); return next; },
         clearTimeout: id => timers.delete(id),
         closeMenu: () => {}, freezePan: () => log.push('freeze'), capturePanResume: () => {},
@@ -42,23 +43,28 @@ function setup({ current = 'screensaver', dark = false } = {}) {
     });
     ctx.__current = current;
     ctx.window = ctx;
-    for (const name of ['settleTransition', 'runTransition', 'fadeRoot', 'crossfadeIn', 'close']) {
+    for (const name of ['settleTransition', 'runTransition', 'fadeEl', 'clearFade', 'crossfadeIn', 'close']) {
         vm.runInContext(functionSource(name), ctx);
     }
     const fire = () => { const q = [...timers.values()]; timers.clear(); q.forEach(fn => fn()); };
-    return { ctx, root, home, log, timers, fire };
+    return { ctx, root, home, hints, log, timers, fire };
 }
 
-test('opening fades the saver in over the view it replaces, then hides that view', () => {
+test('opening fades the saver in and Home and its hints out together, then hides Home', () => {
     const f = setup();
-    f.ctx.crossfadeIn('home');
+    f.ctx.crossfadeIn('home', '<hint>');
     assert.equal(f.home.classList.contains('hidden'), false, 'the view being left stays visible underneath');
     assert.equal(f.root.style.opacity, '1');
-    assert.equal(f.root.style.transition, 'opacity 220ms linear');
+    assert.equal(f.home.style.opacity, '0', 'Home fades itself, so its clock and weather cannot outlast it');
+    assert.equal(f.hints.style.opacity, '0');
+    for (const el of [f.root, f.home, f.hints]) assert.equal(el.style.transition, 'opacity 220ms linear');
     f.fire();
     assert.equal(f.home.classList.contains('hidden'), true, 'hidden once the fade is over');
-    assert.equal(f.root.style.opacity, '');
-    assert.equal(f.root.style.transition, '');
+    assert.equal(f.hints.classList.contains('hidden'), true, 'the saver shows no hints');
+    for (const el of [f.root, f.home, f.hints]) {
+        assert.equal(el.style.opacity, '');
+        assert.equal(el.style.transition, '');
+    }
 });
 
 test('the left view stays if it became current again before the fade ended', () => {
@@ -76,9 +82,12 @@ test('closing shows Home first, fades the saver out, and only then releases the 
     assert.equal(f.log.includes('teardown'), false, 'photos, clock and text stay put during the fade');
     assert.equal(f.root.classList.contains('hidden'), false, 'saver still showing on top of Home');
     assert.equal(f.root.style.opacity, '0');
-    assert.equal(f.root.style.transition, 'opacity 220ms linear');
+    assert.equal(f.home.style.opacity, '1', 'Home fades in as a whole, header included');
+    assert.equal(f.hints.style.opacity, '1');
+    for (const el of [f.root, f.home, f.hints]) assert.equal(el.style.transition, 'opacity 220ms linear');
     f.fire();
     assert.equal(f.root.classList.contains('hidden'), true);
+    for (const el of [f.root, f.home, f.hints]) assert.equal(el.style.opacity, '');
     assert.equal(f.log.includes('teardown'), true);
     assert.equal(f.ctx.open, false);
 });
@@ -102,7 +111,7 @@ test('a second transition completes the first at once instead of stacking', () =
 });
 
 test('the first photo after opening is not faded up from dark, and the flag is reset on close', () => {
-    assert.match(source, /instantFirst = true;\s*UI\.show\('screensaver'\);\s*crossfadeIn\(returnTo\);/);
+    assert.match(source, /instantFirst = true;[\s\S]*?UI\.show\('screensaver'\);\s*crossfadeIn\(returnTo, hintsHtml\);/);
     assert.match(source, /if \(instantFirst && contain\) \{/);
     const f = setup();
     f.ctx.close();
