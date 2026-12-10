@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.14-rc.2 (prerelease; WGT version 0.9.14)
 
 ### Screensaver
 - Add **Keep TV screen saver away** (Settings → Screen saver, off by default) for Samsung OLED TVs whose own burn-in saver interrupts this one after about two minutes (#67). While this saver shows pictures it asks the TV to hold its saver off and plays a hidden, silent black clip; both stop when the saver closes, the app is hidden or the screen goes black. Each answer from the TV is written to the Lab log. See docs/oled-screensaver.md
