@@ -98,7 +98,7 @@
         ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
         ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
         ['old-drift', 'picture movement the original way (smooth CSS drift, original speed, plain picture)'],
-        ['canvas-always', 'canvas for every photo, portrait too (default: only big landscape ones)'],
+        ['canvas-always', 'canvas for every photo, portrait too (default: only landscape ones with a big drifting layer)'],
         ['canvas-off', 'never use the canvas (plain picture for all)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
         ['canvas-3x', 'canvas at three times the resolution (heavy)'],
@@ -109,7 +109,7 @@
     var canvasScale = 1;            // backing-store size relative to CSS pixels; 2 = supersampled
     // The tile lines only show on big pictures, so by default only those are drawn on a canvas and
     // the plain <img> (sharper to start, cheaper) is used for the rest.
-    var BIG_PHOTO_PX = 3000000;
+    var BIG_LAYER_PX = 2800000;     // the drifting layer's area (photo plus its drift margin) from which the canvas is used
     var canvasAlways = false;
     var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
     var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
@@ -201,6 +201,14 @@
     }
 
     var computeDrift = PanMath.computeDrift;
+
+    // The area of the layer that drifts: the screen plus the margin the drift needs. A 4:3 photo needs
+    // more vertical margin than a 16:9 one, so its layer is bigger than the photo suggests.
+    function layerPixels(drift) {
+        var padX = (drift && drift.padX) || 96;
+        var padY = (drift && drift.padY) || 54;
+        return (VIEW_W + 2 * padX) * (VIEW_H + 2 * padY);
+    }
 
     function applyLayerPad(layer, drift, contain) {
         if (contain) {
@@ -830,7 +838,7 @@
             back.classList.toggle('no-blur', contain && !wantBlur);
             var viaCanvas = false;
             // Portrait stays a plain picture: on a canvas its blurred fill and the sharp edges did not blend well.
-            var wantCanvas = canvasMode && ow && oh && (canvasAlways || (!portrait && ow * oh > BIG_PHOTO_PX));
+            var wantCanvas = canvasMode && ow && oh && (canvasAlways || (!portrait && layerPixels(back._drift) > BIG_LAYER_PX));
             back.classList.toggle('ss-canvas', !!wantCanvas);
             if (wantCanvas) {
                 var drawStart = Date.now();

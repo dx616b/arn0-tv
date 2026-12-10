@@ -12,7 +12,7 @@ cause is the picture sitting on fractional pixels while it moves: a big layer dr
 show tile seams there.
 
 The fix is to draw the photo on a **canvas**, which the TV composites as a single texture with no
-tile edges, so the picture moves smoothly without the lines. It is used automatically for **big pictures** (over 3 megapixels), where the lines show; smaller ones stay a plain picture. It is the
+tile edges, so the picture moves smoothly without the lines. It is used automatically for landscape pictures with a **big drifting layer** (over 2.8 megapixels, such as 4:3 photos), where the lines show; portrait and smaller ones stay a plain picture. It is the
 same picture quality as the plain `<img>` (measured against a high-quality scale of a 4K source:
 identical sharpness at 1x), costs about 10 MB and a few milliseconds per photo, and falls back to the
 plain picture by itself if a TV cannot make a canvas or is slow at it.
@@ -41,7 +41,7 @@ than 400 ms drops the softening first, then the resolution (3x to 2x to 1x), the
    | Home / saver fade the original way | both fades start at once, with no waiting for the first photo or for the TV to paint, and the photos are freed straight after closing (the way it worked before the smoothing fix); for comparing on a TV |
    | photo changes the original way | a photo is shown as soon as it loads (no waiting for the TV to decode it), the hidden photo is kept instead of released, and the plain picture is used instead of the canvas; the way photos changed before this work |
    | picture movement the original way | the smooth CSS drift on the plain picture at the original speed (30% faster than now); overrides the canvas and the whole-pixel switch |
-   | canvas for every photo | draw all photos on the canvas, portrait too (by default only landscape pictures over 3 megapixels use it; portrait always stays a plain picture, its edges blend better) |
+   | canvas for every photo | draw all photos on the canvas, portrait too (by default only landscape pictures whose drifting layer is over 2.8 megapixels use it, which includes 4:3 photos but not 16:9 ones; portrait always stays a plain picture, its edges blend better) |
    | never use the canvas | the plain `<img>` for every photo, however big |
    | canvas at twice the resolution | the canvas drawn at 2x so fine detail pulses less as the picture moves by fractions of a pixel; about 4x the memory and slower to draw (the log says how long: `Screen saver canvas: … drawn in N ms`) |
    | canvas at three times the resolution | 3x: closest to a still picture, but about 86 MB per layer and slower to draw |

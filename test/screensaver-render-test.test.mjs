@@ -343,8 +343,8 @@ test('the "old-drift" switch uses the plain picture, no whole-pixel steps and th
 });
 
 test('by default only big pictures use the canvas; the plain picture is used for the rest', () => {
-    assert.match(source, /var BIG_PHOTO_PX = 3000000;/);
-    assert.match(source, /var wantCanvas = canvasMode && ow && oh && \(canvasAlways \|\| \(!portrait && ow \* oh > BIG_PHOTO_PX\)\);\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
+    assert.match(source, /var BIG_LAYER_PX = 2800000;/);
+    assert.match(source, /var wantCanvas = canvasMode && ow && oh && \(canvasAlways \|\| \(!portrait && layerPixels\(back\._drift\) > BIG_LAYER_PX\)\);\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
     const big = (w, h) => w * h > 3000000;
     assert.equal(big(1920, 1080), false, 'a 1080p Bing photo stays a plain picture');
     assert.equal(big(2560, 1440), true);
@@ -360,4 +360,13 @@ test('portrait photos stay a plain picture unless the canvas is forced for every
     assert.equal(want(false, 3840, 2160, false), true);
     assert.equal(want(false, 1920, 1080, false), false);
     assert.equal(want(true, 3840, 2160, true), true, 'the Lab switch still forces it');
+});
+
+test('the canvas rule uses the drifting layer area, so a 4:3 photo counts as big and a 16:9 one does not', () => {
+    const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080 });
+    vm.runInContext(functionSource('layerPixels'), ctx);
+    const big = d => ctx.layerPixels(d) > 2800000;
+    assert.equal(big({ padX: 96, padY: 54 }), false, '1080p: 2112x1188');
+    assert.equal(big({ padX: 96, padY: 180 }), true, '1920x1440: 2112x1440');
+    assert.equal(big(null), false);
 });
