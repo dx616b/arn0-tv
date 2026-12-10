@@ -1462,6 +1462,7 @@
         nextPanAt = 0;
 
         instantFirst = true;
+        if (window.KeepAwake) KeepAwake.start();
         var hintsBar = $('hints');
         var hintsHtml = hintsBar && !hintsBar.classList.contains('hidden') ? hintsBar.innerHTML : '';
         UI.show('screensaver');
@@ -1594,6 +1595,8 @@
     function goDark() {
         if (dark) return;
         dark = true;
+        // A black screen needs no holding; let the TV rest and power off on its own timers.
+        if (window.KeepAwake) KeepAwake.stop();
         hideChrome();
         clearPeeks();
         freezePan();
@@ -1608,6 +1611,7 @@
     function wakeFromDark() {
         if (!dark) return false;
         dark = false;
+        if (window.KeepAwake) KeepAwake.start();
         // Restart the go-dark clock — otherwise the next tick blacks out again immediately.
         openedAt = Date.now();
         var root = $('screensaver');
@@ -1767,6 +1771,7 @@
         settleTransition();
         open = false;
         instantFirst = false;
+        if (window.KeepAwake) KeepAwake.stop();
         directionDown = 0;
         advancing = false;
         paused = false;
