@@ -53,7 +53,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 8, 'seven switches and a reset');
+    assert.equal(actions.length, 9, 'eight switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
@@ -188,7 +188,7 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
         return cv;
     };
     const ctx = vm.createContext({
-        VIEW_W: 1920, VIEW_H: 1080, canvasMode: true,
+        VIEW_W: 1920, VIEW_H: 1080, canvasMode: true, canvasScale: 1,
         document: { createElement: tag => { assert.equal(tag, 'canvas'); return makeCanvas(); } }
     });
     for (const name of ['sharpEl', 'photoCanvas', 'drawPhoto', 'releaseCanvas']) vm.runInContext(functionSource(name), ctx);
@@ -230,6 +230,16 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
     ctx.releaseCanvas(layer);
     assert.deepEqual([canvases[0].width, canvases[0].height], [0, 0]);
 
+    // Twice the resolution: a backing store of 2x, the same picture, still centred
+    ctx.canvasScale = 2;
+    ctx.drawPhoto(layer, img, 1000, 1500, true);
+    assert.deepEqual([canvases[0].width, canvases[0].height], [3840, 2160]);
+    [, x, y, w, h] = calls[3];
+    assert.equal(h, 2160);
+    assert.ok(Math.abs(w - 1440) < 1e-9);
+    assert.ok(Math.abs(x - (3840 - 1440) / 2) < 1e-9 && y === 0);
+    ctx.canvasScale = 1;
+
     // the moving element follows the mode
     assert.deepEqual(ctx.sharpEl(layer), canvases[0], 'canvas mode moves the canvas');
     ctx.canvasMode = false;
@@ -237,8 +247,10 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
 });
 
 test('canvas mode is fixed when the saver opens and the <img> is not loaded in it', () => {
-    assert.match(source, /canvasMode = on\.indexOf\('canvas-photo'\) >= 0;/);
-    assert.match(source, /if \(canvasMode && ow && oh\) \{\s*if \(imgEl\) imgEl\.removeAttribute\('src'\);\s*drawPhoto\(back, img, ow, oh, contain\);/);
+    assert.match(source, /canvasScale = on\.indexOf\('canvas-2x'\) >= 0 \? 2 : 1;\s*canvasMode = canvasScale > 1 \|\| on\.indexOf\('canvas-photo'\) >= 0;/);
+    assert.match(source, /if \(canvasMode\) root\.classList\.add\('rt-canvas-photo'\);/);
+    assert.match(source, /if \(canvasMode && ow && oh\) \{\s*if \(imgEl\) imgEl\.removeAttribute\('src'\);\s*var drawStart = Date\.now\(\);\s*drawPhoto\(back, img, ow, oh, contain\);/);
+    assert.match(source, /Screen saver canvas: ' \+ drawn\.width/);
 });
 
 test('Lab passes the row to an action and no longer stacks a log listener per render', () => {

@@ -30,6 +30,7 @@ Switch that one on with the whole-pixel switch **off** and see whether the lines
    | Switch | What it does |
    | --- | --- |
    | draw photos on a canvas | draws the photo onto a canvas (one texture, no tiles) instead of an `<img>`; keeps the smooth movement |
+   | canvas at twice the resolution | the same, drawn at 2x so fine detail pulses less as the picture moves by fractions of a pixel; about 4x the memory and slower to draw (the log says how long: `Screen saver canvas: … drawn in N ms`) |
    | drift in whole pixels (timer) | moves the picture by a timer in whole pixels instead of a CSS transition that lands on fractional pixels (removes the lines, but ticks) |
    | no backface-visibility | `backface-visibility: hidden` on the photo layers |
    | no will-change layers | the permanent GPU layer hint on the photo layers |

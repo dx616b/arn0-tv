@@ -93,8 +93,10 @@
         ['no-overscan', 'no overscan margin (landscape)'],
         ['no-fade', 'portrait: hard cut, no fade'],
         ['pixel-steps', 'drift in whole pixels (timer)'],
-        ['canvas-photo', 'draw photos on a canvas']
+        ['canvas-photo', 'draw photos on a canvas'],
+        ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)']
     ];
+    var canvasScale = 1;            // backing-store size relative to CSS pixels; 2 = supersampled
     var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
     var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
     var STEP_MAX_MS = 1000;         // ...and the longest it waits between looks
@@ -284,15 +286,18 @@
         var w = contain ? VIEW_W : (parseInt(layer.style.width, 10) || VIEW_W);
         var h = contain ? VIEW_H : (parseInt(layer.style.height, 10) || VIEW_H);
         var cv = photoCanvas(layer);
-        cv.width = w;
-        cv.height = h;
+        // The element is sized in CSS (100%), so a larger backing store is only drawn at higher
+        // resolution; the TV then averages several texels per pixel, which softens the sharp /
+        // soft pulsing of fine detail as the picture moves by fractions of a pixel.
+        cv.width = w * canvasScale;
+        cv.height = h * canvasScale;
         // Same fit as the <img> it replaces: cover for landscape, contain for portrait, centred.
         var scale = contain ? Math.min(w / ow, h / oh) : Math.max(w / ow, h / oh);
-        var dw = ow * scale;
-        var dh = oh * scale;
+        var dw = ow * scale * canvasScale;
+        var dh = oh * scale * canvasScale;
         var g = cv.getContext('2d');
         g.imageSmoothingQuality = 'high';
-        g.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        g.drawImage(img, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh);
     }
 
     function releaseCanvas(layer) {
@@ -675,8 +680,11 @@
         if (!root) return;
         RENDER_TEST.forEach(function (pair) { root.classList.remove('rt-' + pair[0]); });
         var on = renderTestOn();
-        canvasMode = on.indexOf('canvas-photo') >= 0;
+        canvasScale = on.indexOf('canvas-2x') >= 0 ? 2 : 1;
+        canvasMode = canvasScale > 1 || on.indexOf('canvas-photo') >= 0;
         on.forEach(function (flag) { root.classList.add('rt-' + flag); });
+        // The canvas variants share one set of CSS rules.
+        if (canvasMode) root.classList.add('rt-canvas-photo');
         if (on.length) DevLog.log('Screen saver render test: ' + on.join(', '));
     }
 
@@ -767,7 +775,11 @@
             back.classList.toggle('no-blur', contain && !wantBlur);
             if (canvasMode && ow && oh) {
                 if (imgEl) imgEl.removeAttribute('src');
+                var drawStart = Date.now();
                 drawPhoto(back, img, ow, oh, contain);
+                var drawn = photoCanvas(back);
+                DevLog.log('Screen saver canvas: ' + drawn.width + 'x' + drawn.height + ' drawn in ' +
+                    (Date.now() - drawStart) + ' ms');
             } else if (imgEl) imgEl.src = url;
             else back.style.backgroundImage = 'url("' + url + '")';
             var bi;
