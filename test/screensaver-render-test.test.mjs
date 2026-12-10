@@ -54,7 +54,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 14, 'thirteen switches and a reset');
+    assert.equal(actions.length, 15, 'fourteen switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
@@ -196,7 +196,7 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
         return cv;
     };
     const ctx = vm.createContext({
-        VIEW_W: 1920, VIEW_H: 1080, canvasMode: true, canvasScale: 1, canvasSoft: false,
+        VIEW_W: 1920, VIEW_H: 1080, canvasMode: true, canvasScale: 1, canvasSoft: false, canvasFeather: false, EDGE_FEATHER_PX: 10,
         document: { createElement: tag => { assert.equal(tag, 'canvas'); return makeCanvas(); } }
     });
     for (const name of ['sharpEl', 'photoCanvas', 'drawPhoto', 'releaseCanvas']) vm.runInContext(functionSource(name), ctx);
@@ -349,7 +349,7 @@ test('every photo uses the canvas by default, portrait ones drawn at the size of
     assert.doesNotMatch(source, /cap-layer|BIG_LAYER_PX|layerPixels|canvas-always/, 'the disproved size rule and layer cap are gone');
     const mk = (zoom, canvasScale = 1) => {
         const cv = { style: {}, getContext: () => ({ drawImage() {} }) };
-        const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale, canvasSoft: false, photoCanvas: () => cv });
+        const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale, canvasSoft: false, canvasFeather: false, EDGE_FEATHER_PX: 10, photoCanvas: () => cv });
         vm.runInContext(functionSource('drawPhoto'), ctx);
         return { cv, draw: () => ctx.drawPhoto({ style: {}, _drift: { zoom } }, {}, 1440, 1920, true) };
     };
@@ -360,4 +360,34 @@ test('every photo uses the canvas by default, portrait ones drawn at the size of
     assert.deepEqual([m.cv.width, m.cv.height], [1440, 1920], 'never more than the photo has');
     m = mk(1, 2); m.draw();
     assert.deepEqual([m.cv.width, m.cv.height], [1620, 2160], 'the 2x Lab mode still wins when larger');
+});
+
+test('portrait: the left and right edges fade out into the blurred fill, unless "hard-edges" is on', () => {
+    const ops = [];
+    const mk = feather => {
+        const g = {
+            drawImage: () => ops.push('draw'),
+            createLinearGradient: (x0, y0, x1) => ({ x0, x1, addColorStop() {} }),
+            fillRect: (x, y, w) => ops.push('fade@' + Math.round(x) + ':' + Math.round(w)),
+            set globalCompositeOperation(v) { ops.push('op:' + v); }
+        };
+        const cv = { style: {}, getContext: () => g };
+        const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale: 1, canvasSoft: false, canvasFeather: feather, EDGE_FEATHER_PX: 10, photoCanvas: () => cv });
+        vm.runInContext(functionSource('drawPhoto'), ctx);
+        ctx.drawPhoto({ style: {}, _drift: { zoom: 1.5 } }, {}, 1440, 1920, true);
+        return cv;
+    };
+    const cv = mk(true);
+    assert.deepEqual(ops, ['draw', 'op:destination-out', 'fade@0:15', 'fade@1200:15', 'op:source-over'], 'both edges, 10 px at 1.5x');
+    assert.equal(cv.width, 1215);
+    ops.length = 0;
+    mk(false);
+    assert.deepEqual(ops, ['draw'], 'hard edges: just the picture');
+    ops.length = 0;
+    const g = { drawImage: () => ops.push('draw') };
+    const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale: 1, canvasSoft: false, canvasFeather: true, EDGE_FEATHER_PX: 10, photoCanvas: () => ({ style: {}, getContext: () => g }) });
+    vm.runInContext(functionSource('drawPhoto'), ctx);
+    ctx.drawPhoto({ style: { width: '2112px', height: '1188px' } }, {}, 3840, 2160, false);
+    assert.deepEqual(ops, ['draw'], 'landscape is never feathered');
+    assert.match(source, /canvasFeather = on\.indexOf\('hard-edges'\) < 0;/);
 });

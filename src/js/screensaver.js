@@ -98,12 +98,15 @@
         ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
         ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
         ['old-drift', 'picture movement the original way (smooth CSS drift, original speed, plain picture)'],
+        ['hard-edges', 'portrait: hard side edges (the default blends them into the blurred fill)'],
         ['canvas-off', 'never use the canvas (plain picture for all)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
         ['canvas-3x', 'canvas at three times the resolution (heavy)'],
         ['canvas-soft', 'canvas, very slightly softened (uses 2x)']
     ];
     var SLOW_DRAW_MS = 400;         // a canvas draw slower than this drops to a lighter mode
+    var EDGE_FEATHER_PX = 10;       // portrait canvas: width of the soft left / right edge, in canvas pixels per zoom
+    var canvasFeather = true;       // a hard edge zooming past whole pixels ticks; a soft one blends with the fill
     var canvasSoft = false;         // a very light blur while drawing, to even out sharp / soft pulsing
     var canvasScale = 1;            // backing-store size relative to CSS pixels; 2 = supersampled
     // Photos drift in a large tiled layer that shows moving lines on the TV, whatever the photo's
@@ -335,7 +338,26 @@
         g.imageSmoothingQuality = 'high';
         // About half a CSS pixel of blur, in canvas pixels.
         if (canvasSoft) g.filter = 'blur(' + (0.5 * factor) + 'px)';
-        if (contain) g.drawImage(img, 0, 0, cv.width, cv.height);
+        if (contain) {
+            g.drawImage(img, 0, 0, cv.width, cv.height);
+            if (canvasFeather) {
+                // Fade the left and right edges to transparent so they blend into the blurred fill.
+                var fw = Math.min(cv.width / 4, EDGE_FEATHER_PX * factor);
+                g.filter = 'none';
+                g.globalCompositeOperation = 'destination-out';
+                var lg = g.createLinearGradient(0, 0, fw, 0);
+                lg.addColorStop(0, 'rgba(0,0,0,1)');
+                lg.addColorStop(1, 'rgba(0,0,0,0)');
+                g.fillStyle = lg;
+                g.fillRect(0, 0, fw, cv.height);
+                var rg = g.createLinearGradient(cv.width, 0, cv.width - fw, 0);
+                rg.addColorStop(0, 'rgba(0,0,0,1)');
+                rg.addColorStop(1, 'rgba(0,0,0,0)');
+                g.fillStyle = rg;
+                g.fillRect(cv.width - fw, 0, fw, cv.height);
+                g.globalCompositeOperation = 'source-over';
+            }
+        }
         else g.drawImage(img, (cv.width - dw * factor) / 2, (cv.height - dh * factor) / 2,
             dw * factor, dh * factor);
     }
@@ -742,6 +764,7 @@
         canvasSoft = !plain && on.indexOf('canvas-soft') >= 0;
         canvasScale = plain ? 1 : (on.indexOf('canvas-3x') >= 0 ? 3 : (on.indexOf('canvas-2x') >= 0 || canvasSoft ? 2 : 1));
         canvasMode = !plain;
+        canvasFeather = on.indexOf('hard-edges') < 0;
         on.forEach(function (flag) { root.classList.add('rt-' + flag); });
         if (on.length) DevLog.log('Screen saver render test: ' + on.join(', '));
     }
