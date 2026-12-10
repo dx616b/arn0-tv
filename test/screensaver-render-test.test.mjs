@@ -183,7 +183,10 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
     const calls = [];
     const canvases = [];
     const makeCanvas = () => {
-        const cv = { width: -1, height: -1, className: '', getContext: () => ({ drawImage: (...a) => calls.push(a) }) };
+        const cv = {
+            width: -1, height: -1, className: '', style: {},
+            getContext: () => ({ set imageSmoothingQuality(v) { cv.quality = v; }, drawImage: (...a) => calls.push(a) })
+        };
         canvases.push(cv);
         return cv;
     };
@@ -205,40 +208,46 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
     ctx.drawPhoto(layer, img, 3840, 2160, false);
     assert.equal(canvases.length, 1);
     assert.deepEqual([canvases[0].width, canvases[0].height], [2112, 1188]);
+    assert.equal(canvases[0].quality, 'high');
     let [src, x, y, w, h] = calls[0];
     assert.equal(src, img);
     assert.ok(Math.abs(w / h - 3840 / 2160) < 1e-9, 'aspect kept');
     assert.ok(w >= 2112 && h >= 1188, 'covers the whole layer');
     assert.ok(Math.abs(x - (2112 - w) / 2) < 1e-9 && Math.abs(y - (1188 - h) / 2) < 1e-9, 'centred');
+    assert.equal(canvases[0].style.width, '', 'landscape fills the layer through CSS');
 
-    // A wider-than-16:9 photo is cropped at the sides, a taller one at the top and bottom
+    // A wider-than-16:9 photo is cropped at the sides
     ctx.drawPhoto(layer, img, 4000, 1000, false);
     [, , , w, h] = calls[1];
     assert.equal(h, 1188);
     assert.ok(w > 2112);
 
-    // Portrait: contained in the 1920x1080 view, so full height with side margins
+    // Portrait: the canvas is only the photo, centred, not the whole screen
     ctx.drawPhoto(layer, img, 1000, 1500, true);
-    assert.deepEqual([canvases[0].width, canvases[0].height], [1920, 1080], 'contain uses the view, not the layer');
-    [, x, y, w, h] = calls[2];
-    assert.equal(h, 1080);
-    assert.ok(Math.abs(w - 720) < 1e-9);
-    assert.ok(Math.abs(x - (1920 - 720) / 2) < 1e-9 && y === 0);
+    assert.deepEqual([canvases[0].width, canvases[0].height], [720, 1080], 'the photo, not 1920x1080');
+    assert.deepEqual([canvases[0].style.left, canvases[0].style.top, canvases[0].style.width, canvases[0].style.height],
+        ['600px', '0px', '720px', '1080px']);
+    assert.deepEqual(calls[2].slice(1), [0, 0, 720, 1080], 'drawn to fill that canvas');
+
+    // ...and landscape afterwards clears the portrait sizing again (the canvas is reused)
+    ctx.drawPhoto(layer, img, 3840, 2160, false);
+    assert.deepEqual([canvases[0].style.left, canvases[0].style.width], ['', '']);
+    assert.deepEqual([canvases[0].width, canvases[0].height], [2112, 1188]);
+
+    // Twice the resolution: a backing store of 2x, the same picture, still centred
+    ctx.canvasScale = 2;
+    ctx.drawPhoto(layer, img, 1000, 1500, true);
+    assert.deepEqual([canvases[0].width, canvases[0].height], [1440, 2160]);
+    assert.equal(canvases[0].style.width, '720px', 'shown at the same size');
+    assert.deepEqual(calls[4].slice(1), [0, 0, 1440, 2160]);
+    ctx.drawPhoto(layer, img, 3840, 2160, false);
+    assert.deepEqual([canvases[0].width, canvases[0].height], [4224, 2376]);
+    ctx.canvasScale = 1;
 
     // the canvas is reused for the next photo, and freed when the layer is released
     assert.equal(canvases.length, 1);
     ctx.releaseCanvas(layer);
     assert.deepEqual([canvases[0].width, canvases[0].height], [0, 0]);
-
-    // Twice the resolution: a backing store of 2x, the same picture, still centred
-    ctx.canvasScale = 2;
-    ctx.drawPhoto(layer, img, 1000, 1500, true);
-    assert.deepEqual([canvases[0].width, canvases[0].height], [3840, 2160]);
-    [, x, y, w, h] = calls[3];
-    assert.equal(h, 2160);
-    assert.ok(Math.abs(w - 1440) < 1e-9);
-    assert.ok(Math.abs(x - (3840 - 1440) / 2) < 1e-9 && y === 0);
-    ctx.canvasScale = 1;
 
     // the moving element follows the mode
     assert.deepEqual(ctx.sharpEl(layer), canvases[0], 'canvas mode moves the canvas');
@@ -246,10 +255,38 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
     assert.deepEqual(ctx.sharpEl(layer), { cls: '.ss-photo-img' });
 });
 
-test('canvas mode is fixed when the saver opens and the <img> is not loaded in it', () => {
+test('a canvas that cannot be made is not a failure: the saver falls back to the plain picture', () => {
+    const logs = [];
+    const classes = new Set(['rt-canvas-photo']);
+    const ctx = vm.createContext({
+        canvasMode: true,
+        $: () => ({ classList: { remove: c => classes.delete(c) } }),
+        DevLog: { log: m => logs.push(m) }
+    });
+    vm.runInContext(functionSource('canvasFallback'), ctx);
+    ctx.canvasFallback('draw failed (no 2d context)');
+    assert.equal(ctx.canvasMode, false);
+    assert.equal(classes.has('rt-canvas-photo'), false, 'the <img> shows again');
+    assert.match(logs[0], /draw failed \(no 2d context\); using the plain picture instead/);
+
+    // the draw itself reports the two ways a TV can refuse
+    const draw = vm.createContext({
+        VIEW_W: 1920, VIEW_H: 1080, canvasScale: 1,
+        photoCanvas: () => ({ style: {}, getContext: () => null })
+    });
+    vm.runInContext(functionSource('drawPhoto'), draw);
+    assert.throws(() => draw.drawPhoto({ style: {} }, {}, 100, 100, false), /no 2d context/);
+    const noCanvas = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale: 1, photoCanvas: () => ({ style: {} }) });
+    vm.runInContext(functionSource('drawPhoto'), noCanvas);
+    assert.throws(() => noCanvas.drawPhoto({ style: {} }, {}, 100, 100, false), /no canvas/);
+});
+
+test('canvas mode is fixed when the saver opens, the draw is guarded, and a slow draw drops a mode', () => {
     assert.match(source, /canvasScale = on\.indexOf\('canvas-2x'\) >= 0 \? 2 : 1;\s*canvasMode = canvasScale > 1 \|\| on\.indexOf\('canvas-photo'\) >= 0;/);
     assert.match(source, /if \(canvasMode\) root\.classList\.add\('rt-canvas-photo'\);/);
-    assert.match(source, /if \(canvasMode && ow && oh\) \{\s*if \(imgEl\) imgEl\.removeAttribute\('src'\);\s*var drawStart = Date\.now\(\);\s*drawPhoto\(back, img, ow, oh, contain\);/);
+    assert.match(source, /try \{\s*drawPhoto\(back, img, ow, oh, contain\);\s*viaCanvas = true;\s*\} catch \(e\) \{\s*releaseCanvas\(back\);\s*canvasFallback\(/);
+    assert.match(source, /if \(!viaCanvas\) \{\s*if \(imgEl\) imgEl\.src = url;/);
+    assert.match(source, /if \(took > SLOW_DRAW_MS\) \{\s*if \(canvasScale > 1\) \{\s*canvasScale = 1;/);
     assert.match(source, /Screen saver canvas: ' \+ drawn\.width/);
 });
 

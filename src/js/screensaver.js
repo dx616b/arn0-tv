@@ -96,6 +96,7 @@
         ['canvas-photo', 'draw photos on a canvas'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)']
     ];
+    var SLOW_DRAW_MS = 400;         // a canvas draw slower than this drops to a lighter mode
     var canvasScale = 1;            // backing-store size relative to CSS pixels; 2 = supersampled
     var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
     var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
@@ -286,18 +287,41 @@
         var w = contain ? VIEW_W : (parseInt(layer.style.width, 10) || VIEW_W);
         var h = contain ? VIEW_H : (parseInt(layer.style.height, 10) || VIEW_H);
         var cv = photoCanvas(layer);
-        // The element is sized in CSS (100%), so a larger backing store is only drawn at higher
-        // resolution; the TV then averages several texels per pixel, which softens the sharp /
-        // soft pulsing of fine detail as the picture moves by fractions of a pixel.
-        cv.width = w * canvasScale;
-        cv.height = h * canvasScale;
+        if (!cv.getContext) throw new Error('no canvas');
         // Same fit as the <img> it replaces: cover for landscape, contain for portrait, centred.
         var scale = contain ? Math.min(w / ow, h / oh) : Math.max(w / ow, h / oh);
-        var dw = ow * scale * canvasScale;
-        var dh = oh * scale * canvasScale;
+        var dw = ow * scale;
+        var dh = oh * scale;
+        if (contain) {
+            // Portrait: the canvas is only the photo, centred, not the whole screen (about 60% less
+            // memory). It zooms about its own centre, which is the screen centre either way.
+            cv.style.left = ((w - dw) / 2) + 'px';
+            cv.style.top = ((h - dh) / 2) + 'px';
+            cv.style.width = dw + 'px';
+            cv.style.height = dh + 'px';
+        } else {
+            cv.style.left = cv.style.top = cv.style.width = cv.style.height = '';
+        }
+        // A larger backing store is only drawn at higher resolution (the element is sized in CSS);
+        // the TV then averages several texels per pixel, which softens the sharp / soft pulsing of
+        // fine detail as the picture moves by fractions of a pixel.
+        cv.width = Math.round((contain ? dw : w) * canvasScale);
+        cv.height = Math.round((contain ? dh : h) * canvasScale);
         var g = cv.getContext('2d');
+        if (!g) throw new Error('no 2d context');
         g.imageSmoothingQuality = 'high';
-        g.drawImage(img, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh);
+        if (contain) g.drawImage(img, 0, 0, cv.width, cv.height);
+        else g.drawImage(img, (cv.width - dw * canvasScale) / 2, (cv.height - dh * canvasScale) / 2,
+            dw * canvasScale, dh * canvasScale);
+    }
+
+    // The canvas is an optimisation of how the photo is drawn, never a requirement: if a TV cannot
+    // make one, fall back to the plain <img> for the rest of this open.
+    function canvasFallback(reason) {
+        canvasMode = false;
+        var root = $('screensaver');
+        if (root) root.classList.remove('rt-canvas-photo');
+        DevLog.log('Screen saver canvas: ' + reason + '; using the plain picture instead');
     }
 
     function releaseCanvas(layer) {
@@ -773,15 +797,36 @@
             back.classList.toggle('portrait', portrait);
             back.classList.toggle('landscape', !portrait);
             back.classList.toggle('no-blur', contain && !wantBlur);
+            var viaCanvas = false;
             if (canvasMode && ow && oh) {
-                if (imgEl) imgEl.removeAttribute('src');
                 var drawStart = Date.now();
-                drawPhoto(back, img, ow, oh, contain);
-                var drawn = photoCanvas(back);
-                DevLog.log('Screen saver canvas: ' + drawn.width + 'x' + drawn.height + ' drawn in ' +
-                    (Date.now() - drawStart) + ' ms');
-            } else if (imgEl) imgEl.src = url;
-            else back.style.backgroundImage = 'url("' + url + '")';
+                try {
+                    drawPhoto(back, img, ow, oh, contain);
+                    viaCanvas = true;
+                } catch (e) {
+                    releaseCanvas(back);
+                    canvasFallback('draw failed (' + (e && e.message ? e.message : e) + ')');
+                }
+                if (viaCanvas) {
+                    if (imgEl) imgEl.removeAttribute('src');
+                    var drawn = photoCanvas(back);
+                    var took = Date.now() - drawStart;
+                    DevLog.log('Screen saver canvas: ' + drawn.width + 'x' + drawn.height + ' drawn in ' + took + ' ms');
+                    // Too slow for this TV: drop to a lighter mode for the following photos.
+                    if (took > SLOW_DRAW_MS) {
+                        if (canvasScale > 1) {
+                            canvasScale = 1;
+                            DevLog.log('Screen saver canvas: slow, dropping to 1x');
+                        } else {
+                            canvasFallback('slow (' + took + ' ms)');
+                        }
+                    }
+                }
+            }
+            if (!viaCanvas) {
+                if (imgEl) imgEl.src = url;
+                else back.style.backgroundImage = 'url("' + url + '")';
+            }
             var bi;
             for (bi = 0; bi < blurImgs.length; bi++) {
                 (function (blurEl) {
