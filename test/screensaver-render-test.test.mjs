@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 
 const source = fs.readFileSync(new URL('../src/js/screensaver.js', import.meta.url), 'utf8');
+const css = fs.readFileSync(new URL('../src/css/style.css', import.meta.url), 'utf8');
 function functionSource(name) {
     const start = source.indexOf('    function ' + name + '(');
     assert.ok(start >= 0, name);
@@ -37,7 +38,7 @@ test('only known switches that are on become classes when the saver opens, and e
     const f = setup(['no-backface', 'bogus', 'no-fade']);
     f.classes.add('rt-no-orient'); // left over from an earlier open
     f.ctx.applyRenderTest();
-    assert.deepEqual([...f.classes].sort(), ['rt-canvas-photo', 'rt-no-backface', 'rt-no-fade'], 'the canvas is on by default');
+    assert.deepEqual([...f.classes].sort(), ['rt-no-backface', 'rt-no-fade']);
     assert.ok(f.logs.some(l => /render test: no-backface, no-fade/.test(l)), 'the log names the variant in use');
 });
 
@@ -45,7 +46,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
     for (const initial of [[], undefined, 'no-fade', null]) {
         const f = setup(initial);
         f.ctx.applyRenderTest();
-        assert.deepEqual([...f.classes], ['rt-canvas-photo'], 'only the default canvas');
+        assert.equal(f.classes.size, 0);
         assert.equal(f.logs.length, 0);
     }
 });
@@ -53,7 +54,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 14, 'thirteen switches and a reset');
+    assert.equal(actions.length, 15, 'fourteen switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
@@ -202,6 +203,7 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
     const children = [];
     const layer = {
         style: { width: '2112px', height: '1188px' },
+        classList: { contains: c => layer._canvas && c === 'ss-canvas' },
         querySelector: sel => (sel === '.ss-photo-canvas' ? children.find(c => c.className === 'ss-photo-canvas') || null
             : { cls: sel }),
         appendChild: el => { children.push(el); }
@@ -267,23 +269,21 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
     assert.deepEqual([canvases[0].width, canvases[0].height], [0, 0]);
 
     // the moving element follows the mode
-    assert.deepEqual(ctx.sharpEl(layer), canvases[0], 'canvas mode moves the canvas');
-    ctx.canvasMode = false;
+    layer._canvas = true;
+    assert.deepEqual(ctx.sharpEl(layer), canvases[0], 'a canvas photo moves the canvas');
+    layer._canvas = false;
     assert.deepEqual(ctx.sharpEl(layer), { cls: '.ss-photo-img' });
 });
 
 test('a canvas that cannot be made is not a failure: the saver falls back to the plain picture', () => {
     const logs = [];
-    const classes = new Set(['rt-canvas-photo']);
     const ctx = vm.createContext({
         canvasMode: true,
-        $: () => ({ classList: { remove: c => classes.delete(c) } }),
         DevLog: { log: m => logs.push(m) }
     });
     vm.runInContext(functionSource('canvasFallback'), ctx);
     ctx.canvasFallback('draw failed (no 2d context)');
     assert.equal(ctx.canvasMode, false);
-    assert.equal(classes.has('rt-canvas-photo'), false, 'the <img> shows again');
     assert.match(logs[0], /draw failed \(no 2d context\); using the plain picture instead/);
 
     // the draw itself reports the two ways a TV can refuse
@@ -299,9 +299,8 @@ test('a canvas that cannot be made is not a failure: the saver falls back to the
 });
 
 test('canvas mode is fixed when the saver opens, the draw is guarded, and a slow draw drops a mode', () => {
-    assert.match(source, /var plain = on\.indexOf\('canvas-off'\) >= 0 \|\| on\.indexOf\('old-drift'\) >= 0 \|\| on\.indexOf\('old-photos'\) >= 0;\s*canvasSoft = !plain && on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = plain \? 1 : \(on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\)\);\s*canvasMode = !plain;/);
-    assert.match(source, /if \(canvasMode\) root\.classList\.add\('rt-canvas-photo'\);/);
-    assert.match(source, /try \{\s*drawPhoto\(back, img, ow, oh, contain\);\s*viaCanvas = true;\s*\} catch \(e\) \{\s*releaseCanvas\(back\);\s*canvasFallback\(/);
+    assert.match(source, /var plain = on\.indexOf\('canvas-off'\) >= 0 \|\| on\.indexOf\('old-drift'\) >= 0 \|\| on\.indexOf\('old-photos'\) >= 0;\s*canvasSoft = !plain && on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = plain \? 1 : \(on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\)\);\s*canvasMode = !plain;\s*canvasAlways = !plain && \(canvasSoft \|\| canvasScale > 1 \|\| on\.indexOf\('canvas-always'\) >= 0\);/);
+    assert.match(source, /try \{\s*drawPhoto\(back, img, ow, oh, contain\);\s*viaCanvas = true;\s*\} catch \(e\) \{\s*releaseCanvas\(back\);\s*back\.classList\.remove\('ss-canvas'\);\s*canvasFallback\(/);
     assert.match(source, /if \(!viaCanvas\) \{\s*if \(imgEl\) imgEl\.src = url;/);
     assert.match(source, /if \(took > SLOW_DRAW_MS\) \{[\s\S]*?if \(canvasSoft\) \{\s*canvasSoft = false;[\s\S]*?canvasScale = canvasScale > 2 \? 2 : 1;/);
     assert.match(source, /Screen saver canvas: ' \+ drawn\.width/);
@@ -341,4 +340,15 @@ test('the "old-drift" switch uses the plain picture, no whole-pixel steps and th
     assert.match(source, /function stepPanOn\(\) \{\s*return !oldDrift\(\) && renderTestOn\(\)\.indexOf\('pixel-steps'\) >= 0;/);
     assert.match(source, /base \* panSpeed\(\)\.factor \/ \(oldDrift\(\) \? 1\.3 : 1\)/);
     assert.match(source, /\['old-drift', 'picture movement the original way/);
+});
+
+test('by default only big pictures use the canvas; the plain picture is used for the rest', () => {
+    assert.match(source, /var BIG_PHOTO_PX = 3000000;/);
+    assert.match(source, /var wantCanvas = canvasMode && ow && oh && \(canvasAlways \|\| ow \* oh > BIG_PHOTO_PX\);\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
+    const big = (w, h) => w * h > 3000000;
+    assert.equal(big(1920, 1080), false, 'a 1080p Bing photo stays a plain picture');
+    assert.equal(big(2560, 1440), true);
+    assert.equal(big(3840, 2160), true);
+    assert.match(css, /#screensaver \.ss-photo\.ss-canvas \.ss-photo-canvas \{ display: block; \}/);
+    assert.match(css, /#screensaver \.ss-photo\.ss-canvas \.ss-photo-img \{ display: none; \}/);
 });

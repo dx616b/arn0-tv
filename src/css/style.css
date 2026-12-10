@@ -3079,8 +3079,8 @@ html.preview, html.preview body {
     width: 100%;
     height: 100%;
 }
-#screensaver.rt-canvas-photo .ss-photo-canvas { display: block; }
-#screensaver.rt-canvas-photo .ss-photo-img { display: none; }
+#screensaver .ss-photo.ss-canvas .ss-photo-canvas { display: block; }
+#screensaver .ss-photo.ss-canvas .ss-photo-img { display: none; }
 .ss-photo.portrait .ss-photo-canvas { transform-origin: center center; }
 .ss-photo.contain .ss-photo-canvas { will-change: transform; }
 

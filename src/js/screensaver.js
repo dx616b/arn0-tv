@@ -98,7 +98,8 @@
         ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
         ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
         ['old-drift', 'picture movement the original way (smooth CSS drift, original speed, plain picture)'],
-        ['canvas-off', 'plain picture instead of the canvas (the old way)'],
+        ['canvas-always', 'canvas for every photo (default: only big ones)'],
+        ['canvas-off', 'never use the canvas (plain picture for all)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
         ['canvas-3x', 'canvas at three times the resolution (heavy)'],
         ['canvas-soft', 'canvas, very slightly softened (uses 2x)']
@@ -106,6 +107,10 @@
     var SLOW_DRAW_MS = 400;         // a canvas draw slower than this drops to a lighter mode
     var canvasSoft = false;         // a very light blur while drawing, to even out sharp / soft pulsing
     var canvasScale = 1;            // backing-store size relative to CSS pixels; 2 = supersampled
+    // The tile lines only show on big pictures, so by default only those are drawn on a canvas and
+    // the plain <img> (sharper to start, cheaper) is used for the rest.
+    var BIG_PHOTO_PX = 3000000;
+    var canvasAlways = false;
     var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
     var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
     var STEP_MAX_MS = 1000;         // ...and the longest it waits between looks
@@ -280,7 +285,7 @@
     }
 
     function sharpEl(layer) {
-        return layer.querySelector(canvasMode ? '.ss-photo-canvas' : '.ss-photo-img');
+        return layer.querySelector(layer.classList.contains('ss-canvas') ? '.ss-photo-canvas' : '.ss-photo-img');
     }
 
     // Canvas mode: the photo is drawn once onto a canvas, which the TV composites as a single
@@ -334,8 +339,6 @@
     // make one, fall back to the plain <img> for the rest of this open.
     function canvasFallback(reason) {
         canvasMode = false;
-        var root = $('screensaver');
-        if (root) root.classList.remove('rt-canvas-photo');
         DevLog.log('Screen saver canvas: ' + reason + '; using the plain picture instead');
     }
 
@@ -727,7 +730,6 @@
         var root = $('screensaver');
         if (!root) return;
         RENDER_TEST.forEach(function (pair) { root.classList.remove('rt-' + pair[0]); });
-        root.classList.remove('rt-canvas-photo');
         var on = renderTestOn();
         // The canvas is the default: it has no tile edges, so the picture can drift smoothly without
         // the moving lines a tiled <img> layer shows on some TVs, and it is the same picture quality.
@@ -735,9 +737,8 @@
         canvasSoft = !plain && on.indexOf('canvas-soft') >= 0;
         canvasScale = plain ? 1 : (on.indexOf('canvas-3x') >= 0 ? 3 : (on.indexOf('canvas-2x') >= 0 || canvasSoft ? 2 : 1));
         canvasMode = !plain;
+        canvasAlways = !plain && (canvasSoft || canvasScale > 1 || on.indexOf('canvas-always') >= 0);
         on.forEach(function (flag) { root.classList.add('rt-' + flag); });
-        // The canvas variants share one set of CSS rules.
-        if (canvasMode) root.classList.add('rt-canvas-photo');
         if (on.length) DevLog.log('Screen saver render test: ' + on.join(', '));
     }
 
@@ -828,13 +829,16 @@
             back.classList.toggle('landscape', !portrait);
             back.classList.toggle('no-blur', contain && !wantBlur);
             var viaCanvas = false;
-            if (canvasMode && ow && oh) {
+            var wantCanvas = canvasMode && ow && oh && (canvasAlways || ow * oh > BIG_PHOTO_PX);
+            back.classList.toggle('ss-canvas', !!wantCanvas);
+            if (wantCanvas) {
                 var drawStart = Date.now();
                 try {
                     drawPhoto(back, img, ow, oh, contain);
                     viaCanvas = true;
                 } catch (e) {
                     releaseCanvas(back);
+                    back.classList.remove('ss-canvas');
                     canvasFallback('draw failed (' + (e && e.message ? e.message : e) + ')');
                 }
                 if (viaCanvas) {
@@ -2138,7 +2142,7 @@
         layers.forEach(function (l, li) {
             l.style.opacity = '0';
             l.style.backgroundImage = '';
-            l.classList.remove('contain', 'portrait', 'landscape', 'no-blur');
+            l.classList.remove('contain', 'portrait', 'landscape', 'no-blur', 'ss-canvas');
             l._drift = null;
             stopStep(l);
             l._leg = null;
