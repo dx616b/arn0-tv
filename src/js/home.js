@@ -50,7 +50,7 @@
     }
 
     // Hold OK on an app / console / quick pick to rearrange on Home (no Settings).
-    var HOLD_MS = 300;
+    var HOLD_MS = 400;
     var holdTimer = null;
     var holdEl = null;
     var holdFired = false;

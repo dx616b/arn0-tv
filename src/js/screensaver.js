@@ -1215,7 +1215,7 @@
     var pausedLeg = null;
     var musicWasPlaying = false;
     var enterTimer = null;
-    var HOLD_MS = 300;
+    var HOLD_MS = 400;
     var shownPhoto = null;
     var menuOpen = false;
     var menuArmed = false;

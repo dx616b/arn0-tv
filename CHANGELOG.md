@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Screensaver
-- Open the hold menus faster: holding OK or Back now takes 0.3 s (it was 0.6 s for OK and 0.9 s for Back)
+- Open the hold menus faster: holding OK or Back now takes 0.4 s (it was 0.6 s for OK and 0.9 s for Back)
 - Decode each screen saver photo before it is shown and starts moving, and release the hidden layer (its drift animation and decoded picture) once it has faded out, to reduce the moving squares and lines some photos showed on the TV when the picture changed
 - Log each screen saver photo's size, orientation, file type and source to the Lab log, so a photo that shows artefacts can be identified
 - Draw screen saver photos on a canvas by default: a canvas has no tile edges, so the picture drifts smoothly without the moving squares and lines a tiled picture layer showed on some TVs; portrait photos are drawn at the size of their largest zoom, so the drift only ever shrinks them (stretched from 1x their edges looked scaled); their left and right edges fade into the blurred fill, because a hard edge zooming past whole pixels ticked; it falls back to the plain picture by itself if a TV cannot make a canvas or is slow at it
