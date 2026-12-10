@@ -181,7 +181,8 @@ function vetroPage({ port = 0 } = {}) {
 test('the Vetro page shows the port and both tests, and each test reports in words', () => {
     const f = vetroPage();
     f.ctx.SettingsVetro.render();
-    const chips = f.body.children.flatMap(block => block.children.flatMap(c => (c.children || [c])));
+    const chips = f.body.children.filter(block => block.children).flatMap(block => block.children.flatMap(c => (c.children || [c])));
+    assert.equal(f.body.children[0].note, 'Needs the Arn0+ Shard in Vetro.', 'the requirement is the first line of the page');
     const kinds = chips.filter(c => c.item).map(c => c.item.kind);
     assert.deepEqual(kinds, ['port', 'check', 'screenoff']);
     assert.equal(f.ctx.SettingsVetro.summary(), 'Auto');

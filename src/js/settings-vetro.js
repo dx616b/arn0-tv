@@ -64,6 +64,8 @@
         var body = $('vetro-body');
         body.innerHTML = '';
 
+        body.appendChild(note('Needs the Arn0+ Shard in Vetro.'));
+
         var portBlock = el('div', 'setting-block');
         portBlock.appendChild(el('h2', '', 'Port'));
         var portChips = el('div', 'chips wrap');
@@ -78,7 +80,7 @@
         testChips.appendChild(chip('Test connection', false, { kind: 'check' }));
         testChips.appendChild(chip('Test screen off', false, { kind: 'screenoff' }));
         testBlock.appendChild(testChips);
-        testBlock.appendChild(note('Both need the "Arn0+" Shard installed and switched on in Vetro. Test screen off turns the screen off. To turn it on again, press any button on the remote.'));
+        testBlock.appendChild(note('Test screen off: press any remote button to turn it on again.'));
         var result = note(status);
         result.id = 'vetro-status';
         testBlock.appendChild(result);
