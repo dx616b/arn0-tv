@@ -18,7 +18,7 @@
         chromeHide: 'Hides caption, music and hints. A key brings the text back.',
         clock: 'Fade: fades out after the text. Keep showing: stays until the screen goes dark.',
         screenOff: 'Needs Vetro. When the screen goes black, Vetro turns the panel off (Picture Off). To turn it on again, press any button on the remote. Needs the Arn0+ screen-off Shard in Vetro; test it under Settings → System → Vetro.',
-        keepAwake: 'For OLED TVs whose own saver interrupts this one. Active only while this saver shows pictures.',
+        keepAwake: 'For OLED TVs whose own saver interrupts this one. Runs while Arn0+ is open, on Home too.',
         pan: 'Slow move across the photo so stills do not burn in. The clock drifts too.',
         panSpeed: 'How fast each drift pass runs.',
         blur: 'Soft side fill for tall photos. Off shows plain bars instead.'
@@ -177,6 +177,7 @@
         }
         Prefs.get().screensaver[item.key] = item.value;
         Prefs.save();
+        if (item.key === 'keepAwake' && window.KeepAwake) KeepAwake.sync();
         // Otherwise a countdown that began before the change could fire straight away.
         Screensaver.poke();
         SettingsCore.withFocusRestore($('screensaver-body'), renderScreensaver);

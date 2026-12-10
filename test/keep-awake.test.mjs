@@ -27,9 +27,10 @@ function setup({ enabled = true, appcommon = true, playRejects = false, hidden =
         body: stage,
         addEventListener: (n, fn) => { listeners['doc:' + n] = fn; }
     };
+    const prefs = { screensaver: { keepAwake: enabled } };
     const ctx = vm.createContext({
         DevLog: { log: m => logs.push(m) },
-        Prefs: { get: () => ({ screensaver: { keepAwake: enabled } }) },
+        Prefs: { get: () => prefs },
         document: doc,
         Screensaver: { isOpen: () => ctx.__open },
         webapis: appcommon ? { appcommon: {
@@ -41,7 +42,7 @@ function setup({ enabled = true, appcommon = true, playRejects = false, hidden =
     ctx.window = ctx;
     ctx.addEventListener = (n, fn) => { listeners[n] = fn; };
     vm.runInContext(source, ctx);
-    return { KeepAwake: ctx.KeepAwake, ctx, logs, calls, video, stage, doc, listeners };
+    return { KeepAwake: ctx.KeepAwake, ctx, logs, calls, video, stage, doc, listeners, prefs };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -61,17 +62,36 @@ test('on: asks the TV to hold its saver off and plays a muted, looping clip behi
     assert.ok(f.logs.some(l => /clip playing/.test(l)));
 });
 
-test('stop: unloads the clip and puts the TV saver back on, once', () => {
+test('turning the option off unloads the clip and puts the TV saver back on, once', () => {
     const f = setup();
     f.KeepAwake.start();
-    f.KeepAwake.stop();
+    f.prefs.screensaver.keepAwake = false;
+    f.KeepAwake.sync();
     assert.deepEqual([...f.calls], [0, 1]);
     assert.equal(f.video.paused, true);
     assert.equal(f.video.src, undefined, 'source removed');
     assert.equal(f.video.loads, 1, 'decoder released');
     assert.equal(f.KeepAwake.isActive(), false);
+    f.KeepAwake.sync();
+    assert.deepEqual([...f.calls], [0, 1], 'a second sync does nothing');
+});
+
+test('the saver no longer starts or stops the clip: stop() while the option is on changes nothing', () => {
+    const f = setup();
+    f.KeepAwake.start();
     f.KeepAwake.stop();
-    assert.deepEqual([...f.calls], [0, 1], 'a second stop does nothing');
+    assert.equal(f.KeepAwake.isActive(), true);
+    assert.deepEqual([...f.calls], [0]);
+    assert.equal(f.video.paused, false);
+});
+
+test('it starts when the app has loaded, on Home, with no saver involved', () => {
+    const f = setup();
+    assert.equal(f.KeepAwake.isActive(), false);
+    f.listeners.load();
+    assert.equal(f.KeepAwake.isActive(), true);
+    assert.deepEqual([...f.calls], [0]);
+    assert.equal(setup({ enabled: false }).KeepAwake.isActive(), false);
 });
 
 test('off by default: nothing is requested and no clip is created', () => {
@@ -98,7 +118,6 @@ test('a TV without webapis.appcommon still plays the clip, and the log says why 
     await flush();
     assert.equal(f.video.paused, false);
     assert.ok(f.logs.some(l => /no webapis\.appcommon/.test(l) && /webapis\.js/.test(l)));
-    f.KeepAwake.stop();
 });
 
 test('a clip the TV refuses to play is logged, and the saver is still restored on stop', async () => {
@@ -106,11 +125,12 @@ test('a clip the TV refuses to play is logged, and the saver is still restored o
     f.KeepAwake.start();
     await flush();
     assert.ok(f.logs.some(l => /clip would not play/.test(l)));
-    f.KeepAwake.stop();
+    f.prefs.screensaver.keepAwake = false;
+    f.KeepAwake.sync();
     assert.deepEqual([...f.calls], [0, 1]);
 });
 
-test('hiding the app releases everything and returning resumes only if the saver is still open', () => {
+test('hiding the app releases everything and returning resumes it while the option is on', () => {
     const f = setup();
     f.KeepAwake.start();
     f.doc.hidden = true;
@@ -118,18 +138,17 @@ test('hiding the app releases everything and returning resumes only if the saver
     assert.equal(f.KeepAwake.isActive(), false);
     assert.deepEqual([...f.calls], [0, 1]);
     f.doc.hidden = false;
-    f.ctx.__open = false;
     f.listeners['doc:visibilitychange']();
-    assert.equal(f.KeepAwake.isActive(), false, 'saver closed meanwhile: stays off');
+    assert.equal(f.KeepAwake.isActive(), true, 'back in front: holds again, saver open or not');
 
     const g = setup();
     g.KeepAwake.start();
     g.doc.hidden = true;
     g.listeners['doc:visibilitychange']();
+    g.prefs.screensaver.keepAwake = false;
     g.doc.hidden = false;
-    g.ctx.__open = true;
     g.listeners['doc:visibilitychange']();
-    assert.equal(g.KeepAwake.isActive(), true, 'saver still open: holds again');
+    assert.equal(g.KeepAwake.isActive(), false, 'switched off meanwhile: stays off');
 });
 
 test('leaving the page releases the hold', () => {
@@ -139,12 +158,8 @@ test('leaving the page releases the hold', () => {
     assert.deepEqual([...f.calls], [0, 1]);
 });
 
-test('the saver drives it: starts on open and wake, stops on close and on the black screen', () => {
-    const saver = read('src/js/screensaver.js');
-    assert.match(saver, /if \(window\.KeepAwake\) KeepAwake\.start\(\);\s*var hintsBar/);
-    assert.match(saver, /instantFirst = false;\s*if \(window\.KeepAwake\) KeepAwake\.stop\(\);/);
-    assert.match(saver, /dark = true;[\s\S]{0,200}KeepAwake\.stop\(\);/);
-    assert.match(saver, /dark = false;\s*if \(window\.KeepAwake && !quiet\) KeepAwake\.start\(\);/);
+test('Settings tells it when the option changes', () => {
+    assert.match(read('src/js/settings-screensaver.js'), /if \(item\.key === 'keepAwake' && window\.KeepAwake\) KeepAwake\.sync\(\);/);
 });
 
 test('Samsung webapis.js is loaded first, the module before the saver, and the option is offered and off by default', () => {

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Screensaver
+- Fix the radio freezing for about 14 s and then restarting when the screen saver opened with **Keep TV screen saver away** on: the hidden clip is now started once when Arn0+ opens (or when you switch the option on) and keeps running on Home and in the saver, instead of starting with the saver; if it ever starts while a radio plays, the stream is restarted at once. The TV's own saver is therefore also held off on Home while Arn0+ is open
 - Add **Turn the screen off when it goes black (needs Vetro)** (Settings → Screen saver, off by default). When the saver goes black it asks Vetro's new **Arn0+** Shard (`shards/arn0`, built with `npm run pack:shard`) to switch the panel off with Samsung's Picture Off; to turn it on again, press any button on the remote. The Shard runs one fixed command and drops it if Vetro's agent is more than 15 s late and Arn0+ calls only its two routes, through its own background service; every answer is written to the Lab log. The key that wakes the TV is not always passed to the app, so once the TV confirms its screen is off the saver runs again at once with its text hidden (no new photo is fetched until a key arrives) instead of waiting, frozen, for a key; waking from black now clears the overlay in a quarter of a second (it faded out over 10 s). The new page **Settings → System → Vetro** holds the Vetro port (moved from Resource details, which uses the same setting) with **Test connection** and **Test screen off** buttons. See docs/screen-off.md
 
 ## 0.9.14-rc.3 (prerelease; WGT version 0.9.14)
