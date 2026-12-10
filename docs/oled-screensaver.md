@@ -20,7 +20,7 @@ Two things make it worse here:
 
 ## What the option does
 
-Only while Arn0+'s saver is **showing pictures**:
+While Arn0+ is **open and in front**, on Home and in the saver alike:
 
 1. Calls `webapis.appcommon.setScreenSaver(SCREEN_SAVER_OFF)` (Samsung's documented call for
    slideshows; no privilege is needed), and `SCREEN_SAVER_ON` again afterwards.
@@ -32,9 +32,12 @@ Only while Arn0+'s saver is **showing pictures**:
    ([tessel-tizen-tv #132](https://github.com/PatrickSt1991/tessel-tizen-tv/issues/132)), which saw
    `setScreenSaver(OFF)` succeed while the OLED saver still appeared.
 
-Both are released when the saver closes, when the app is hidden, and when the screen goes black
-(**Go dark after**), so the TV can rest and power off on its own timers. Home and every other
-screen keep the TV's burn-in protection.
+Both are released when the option is switched off or the app is hidden or closed. They start when
+the app has loaded (or when the option is switched on) and are not touched when the saver opens,
+closes or goes dark. They used to start with the saver, but starting a second media element made
+the TV drop a playing radio stream: on the TV the radio froze about 14 s after the saver opened.
+Started once at launch, before any music, the radio ran through Home, saver open and saver close
+with no stall at all.
 
 Every answer from the TV is written to **Settings → Advanced → Lab**'s log (lines starting
 `Keep awake:`), so a log from an OLED TV shows which part worked: whether `webapis.appcommon`
@@ -58,12 +61,14 @@ decoder.
 
 - **Unverified on this app.** It rests on Samsung's own wording and on two other apps' reports.
   Nobody has run it on an S90H yet, which is why it is opt-in.
-- **It works around a burn-in protection on purpose,** hence off by default and limited to the
-  time the saver is drifting pictures.
-- **Music.** The clip is a second media element next to the radio `<audio>`. A TV might pause one
-  of them; if music stops while this option is on, the Lab log will show the clip starting.
-- **Auto Power Off.** A TV might count the playing clip as activity. The clip stops when the screen
-  goes black, so **Go dark after** still lets the TV rest.
+- **It works around a burn-in protection on purpose,** hence off by default. It also keeps the TV's
+  own saver away on Home and other screens while Arn0+ is open.
+- **Music.** The clip is a second media element next to the radio `<audio>`. Starting it while a radio
+  stream plays makes the TV drop the stream (measured), so it starts at launch, before music, and if
+  it ever starts while music plays the radio stream is restarted at once.
+- **Auto Power Off.** A TV might count the playing clip as activity, so it may never power off on its
+  own while Arn0+ is open. Not measured yet; **Turn the screen off when it goes black** (Vetro) is the
+  way to really switch the panel off.
 - **Store review.** A Samsung certification reviewer might see this as circumventing a platform
   protection. It does not matter for Apps2Samsung sideloading; reconsider before any store listing.
 
