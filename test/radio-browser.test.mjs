@@ -8,7 +8,7 @@ const uuid = n => `${String(n).padStart(8, '0')}-1111-4111-8111-111111111111`;
 const station = (n, extra = {}) => ({ stationuuid: uuid(n), name: 'Station ' + n, codec: 'MP3',
     url_resolved: `https://radio.example/${n}.mp3`, tags: 'jazz,ambient', countrycode: 'GB', lastcheckok: 1, ...extra });
 
-function setup(response = [], storage = new Map()) {
+function setup(response = [], storage = new Map(), health = { stations: 67000 }) {
     const requests = [];
     const ctx = vm.createContext({ URL, Promise, Date, console,
         localStorage: {
@@ -17,6 +17,9 @@ function setup(response = [], storage = new Map()) {
         },
         Http: { xhrGet: (url, headers, text, timeout) => {
             requests.push({ url, timeout });
+            if (new URL(url).pathname === '/json/stats') {
+                return typeof health === 'function' ? health(url) : Promise.resolve(health);
+            }
             return typeof response === 'function' ? response(url, requests.length) : Promise.resolve(response);
         } }
     });
@@ -98,6 +101,47 @@ test('storage errors do not stop browsing or selected station use', async () => 
     const page = await R.search({});
     assert.equal(page.stations.length, 1);
     assert.equal(R.current().length, 1);
+});
+
+test('TV regression: a failed mirror followed by an empty-catalogue mirror reaches a populated mirror', async () => {
+    const { R, requests } = setup(url => {
+        const host = new URL(url).hostname;
+        if (host.startsWith('de1.')) return Promise.reject(new Error('HTTP 503'));
+        return Promise.resolve(host.startsWith('fi1.') ? [] : [station(1)]);
+    }, new Map(), () => Promise.resolve({ stations: 0 }));
+    const page = await R.search({});
+    assert.equal(page.stations.length, 1);
+    assert.deepEqual(requests.map(request => new URL(request.url).pathname), [
+        '/json/stations/search', '/json/stations/search', '/json/stats', '/json/stations/search'
+    ]);
+    assert.ok(new URL(requests.at(-1).url).hostname.startsWith('de2.'));
+});
+
+test('genuine empty searches remain valid when the mirror has a populated catalogue', async () => {
+    const { R, requests } = setup([]);
+    const page = await R.search({ name: 'no matches' });
+    assert.equal(page.stations.length, 0);
+    assert.equal(page.hasMore, false);
+    assert.equal(requests.filter(request => request.url.endsWith('/json/stats')).length, 1);
+    await R.search({ name: 'no matches' });
+    assert.equal(requests.length, 2, 'empty page from a healthy mirror is cached normally');
+});
+
+test('empty catalogues across all mirrors are errors, never cached as a successful empty directory', async () => {
+    const { R, requests } = setup([], new Map(), { stations: 0 });
+    R.remember([{ id: 'rb:' + uuid(1), title: 'Saved', urls: ['https://radio.example/live'] }]);
+    await assert.rejects(() => R.search({}), /empty-catalogue/);
+    const first = requests.length;
+    await assert.rejects(() => R.search({}), /empty-catalogue/);
+    assert.equal(first, 6);
+    assert.equal(requests.length, first + 3, 'short-lived health results are reused, not the failed page');
+    assert.equal(R.current()[0].title, 'Saved');
+});
+
+test('parallel empty tag queries share one server-health request', async () => {
+    const { R, requests } = setup([]);
+    await R.search({ tags: ['jazz', 'ambient', 'chillout'] });
+    assert.equal(requests.filter(request => request.url.endsWith('/json/stats')).length, 1);
 });
 
 test('directory failures are finite and leave the offline station cache intact', async () => {

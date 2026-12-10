@@ -188,7 +188,8 @@
             id: app.id,
             label: label,
             brand: brand,
-            iconPath: app.iconPath || ''
+            iconPath: app.iconPath || '',
+            version: app.version || ''
         };
         // Optional [vertical, horizontal] inset % for native icons that look undersized.
         var pad = iconPadFor(app, entry || {});

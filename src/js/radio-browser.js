@@ -61,6 +61,8 @@
     var mirror = 0;
     var pool = null;
     var pending = Object.create(null);
+    var healthCache = Object.create(null);
+    var healthPending = Object.create(null);
     var pageCache = [];
     var clicked = Object.create(null);
     var UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -126,20 +128,58 @@
         try { localStorage.setItem(CACHE_KEY, JSON.stringify(pool)); } catch (e) { /* optional cache */ }
     }
 
+    function mirrorRequest(index, path) {
+        var url = window.__TIZEN_MOCK__
+            ? '/api/radio-browser?mirror=' + index + '&path=' + encodeURIComponent(path)
+            : SERVERS[index] + path;
+        return Http.xhrGet(url, null, false, 7000);
+    }
+
+    // An empty search is valid only if this mirror still has a catalogue. A recovering
+    // server can return HTTP 200 / [] for everything, which must not pin us to that mirror.
+    // Coalesce/cache this small check briefly for parallel tag searches; no polling timer.
+    function mirrorHasCatalogue(index) {
+        var cachedHealth = healthCache[index];
+        if (cachedHealth && Date.now() - cachedHealth.at < 30000) return Promise.resolve(cachedHealth.ok);
+        if (healthPending[index]) return healthPending[index];
+        healthPending[index] = mirrorRequest(index, '/json/stats').then(function (stats) {
+            if (!stats || typeof stats.stations !== 'number' || !isFinite(stats.stations) || stats.stations < 0) {
+                throw new Error('invalid-server-stats');
+            }
+            var ok = stats.stations > 0;
+            healthCache[index] = { at: Date.now(), ok: ok };
+            delete healthPending[index];
+            return ok;
+        }, function (error) { delete healthPending[index]; throw error; }).catch(function (error) {
+            delete healthPending[index];
+            throw error;
+        });
+        return healthPending[index];
+    }
+
     function api(path) {
         if (pending[path]) return pending[path];
         var tries = 0;
+        var firstMirror = mirror;
         function attempt() {
-            var index = mirror;
-            var url = window.__TIZEN_MOCK__
-                ? '/api/radio-browser?mirror=' + index + '&path=' + encodeURIComponent(path)
-                : SERVERS[index] + path;
-            return Http.xhrGet(url, null, false, 7000).then(function (value) {
+            // Keep each request's retry order independent of simultaneous tag requests.
+            var index = (firstMirror + tries) % SERVERS.length;
+            return mirrorRequest(index, path).then(function (value) {
                 if (path.indexOf('/json/url/') !== 0 && !Array.isArray(value)) throw new Error('Invalid directory response');
+                if (Array.isArray(value) && !value.length) {
+                    return mirrorHasCatalogue(index).then(function (healthy) {
+                        if (!healthy) throw new Error('empty-catalogue');
+                        return value;
+                    });
+                }
+                return value;
+            }).then(function (value) {
+                mirror = index;
                 return value;
             }).catch(function (error) {
+                if (window.DevLog) DevLog.log('Radio Browser: mirror ' + (index + 1) + ' unavailable' +
+                    (error && error.message === 'empty-catalogue' ? ' (empty catalogue)' : ''));
                 if (++tries >= SERVERS.length) throw error;
-                mirror = (index + 1) % SERVERS.length;
                 return attempt();
             });
         }

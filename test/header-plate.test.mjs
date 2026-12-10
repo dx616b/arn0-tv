@@ -45,6 +45,7 @@ function measure({ clockHidden = false, weatherHidden = false, withWeather = tru
     };
     const nodes = { home, 'home-weather': weather };
     const sandbox = {
+        positionHomeResources() {},
         $: (id) => nodes[id],
         getComputedStyle: (node) => ({ visibility: node.visibility }),
         document: {

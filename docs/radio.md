@@ -9,7 +9,11 @@ Refresh `http://localhost:8081/`, then open:
 
 **Settings → Music & Radio → Music → Radio → Radio Browser**
 
-Choose Popular stations, Search stations, Countries, Tags, or Recently browsed.
+The menu order is **Popular → Genres → Countries → Tags → Search → Recently browsed**.
+Genres browses the directory's full genre/tag catalogue, ordered by station count, with
+paged station lists for each genre. It does not change your saved Tags selection. Search
+finds station names; Recently browsed also works from the local cache.
+
 Tags are shown **only inside Radio Browser**, not on the general Music page or for SomaFM
 and custom streams. The simple tag list starts with three examples: Ambient, Chillout, and
 Jazz. OK toggles a tag's checkmark. **＋ Add tag** saves and selects your own tag. There is no
@@ -25,13 +29,24 @@ result page, requesting at most 50 raw results in total (not 50 per tag). Result
 and deduplicated within each page. Compatibility filtering and duplicates may leave fewer
 visible results. OK plays a station; hold Right to favourite it. The existing
 Favourites list, Home transport, screensaver music controls, and radio Quick picks use
-the same selection. Quick picks → Add radio shortcut also opens the directory browser.
+the same selection. Quick picks → Add radio shortcut opens the directory in pop-up menus,
+including search with a keyboard dialog above the pop-up.
+
+**Favourites** are saved in Music preferences and shared by Settings, the screensaver, and
+Quick picks. Use Music settings' favourite action or Screensaver → Hold OK → Music →
+Favourite station to save one. Add shortcut → Radio station → Favourites pins a saved radio
+station, including its validated stream snapshot where applicable. **Your list** is separate:
+it holds custom stream URLs you entered, not the general favourites collection.
 
 ## Directory, compatibility, and storage
 
 - Station directory/API: [Radio Browser](https://www.radio-browser.info/), using its
   [public API](https://docs.radio-browser.info/). No Radio Active code or bundled database
   is required. Requests fail over between a small allowlist of public API mirrors.
+  Empty API lists are checked against that mirror's `/json/stats`: a server with zero
+  stations is treated as unavailable, not a successful empty catalogue. This check is
+  coalesced and cached for 30 seconds; it does not add a background polling timer. Genuine
+  no-match searches on a populated mirror still return an empty result normally.
 - HTTPS MP3/AAC/AAC+ streams only; known broken stations, HLS, playlist URLs, and unsupported
   codecs are excluded. This does not expose every directory station. A station can still
   be geo-blocked or fail on a particular Samsung firmware; stream health checks are not a

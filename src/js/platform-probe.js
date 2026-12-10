@@ -1,6 +1,6 @@
 /*
- * Lab-only: reports which platform APIs this TV actually exposes, and tries the ones that might
- * let the screen saver turn the panel off instead of drawing a black rectangle over it.
+ * Read-only Lab diagnostics, included in all builds: reports the platform APIs exposed by this TV.
+ * State-changing power experiments live separately in platform-probe-experimental.js (local only).
  *
  * It enumerates rather than assuming. Samsung's web API surface is split between the standard
  * `tizen.*` namespace and Samsung's own `webapis.*`, the documentation covers several firmware
@@ -83,8 +83,7 @@
     }
 
     // Read-only calls only; nothing here changes the state of the TV.
-    function probeApis() {
-        UI.busyShow();
+    function reportApis() {
         log('--- platform probe start ---');
 
         if (typeof window.tizen === 'undefined') {
@@ -130,67 +129,25 @@
         }
 
         log('--- platform probe end ---');
-        UI.busyHide();
-        UI.toast('Platform probe done — see the log');
     }
 
-    /*
-     * The only call here that changes anything. It is wrapped in a timer that puts the screen
-     * back on, because an unattended TV that has gone dark with no way back is indistinguishable
-     * from a crash — and because if this does work, the screen saver will want to use it.
-     */
-    var RECOVER_MS = 5000;
-
-    function tryScreenOff() {
-        var power = (window.tizen && window.tizen.power) || (window.webapis && window.webapis.power);
-        if (!power) {
-            log('Screen off: no power API on this TV (neither tizen.power nor webapis.power)');
-            UI.toast('No power API on this TV');
-            return;
-        }
-        if (typeof power.turnScreenOff !== 'function') {
-            log('Screen off: power API present but has no turnScreenOff(); members above');
-            UI.toast('No turnScreenOff() on this TV');
-            return;
-        }
-
-        log('Screen off: calling turnScreenOff(), restoring in ' + (RECOVER_MS / 1000) + ' s');
+    function probeApis() {
         UI.busyShow();
-
-        // Queued before the call, so the screen comes back even if the call blocks or the page
-        // stops running scripts while the panel is off.
-        setTimeout(function () {
-            UI.busyHide();
-            try {
-                if (typeof power.turnScreenOn === 'function') {
-                    power.turnScreenOn();
-                    log('Screen off: turnScreenOn() returned normally');
-                } else {
-                    log('Screen off: no turnScreenOn() to recover with — press a key on the remote');
-                }
-            } catch (e) {
-                log('Screen off: turnScreenOn() threw ' + errText(e));
-            }
-        }, RECOVER_MS);
-
         try {
-            power.turnScreenOff();
-            log('Screen off: turnScreenOff() returned normally — watch whether the panel actually went off');
-        } catch (e) {
-            /*
-             * SecurityError here is the useful outcome: the API exists and the call is understood,
-             * so adding http://tizen.org/privilege/power to config.xml is worth the install risk.
-             * NotSupportedError means the TV has the binding but not the capability.
-             */
-            log('Screen off: turnScreenOff() threw ' + errText(e));
+            reportApis();
+            UI.toast('Platform probe done — see the log');
+        } catch (error) {
+            log('Platform probe could not finish: ' + errText(error));
+            UI.toast('Platform probe incomplete — see the log');
+        } finally {
+            UI.busyHide();
         }
     }
 
     window.PlatformProbe = {
         actions: function () {
             return [
-                { label: 'Platform probe: what APIs this TV exposes', run: probeApis },
-                { label: 'Platform probe: try turning the screen off (recovers after 5 s)', run: tryScreenOff }
+                { label: 'Platform probe: what APIs this TV exposes', run: probeApis }
             ];
         }
     };

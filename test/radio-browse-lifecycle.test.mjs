@@ -78,6 +78,40 @@ test('Show stations snapshots all selected tags without changing them or using n
     ]);
 });
 
+test('Radio Browser exposes Popular, Genres, Countries, Tags, Search and Recently browsed in order', () => {
+    let rows;
+    const ctx = vm.createContext({ browserOptions: {}, browserRequest: 0,
+        openBrowserPick(title, entries) { rows = entries; } });
+    vm.runInContext(functionSource('pickRadioBrowser'), ctx);
+    ctx.pickRadioBrowser();
+    assert.deepEqual(Array.from(rows, row => row.label), ['Popular', 'Genres', 'Countries', 'Tags', 'Search', 'Recently browsed']);
+});
+
+test('Genres opens the directory tag catalogue and an exact-tag station list without changing saved tags', async () => {
+    let title;
+    let rows;
+    let requestedKind;
+    const queries = [];
+    const ctx = vm.createContext({
+        RadioBrowser: { PAGE_SIZE: 50, categories: kind => {
+            requestedKind = kind;
+            return Promise.resolve({ entries: [{ name: 'jazz', count: 100 }], offset: 0, hasMore: false });
+        }, setTags() { assert.fail('genre browsing must not alter saved filters'); } },
+        browserLoad: (promise, done) => promise.then(done),
+        browserOptions: {}, cap: text => text[0].toUpperCase() + text.slice(1),
+        openBrowserPick(value, entries) { title = value; rows = entries; },
+        browserStations(...args) { queries.push(args); }
+    });
+    vm.runInContext(functionSource('browserCategories'), ctx);
+    ctx.browserCategories('tags', 0, false);
+    await flush();
+    assert.equal(requestedKind, 'tags');
+    assert.equal(title, 'Radio Browser · Genres');
+    assert.equal(rows[0].label, 'Jazz');
+    rows[0].run();
+    assert.deepEqual(JSON.parse(JSON.stringify(queries[0])), [{ tag: 'jazz' }, 'jazz', 0, false]);
+});
+
 test('only the latest directory request is allowed to replace a list', async () => {
     const { ctx } = setup();
     let first;

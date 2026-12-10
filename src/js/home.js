@@ -37,15 +37,16 @@
     // pointing at the wrong place.
     var quickMenuBusy = false;
     function quickAsyncStep(promise, onDone) {
-        if (quickMenuBusy) return;
+        if (quickMenuBusy) { Promise.resolve(promise).catch(function () {}); return; }
         quickMenuBusy = true;
-        UI.busy(promise).then(function (value) {
+        var from = UI.current();
+        var version = UI.menuVersion();
+        function finish(value, failed) {
             quickMenuBusy = false;
-            onDone(value, false);
-        }, function () {
-            quickMenuBusy = false;
-            onDone(null, true);
-        });
+            if (document.hidden || UI.current() !== from || UI.menuVersion() !== version) return;
+            onDone(value, failed);
+        }
+        UI.busy(promise).then(function (value) { finish(value, false); }, function () { finish(null, true); });
     }
 
     // Hold OK on an app / console / quick pick to rearrange on Home (no Settings).
@@ -430,10 +431,10 @@
     }
 
     // Consoles row and Quick picks share this picker: choose the drive sitting in the port you want.
-    function pickUsbSlot(onPick) {
+    function pickUsbSlot(onPick, opts) {
         var drives = window.USB ? USB.drives() : [];
         if (!drives.length) {
-            UI.toast('Plug a USB drive into the port you want first');
+            UI.toast('No USB drives found — plug one in and try again');
             return;
         }
         UI.menu('USB port', drives.map(function (drive) {
@@ -442,7 +443,7 @@
                 value: [drive.size, 'port ' + drive.port].filter(Boolean).join(' · '),
                 run: function () { onPick(drive.port); }
             };
-        }));
+        }), opts);
     }
 
     function addUsbToConsoleRow(port) {
@@ -1418,7 +1419,7 @@
         return (track.scrollWidth || 0) - shelfViewWidth(track.parentNode) > 32;
     }
 
-    // Clip half-tiles; show gear-column ▶ only when there is real overflow (ignore subpixel).
+    // Clip half-tiles; show right-margin ▶ only when there is real overflow (ignore subpixel).
     function syncShelfMore(shelf, track) {
         if (!shelf) return;
         if (!track || !track.classList.contains('row-track')) {
@@ -1968,20 +1969,20 @@
         return true;
     }
 
-    var GEAR_IDLE_MS = 3000;
-    var gearIdleTimer = null;
+    var HOME_IDLE_MS = 3000;
+    var homeIdleTimer = null;
     var idleFocusEl = null;
 
-    function resetGearIdleTimer() {
+    function resetHomeIdleTimer() {
         var home = $('home');
         if (!home) return;
         if (idleFocusEl) idleFocusEl.classList.remove('idle-focus-hidden');
         idleFocusEl = null;
-        home.classList.remove('home-idle', 'gear-idle-hidden');
+        home.classList.remove('home-idle');
         var hints = $('hints');
         if (hints) hints.classList.remove('idle-hidden');
-        clearTimeout(gearIdleTimer);
-        gearIdleTimer = setTimeout(function () {
+        clearTimeout(homeIdleTimer);
+        homeIdleTimer = setTimeout(function () {
             if (!UI.isVisible('home') || rearrange.active) return;
             home.classList.add('home-idle');
             var hints = $('hints');
@@ -1991,16 +1992,7 @@
                 focused.classList.add('idle-focus-hidden');
                 idleFocusEl = focused;
             }
-            var gear = $('gear');
-            if (gear && !gear.classList.contains('focused')) {
-                home.classList.add('gear-idle-hidden');
-            }
-        }, GEAR_IDLE_MS);
-    }
-
-    function isTopChrome(el) {
-        if (!el) return false;
-        return isMusicControl(el) || el === $('gear');
+        }, HOME_IDLE_MS);
     }
 
     function isMusicControl(el) {
@@ -2042,7 +2034,7 @@
     function quickActionMenu(title, options, opts) {
         UI.menu(title, options.map(function (option) {
             return Object.assign({ kind: 'action' }, option);
-        }), opts);
+        }), Object.assign({ stayOpen: true }, opts || {}));
     }
 
     function quickPickerRoot() {
@@ -2060,7 +2052,7 @@
                 addQuickPick({ type: 'screensaver', label: 'Screen Saver' });
             } },
             { label: 'USB drive', value: 'Pick a port', run: function () {
-                pickUsbSlot(function (n) { addQuickPick(usbQuickPick(n)); });
+                pickUsbSlot(function (n) { addQuickPick(usbQuickPick(n)); }, { onBack: quickPickerRoot, stayOpen: true });
             } },
             { label: 'TV Settings', value: 'Open TV Settings', run: function () {
                 addQuickPick({ type: 'tvsettings', id: 'arn0:tvsettings', label: 'TV Settings' });
@@ -2068,7 +2060,7 @@
             { label: 'Samsung Home', value: 'Smart Hub', run: function () {
                 addQuickPick({ type: 'samsung-home', label: 'Samsung Home' });
             } }
-        ]);
+        ], { stayOpen: true });
     }
 
     function openQuickConsoles() {
@@ -2120,9 +2112,11 @@
                 if (window.SettingsConsoles && SettingsConsoles.add) SettingsConsoles.add();
             } },
             { label: 'App', value: 'Browse', run: openAddAppToConsoleRow },
-            { label: 'USB drive', value: 'Pick a port', run: function () { pickUsbSlot(addUsbToConsoleRow); } },
-            { label: 'Cancel', kind: 'action' }
-        ]);
+            { label: 'USB drive', value: 'Pick a port', run: function () {
+                pickUsbSlot(addUsbToConsoleRow, { onBack: openAddToConsoleRow, stayOpen: true });
+            } },
+            { label: 'Cancel', kind: 'action', stayOpen: false }
+        ], { stayOpen: true });
     }
 
     function openAddAppToConsoleRow() {
@@ -2182,14 +2176,38 @@
     function openQuickRadio() {
         UI.menu('Add radio shortcut', [
             { label: 'Radio Browser', value: 'Browse', run: function () {
-                SettingsMusicPickers.pickRadioBrowser({ onSelect: function (station) {
+                SettingsMusicPickers.pickRadioBrowser({ overlay: true, onBack: openQuickRadio, onSelect: function (station) {
                     addQuickPick({ type: 'radio', id: station.id, label: station.title, station: station });
-                    UI.show('home');
                 } });
             } },
             { label: 'SomaFM', value: 'Browse', run: function () { openQuickRadioGenres('soma'); } },
+            { label: 'Favourites', value: 'Saved stations', run: openQuickRadioFavourites },
             { label: 'Your list', value: 'Browse', run: openQuickYourList }
-        ], { onBack: quickPickerRoot });
+        ], { onBack: quickPickerRoot, stayOpen: true });
+    }
+
+    function openQuickRadioFavourites() {
+        var favourites = SettingsMusicPickers.favs().filter(function (entry) {
+            return entry.type === 'station' || entry.type === 'soma' || entry.type === 'custom';
+        });
+        if (!favourites.length) {
+            UI.toast('No favourite stations yet — save one in Music & Radio');
+            return;
+        }
+        var stations = Music.radioStations().concat(Music.customStations());
+        quickActionMenu('Add favourite radio shortcut', favourites.map(function (entry) {
+            var station = stations.find(function (item) { return item.id === entry.id; });
+            var available = entry.type === 'soma' || !!station;
+            return { label: entry.title + (available ? '' : ' ⚠'), value: available ? 'Add' : '', run: function () {
+                if (!available) { UI.toast('This station is no longer available'); return; }
+                if (entry.type === 'soma') {
+                    addQuickPick({ type: 'soma', id: entry.id, label: entry.title });
+                } else {
+                    addQuickPick({ type: 'radio', id: entry.id, label: entry.title,
+                        station: /^rb:/.test(entry.id) ? station : undefined });
+                }
+            } };
+        }), { onBack: openQuickRadio });
     }
 
     function quickRadioSource(key) {
@@ -2216,7 +2234,7 @@
                     value: String(group.channels.length),
                     run: function () { openQuickRadioStations(key, group); }
                 };
-            }), { onBack: openQuickRadio });
+            }), { onBack: openQuickRadio, stayOpen: true });
         });
     }
 
@@ -2544,13 +2562,21 @@
         });
     }
 
+    var allGridSignature = null;
+
     function renderAll() {
         var grid = $('all-grid');
+        var items = Apps.allSorted(state.apps, state.showEverything, true);
+        var cols = window.Appearance && Appearance.gridCols ? Appearance.gridCols() : GRID_COLS;
+        var signature = JSON.stringify([iconBgBoost(), cols, items]);
+        $('all-count').textContent = items.length + ' apps';
+        // Keep loaded <img> elements and the current scroll position across visits. Recreating
+        // them would flash placeholders even when the processed image data is already cached.
+        if (signature === allGridSignature && grid.children.length === items.length) return;
         grid.innerHTML = '';
         UI.resetScroll(grid);
-        var items = Apps.allSorted(state.apps, state.showEverything, true);
         items.forEach(function (item) { grid.appendChild(appTile(item, true)); });
-        $('all-count').textContent = items.length + ' apps';
+        allGridSignature = signature;
     }
 
     // All apps can contain hundreds of entries. Keep the grid available for focus navigation,
@@ -2724,6 +2750,22 @@
         }
     }
 
+    // Resources keep their screen-edge position and follow the header vertically.
+    // Reuse its measurement; never resize or move the player.
+    function positionHomeResources(home, bounds, scaleY) {
+        var stats = $('home-system');
+        if (!stats || stats.classList.contains('hidden') || !bounds) {
+            home.style.removeProperty('--home-resources-top');
+            return;
+        }
+        if (document.hidden || home.classList.contains('hidden') || !stats.offsetHeight) return;
+        var origin = home.getBoundingClientRect();
+        // Match the bottom of the visible header text, not the padded plate.
+        var bottom = (bounds.bottom - origin.top) / scaleY;
+        var top = Math.max(16, bottom - stats.offsetHeight);
+        home.style.setProperty('--home-resources-top', top + 'px');
+    }
+
     // Measure visible text and icons, then undo #stage scaling before writing CSS coordinates.
     function updateHeaderPlate() {
         var home = $('home');
@@ -2767,6 +2809,7 @@
             measure(weather);
         }
         clock.style.setProperty('--header-plate-display', bounds ? 'block' : 'none');
+        positionHomeResources(home, bounds, scaleY);
         if (!bounds) return;
         var padX = 24;
         var padY = 18;
@@ -2833,6 +2876,7 @@
             week.appendChild(day);
         });
         updateHeaderSeparators();
+        fitWeatherDetail();
         fitWeekTemps();
         updateHeaderPlate();
     }
@@ -2860,6 +2904,32 @@
         updateHeaderPlate();
     }
 
+    // Give normal city/condition lines the full larger size; shrink unusually long names
+    // only as needed rather than clipping them or widening the weather column.
+    function fitWeatherDetail() {
+        var detail = $('home-wx-detail');
+        if (!detail || !detail.clientWidth) return;
+        detail.style.fontSize = '';
+        detail.style.whiteSpace = 'nowrap';
+        var size = parseFloat(getComputedStyle(detail).fontSize) || 24;
+        // scrollWidth is never smaller than clientWidth, even for short text. Measure
+        // the text itself so a rounding allowance cannot shrink every city to 18px.
+        var scale = detail.offsetWidth ? detail.getBoundingClientRect().width / detail.offsetWidth : 1;
+        var range = document.createRange();
+        range.selectNodeContents(detail);
+        function textWidth() { return range.getBoundingClientRect().width / (scale || 1); }
+        var available = Math.max(1, detail.clientWidth - 2);
+        var width = textWidth();
+        if (width > available) {
+            size = Math.max(18, Math.floor(size * available / width));
+            detail.style.fontSize = size + 'px';
+            while (size > 18 && textWidth() > available) {
+                detail.style.fontSize = (--size) + 'px';
+            }
+        }
+        detail.style.whiteSpace = '';
+    }
+
     // Shrinks a day's max/min text just enough to fit its column (Fahrenheit's 3-digit highs —
     // "104°" — and double-digit negatives are the usual culprits). The text itself is never
     // clipped (see .home-wx-day-temps), so "fits" is judged against the day column's own width,
@@ -2883,7 +2953,7 @@
         });
     }
 
-    // ---------- Optional Home display: CPU / memory / storage, one line top-right of Home.
+    // ---------- Optional Home resources: icon/value stack below Settings.
     // Home uses aggregate CPU from our lightweight service plus Tizen memory/storage; no Vetro polling.
     var SYS_REFRESH_MS = 5000;
 
@@ -2897,46 +2967,32 @@
         return '';
     }
 
+    var SYS_ICONS = {
+        CPU: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6"/>' +
+            '<path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3"/>',
+        Memory: '<rect x="3" y="6" width="18" height="11" rx="2"/><path d="M7 10v3m5-3v3m5-3v3M6 17v3m4-3v3m4-3v3m4-3v3"/>',
+        Storage: '<path d="m5 4-2 9v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6l-2-9zM3 13h18"/><path d="M16 17h2"/>'
+    };
+
     function setSysItem(itemEl, fraction, label, value) {
         if (!itemEl) return;
         itemEl.textContent = '';
-        itemEl.appendChild(el('span', 'home-sys-label', label));
-        itemEl.appendChild(el('span', 'home-sys-value', value));
-        itemEl.className = 'home-sys-item' + (fraction != null ? (' ' + sysLevelClass(fraction)) : '');
+        var icon = el('span', 'home-sys-icon');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+            'stroke-linecap="round" stroke-linejoin="round">' + (SYS_ICONS[label] || '') + '</svg>';
+        itemEl.appendChild(icon);
+        var displayValue = label === 'Memory' ? '' : value;
+        if (label === 'CPU') displayValue = displayValue.replace(/%$/, ' %');
+        var display = el('span', 'home-sys-value', displayValue);
+        if (label === 'Memory') display.appendChild(el('span', 'home-sys-dot'));
+        itemEl.appendChild(display);
+        itemEl.setAttribute('role', 'img');
+        itemEl.setAttribute('aria-label', (label === 'Storage' ? 'Storage free' : label) + ': ' + value);
+        itemEl.className = 'home-sys-item' + (fraction != null ? (' ' + (sysLevelClass(fraction) || 'normal')) : '');
     }
 
     var sysUnavailableLogged = false;
-
-    // Keep a fixed-width player with its text viewport ending at the final Storage glyph.
-    // Long metadata scrolls inside that player without moving its controls.
-    function alignMusicToStats() {
-        var stats = $('home-system');
-        var first = $('home-sys-cpu');
-        var last = $('home-sys-storage');
-        var home = $('home');
-        if (!stats || !first || !last || !home || stats.classList.contains('hidden')) {
-            if (home) {
-                home.style.removeProperty('--music-row-width');
-                home.style.removeProperty('--music-right');
-            }
-            return;
-        }
-        var value = last.querySelector('.home-sys-value');
-        if (!value) return;
-        var range = document.createRange();
-        range.selectNodeContents(value);
-        var textRight = range.getBoundingClientRect().right;
-        var statsRect = stats.getBoundingClientRect();
-        // Preview scales the 1920px stage to the browser. Convert back to layout pixels.
-        var scale = stats.offsetWidth ? statsRect.width / stats.offsetWidth : 1;
-        var width = (textRight - first.getBoundingClientRect().left) / (scale || 1);
-        // Keep only the text's internal gap here; CSS adds the shared clock-matched inset.
-        var right = (statsRect.right - textRight) / (scale || 1);
-        if (width > 0) {
-            home.style.setProperty('--music-row-width', width + 'px');
-            home.style.setProperty('--music-right', right + 'px');
-        }
-    }
 
     function renderSystemStats(snap) {
         var cpu = snap.cpu;
@@ -2945,14 +3001,16 @@
 
         var mem = snap.memory;
         var status = mem.ok && mem.value && mem.value.status;
-        var memLevel = status === 'CRITICAL' ? 1 : (status === 'WARNING' ? 0.7 : (status ? 0 : null));
-        var memoryValue = status ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'N/A';
+        var knownStatus = ['NORMAL', 'WARNING', 'CRITICAL'].indexOf(status) >= 0;
+        var memLevel = knownStatus ? (status === 'CRITICAL' ? 1 : (status === 'WARNING' ? 0.7 : 0)) : null;
+        var memoryValue = knownStatus ? (status.charAt(0) + status.slice(1).toLowerCase()) : 'Unknown';
         setSysItem($('home-sys-mem'), memLevel, 'Memory', memoryValue);
 
         var units = (snap.storage.ok && snap.storage.value && snap.storage.value.units) || [];
         var unit = units[0];
         var usable = unit && typeof unit.capacity === 'number' && typeof unit.availableCapacity === 'number'
-            && unit.capacity > 0;
+            && isFinite(unit.capacity) && isFinite(unit.availableCapacity) && unit.capacity > 0
+            && unit.availableCapacity >= 0 && unit.availableCapacity <= unit.capacity;
         // The system partition alone can already use most of a TV's small flash storage, so a
         // used-percentage threshold turns yellow out of the box on plenty of healthy TVs. What
         // actually matters is how much room is left to write to — flagged in absolute MB instead:
@@ -2960,9 +3018,8 @@
         var freeMB = usable ? unit.availableCapacity / (1024 * 1024) : null;
         var storageLevel = freeMB == null ? null : (freeMB <= 100 ? 1 : (freeMB <= 500 ? 0.7 : 0));
         setSysItem($('home-sys-storage'), storageLevel, 'Storage',
-            usable ? SystemInfo.gbPair(unit.capacity - unit.availableCapacity, unit.capacity) : 'n/a');
+            usable ? SystemInfo.bytes(unit.availableCapacity) : 'n/a');
 
-        alignMusicToStats();
 
         // Once, not every tick: tells us from a real device whether this TV's sandboxed
         // systeminfo supports these aspects at all (see Settings → Advanced → System for detail).
@@ -2986,7 +3043,7 @@
         var el = $('home-system');
         var on = systemStatsOn();
         if (el) el.classList.toggle('hidden', !on);
-        alignMusicToStats();
+        updateHeaderPlate();
         if (on) tickSystemStats();
     }
 
@@ -3011,8 +3068,19 @@
     var listeners = [];
 
     function setApps(apps) {
-        var sig = apps.map(function (a) { return a.id + '|' + a.name + '|' + a.show; }).join(',');
+        var sig = JSON.stringify(apps.map(function (a) {
+            return [a.id, a.name, a.show, a.iconPath || '', a.version || ''];
+        }));
         if (sig === state.appsSig) return;
+        var previous = Object.create(null);
+        state.apps.forEach(function (app) { previous[app.id] = app; });
+        apps.forEach(function (app) {
+            var old = previous[app.id];
+            if (old && (old.iconPath !== app.iconPath || (old.version || '') !== (app.version || ''))) {
+                delete iconCache[old.iconPath];
+                delete iconCache[app.iconPath];
+            }
+        });
         state.appsSig = sig;
         state.apps = apps;
         renderHome();
@@ -3026,7 +3094,7 @@
         state.lastFetch = Date.now();
         return Apps.getInstalledApps().then(function (apps) {
             var list = Apps.launchable(apps).map(function (a) {
-                return { id: a.id, name: a.name, show: a.show, iconPath: a.iconPath || '' };
+                return { id: a.id, name: a.name, show: a.show, iconPath: a.iconPath || '', version: a.version || '' };
             });
             writeCache(list);
             if (document.hidden) state.pendingApps = list;
@@ -3045,6 +3113,61 @@
         if (state.lastFetch && Date.now() - state.lastFetch >= REFRESH_AFTER_MS) loadApps();
     }
 
+    var settingsUpTimer = null;
+    var settingsUpHeld = false;
+    var settingsUpFired = false;
+    var settingsUpCancelled = false;
+
+    function settingsHoldAllowed() {
+        return !document.hidden && UI.current() === 'home' && !state.tvMode && !rearrange.active &&
+            !(window.Screensaver && Screensaver.isOpen && Screensaver.isOpen());
+    }
+
+    function cancelSettingsUp() {
+        clearTimeout(settingsUpTimer);
+        settingsUpTimer = null;
+        if (settingsUpHeld) settingsUpCancelled = true;
+    }
+
+    function resetSettingsUp() {
+        cancelSettingsUp();
+        settingsUpHeld = false;
+        settingsUpFired = false;
+        settingsUpCancelled = false;
+    }
+
+    function registerSettingsHold() {
+        // Capture repeat events until release, including after Settings opens, so the same
+        // physical hold cannot continue navigating inside the newly opened page.
+        document.addEventListener('keydown', function (e) {
+            if (e.keyCode !== KEY.UP) { cancelSettingsUp(); return; }
+            if (!settingsUpHeld && (!settingsHoldAllowed() || e.repeat)) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (settingsUpHeld) return;
+            settingsUpHeld = true;
+            settingsUpFired = false;
+            settingsUpCancelled = false;
+            settingsUpTimer = setTimeout(function () {
+                settingsUpTimer = null;
+                if (!settingsHoldAllowed()) { settingsUpCancelled = true; return; }
+                settingsUpFired = true;
+                UI.show('settings');
+            }, HOLD_MS);
+        }, true);
+        document.addEventListener('keyup', function (e) {
+            if (e.keyCode !== KEY.UP || !settingsUpHeld) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            var tap = !settingsUpFired && !settingsUpCancelled && settingsHoldAllowed();
+            resetSettingsUp();
+            if (tap) UI.moveFocus(-1, 0);
+        }, true);
+        document.addEventListener('visibilitychange', function () { if (document.hidden) resetSettingsUp(); });
+        window.addEventListener('blur', resetSettingsUp);
+        window.addEventListener('pagehide', resetSettingsUp);
+    }
+
     function registerKeys() {
         try {
             tizen.tvinputdevice.registerKeyBatch(['ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue']);
@@ -3056,12 +3179,12 @@
     function registerViews() {
         UI.register('home', {
             el: $('home'),
-            startRow: 1,
+            startRow: 0,
             wrap: true,
             // Catches photo / live changes made in Settings so Quick picks thumbnails
             // reflect them as soon as Home is shown again (not just on the next app refresh).
-            onShow: function () {
-                resetGearIdleTimer();
+            onShow: function (opts) {
+                resetHomeIdleTimer();
                 if (shelfMode() === 'quick') renderHome();
                 if (window.Music && Music.renderBar) Music.renderBar();
                 updateClock();
@@ -3070,7 +3193,12 @@
                 tickSystemStats();
                 fitWeekTemps();
                 updateHeaderSeparators();
+                if (!opts || !opts.back) {
+                    var firstApp = appsVisible() && UI.children($('apps-row'))[0];
+                    if (firstApp) UI.focusOn(firstApp);
+                }
             },
+            onLeave: cancelSettingsUp,
             hints: function () {
                 if (rearrange.active) {
                     var movingQuickItem = rearrange.kind === 'quick' && rearrange.items
@@ -3099,9 +3227,7 @@
                     else ok = (Music.isPlaying && Music.isPlaying()) ? 'Pause' : 'Play';
                 } else if (item && item.kind === 'input') ok = 'Switch';
                 else if (item && (item.kind === 'add-console' || item.kind === 'quick-pick-add')) ok = 'Add';
-                // ▲ Settings only when Up from gear/music opens Settings (not from apps/consoles).
-                var hints = [['OK', ok]];
-                if (isTopChrome(el)) hints.push(['▲', 'Settings']);
+                var hints = [['OK', ok], ['Hold ▲', 'Settings']];
                 var rail = item && ['input', 'quick-pick', 'quick-pick-add', 'quick-all-apps'].indexOf(item.kind) >= 0
                     ? $('inputs-row')
                     : (item && ['app', 'tvsettings', 'all'].indexOf(item.kind) >= 0 ? $('apps-row') : null);
@@ -3116,7 +3242,6 @@
                 if (window.Music && Music.barVisible()) {
                     top.push($('music-btn-prev'), $('music-btn-play'), $('music-btn-next'));
                 }
-                top.push($('gear'));
                 var rowsOut = [top];
                 if (appsVisible()) rowsOut = rowsOut.concat(appsFocusRows());
                 var inputsSection = $('inputs-section');
@@ -3135,8 +3260,7 @@
                 }
                 return true;
             },
-            // ▲ hint is Settings: from apps/consoles Up still moves to the top row; on the top
-            // row (gear / music) Up opens Settings instead of doing nothing at the edge.
+            // Hold ▲ is handled separately; a tap performs normal row navigation.
             // Hold OK on an app/console starts rearrange; while moving, ◀▶ swap and OK places.
             onKey: function (k) {
                 if (rearrange.active) {
@@ -3174,16 +3298,10 @@
                     }
                     return false;
                 }
-                if (k !== KEY.UP) return false;
-                var el = document.querySelector('#home .focused');
-                if (isTopChrome(el)) {
-                    UI.show('settings');
-                    return true;
-                }
                 return false;
             },
             onFocus: function (el) {
-                resetGearIdleTimer();
+                resetHomeIdleTimer();
                 if (window.Music) {
                     if (isMusicControl(el)) Music.showFull();
                     else if (Music.releaseFull) Music.releaseFull();
@@ -3192,10 +3310,9 @@
                 if (UI.refreshHints) UI.refreshHints();
             }
         });
-        $('gear')._item = { kind: 'settings' };
 
         document.addEventListener('keydown', function () {
-            if (UI.isVisible('home')) resetGearIdleTimer();
+            if (UI.isVisible('home')) resetHomeIdleTimer();
         });
 
         document.addEventListener('keyup', function (e) {
@@ -3285,6 +3402,7 @@
 
     function init() {
         registerKeys();
+        registerSettingsHold();
         registerViews();
         registerQuickPickManage();
         registerConsoleManage();
@@ -3313,9 +3431,9 @@
         renderLab();
         function refreshHeaderMeasurements() {
             fitHeaderClock();
+            fitWeatherDetail();
             fitWeekTemps();
             updateHeaderPlate();
-            alignMusicToStats();
             UI.updateCornerClock();
         }
         window.addEventListener('resize', refreshHeaderMeasurements);

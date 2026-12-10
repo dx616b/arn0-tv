@@ -817,8 +817,7 @@
         if (key === '←→' || key === '↑↓') {
             keys = '<span class="ss-legend-keys">';
             for (var i = 0; i < key.length; i++) {
-                var isHold = key[i] === '→' || key[i] === '↑';
-                keys += '<span class="ss-legend-key ss-arrow-key' + (isHold ? ' ss-hold-direction' : '') + '">' + key[i] + '</span>';
+                keys += '<span class="ss-legend-key ss-arrow-key">' + key[i] + '</span>';
             }
             keys += '</span>';
         } else {
@@ -833,8 +832,8 @@
         var el = $('ss-legend');
         if (!el) return;
         var parts = [];
-        if (canAdvance()) parts.push(legendItem('←→', 'Photo', 'Pictures'));
-        if (musicReady()) parts.push(legendItem('↑↓', 'Track', 'Music'));
+        if (canAdvance()) parts.push(legendItem('←→', 'Photo'));
+        if (musicReady()) parts.push(legendItem('↑↓', 'Track'));
         parts.push(legendItem('OK', 'Pause', 'Menu'));
         parts.push(legendItem('Back', 'Exit'));
         el.innerHTML = parts.join('');
@@ -858,7 +857,11 @@
     var menuArmed = false;
     var menuIndex = 0;
     var menuItems = [];
-    var menuParent = null;
+    var menuStack = [];
+    var menuBuilder = null;
+    var saverMenuRevision = 0;
+    var saverPlaylists = [];
+    var directionDown = 0;
     var menuTimer = null;
     var MENU_IDLE_MS = 20000;
 
@@ -928,7 +931,7 @@
         return advancePhoto(true);
     }
 
-    // Holding a key opens its list; a quick press does its normal action on release.
+    // Only OK has a hold action. Directional actions happen immediately on keydown.
     var holdKey = 0;
     var holdFired = false;
 
@@ -943,35 +946,19 @@
         }, HOLD_MS);
     }
 
-    function openShortcut(items) {
-        menuItems = items;
-        menuParent = null;
-        menuIndex = 0;
-        menuOpen = true;
-        menuArmed = false;
-        renderMenu();
-    }
-
-    function shortPress(key) {
-        if (key === UI.KEY.ENTER) togglePlay();
-        else if (key === UI.KEY.UP) {
-            if (musicReady()) Music.next();
-        } else if (key === UI.KEY.RIGHT) {
-            if (canAdvance()) stepForward();
-        }
-    }
-
     document.addEventListener('keyup', function (e) {
+        if (e.keyCode === directionDown) directionDown = 0;
         if (!open) return;
         if (menuOpen) {
-            // The key that opened the menu is released: from now on the keys act on the menu.
-            menuArmed = true;
+            // Only releasing OK arms the menu opened by holding OK. Releasing another
+            // key must not let held-OK repeats activate the first menu entry.
+            if (e.keyCode === UI.KEY.ENTER) menuArmed = true;
             return;
         }
         if (!enterTimer || e.keyCode !== holdKey) return;
         clearTimeout(enterTimer);
         enterTimer = null;
-        if (!holdFired) shortPress(holdKey);
+        if (!holdFired && holdKey === UI.KEY.ENTER) togglePlay();
     });
 
     // Current Live provider key, or '' when Background is not Live.
@@ -1021,27 +1008,41 @@
         return rows;
     }
 
-    // A list opened from a hold has nowhere to go back to, so its last row exits the menu.
     function backRow() {
-        if (menuParent) return { label: '‹ Back', sub: true, run: backMenu };
-        return { label: 'Exit', run: closeMenu };
+        return { label: '‹ Back', sub: true, back: true, run: backMenu };
     }
 
-    function openSourceMenu() {
-        menuParent = menuItems;
-        menuItems = sourceRows();
+    function enterMenu(builder) {
+        saverMenuRevision++;
+        if (menuBuilder) menuStack.push({ builder: menuBuilder, index: menuIndex });
+        menuBuilder = builder;
+        menuItems = builder();
         menuIndex = 0;
         renderMenu();
     }
 
+    function refreshMenuRows() {
+        if (!menuOpen || !menuBuilder) return;
+        menuItems = menuBuilder();
+        menuIndex = Math.max(0, Math.min(menuIndex, menuItems.length - 1));
+        renderMenu();
+    }
+
+    function openPictureMenu() {
+        enterMenu(pictureRows);
+    }
+
+    function openSourceMenu() {
+        enterMenu(sourceRows);
+    }
+
     function backMenu() {
-        if (!menuParent) {
-            closeMenu();
-            return;
-        }
-        menuItems = menuParent;
-        menuParent = null;
-        menuIndex = 0;
+        saverMenuRevision++;
+        if (!menuStack.length) { closeMenu(); return; }
+        var parent = menuStack.pop();
+        menuBuilder = parent.builder;
+        menuItems = menuBuilder();
+        menuIndex = Math.min(parent.index, menuItems.length - 1);
         renderMenu();
     }
 
@@ -1114,6 +1115,13 @@
     }
 
     function menuList() {
+        var rows = [{ label: 'Pictures', sub: true, run: openPictureMenu }];
+        if (window.Music) rows.push({ label: 'Music', sub: true, run: openMusicMenu });
+        rows.push({ label: 'Close', run: closeMenu });
+        return rows;
+    }
+
+    function pictureRows() {
         var items = [{
             label: 'Picture source: ' + pictureMenuLabel(),
             sub: true,
@@ -1151,14 +1159,7 @@
         } else if (Prefs.get().wallpaper.mode === 'photo' || Prefs.get().wallpaper.mode === 'rotate') {
             items.push({ label: 'Exclude this picture', run: excludeScreenSaverPicture });
         }
-        if (window.Music) {
-            items.push({
-                label: 'Music source: ' + musicMenuLabel(),
-                sub: true,
-                run: openMusicMenu
-            });
-            if (Music.isRadio()) items.push(favouriteRow());
-        }
+        items.push(backRow());
         return items;
     }
 
@@ -1201,25 +1202,77 @@
             label: (p.source === 'random' ? '● ' : '   ') + 'Navidrome · Random',
             run: function () { Music.setSource('random'); }
         });
-        if (p.playlistId) {
-            rows.push({
-                label: (p.source === 'playlist' ? '● ' : '   ') + (p.playlistName || 'Playlist'),
-                run: function () {
-                    var m = Prefs.get().music;
-                    if (!m.playlistId) return;
-                    Music.setSource('playlist', { id: m.playlistId, name: m.playlistName || 'Playlist' });
-                }
-            });
-        }
+        rows.push({ label: 'Navidrome · Playlists', sub: true, run: openPlaylistMenu });
+        if (Music.isRadio()) rows.push(favouriteRow());
         rows.push(backRow());
         return rows;
     }
 
     function openMusicMenu() {
-        menuParent = menuItems;
-        menuItems = musicRows();
-        menuIndex = 0;
-        renderMenu();
+        enterMenu(musicRows);
+    }
+
+    function playlistRows() {
+        var music = Prefs.get().music;
+        return saverPlaylists.map(function (playlist) {
+            var selected = music.source === 'playlist' && String(music.playlistId) === String(playlist.id);
+            return { id: String(playlist.id), label: (selected ? '● ' : '') + (playlist.name || 'Playlist'),
+                value: typeof playlist.songCount === 'number' ? playlist.songCount + ' tracks' : '', run: function () {
+                if (Music.headerVisible && !Music.headerVisible()) {
+                    UI.toast('Show Music in Top Home layout first');
+                    return;
+                }
+                if (selected) { Music.play(); return; }
+                var prefsMusic = Prefs.get().music;
+                prefsMusic.enabled = true;
+                prefsMusic.playing = true;
+                Prefs.save();
+                Music.setSource('playlist', { id: playlist.id, name: playlist.name || 'Playlist' });
+            } };
+        });
+    }
+
+    function returnFromPlaylistPopup() {
+        if (!open) return;
+        menuArmed = true;
+        refreshMenuRows();
+    }
+
+    function renderPlaylistPopup(focusId) {
+        if (!open || !menuOpen) return;
+        clearTimeout(menuTimer);
+        menuTimer = null;
+        var box = $('ss-menu');
+        if (box) box.style.display = 'none';
+        UI.menu('Navidrome · Playlists', playlistRows().map(function (row) {
+            return Object.assign({}, row, { kind: 'action', okLabel: 'Play playlist',
+                current: row.id === focusId, run: function () {
+                    row.run();
+                    if (open && menuOpen && UI.current() === 'menu') renderPlaylistPopup(row.id);
+                } });
+        }), { stayOpen: true, onBack: returnFromPlaylistPopup, onCancel: returnFromPlaylistPopup });
+    }
+
+    function openPlaylistMenu() {
+        if (!window.Subsonic || !Subsonic.configured()) {
+            UI.toast('Configure Navidrome in Music settings first');
+            return;
+        }
+        var token = ++saverMenuRevision;
+        function active() {
+            return open && menuOpen && !document.hidden && token === saverMenuRevision;
+        }
+        UI.busy(Subsonic.getPlaylists()).then(function (playlists) {
+            if (!active()) return;
+            var list = (Array.isArray(playlists) ? playlists : []).filter(function (playlist) {
+                return playlist && playlist.id != null;
+            });
+            if (!list.length) { UI.toast('No Navidrome playlists found'); return; }
+            saverPlaylists = list;
+            renderPlaylistPopup();
+        }).catch(function () {
+            if (active()) UI.toast('Could not load playlists — try again');
+        });
     }
 
     function renderMenu() {
@@ -1237,17 +1290,25 @@
         }
         if (!box) return;
         box.innerHTML = '';
+        var title = document.createElement('div');
+        title.className = 'ss-menu-title';
+        title.textContent = menuBuilder === pictureRows ? 'Pictures' : (menuBuilder === musicRows
+            ? 'Music · ' + musicMenuLabel() : (menuBuilder === sourceRows ? 'Picture source' : 'Screensaver'));
+        box.appendChild(title);
         menuItems.forEach(function (it, i) {
             var row = document.createElement('div');
             row.className = 'ss-menu-row' + (i === menuIndex ? ' is-focus' : '');
-            row.textContent = it.label;
+            row.textContent = it.label + (it.sub && !it.back ? '  ›' : '');
             box.appendChild(row);
         });
         box.style.display = 'block';
     }
 
     function openMenu() {
-        menuItems = menuList();
+        saverMenuRevision++;
+        menuStack = [];
+        menuBuilder = menuList;
+        menuItems = menuBuilder();
         menuIndex = 0;
         menuOpen = true;
         menuArmed = false;
@@ -1255,54 +1316,42 @@
     }
 
     function closeMenu() {
+        saverMenuRevision++;
         clearTimeout(menuTimer);
         menuTimer = null;
         menuOpen = false;
-        menuParent = null;
+        menuStack = [];
+        menuBuilder = null;
         menuArmed = false;
         var box = $('ss-menu');
         if (box) box.style.display = 'none';
     }
 
-    // Up/Down move, OK runs the item, Right toggles rows that support it, else Back/Left closes.
+    // Up/Down navigate, Right opens/toggles, OK selects, Left/Back returns one level.
     function menuKey(k) {
-        // Keys held down to open the menu must not act on it until they are released.
-        if (!menuArmed) return true;
+        if (!menuArmed || !menuItems.length) return true;
+        saverMenuRevision++;
         if (k === UI.KEY.UP) menuIndex = (menuIndex - 1 + menuItems.length) % menuItems.length;
         else if (k === UI.KEY.DOWN) menuIndex = (menuIndex + 1) % menuItems.length;
-        else if (k === UI.KEY.RIGHT) {
-            var row = menuItems[menuIndex];
-            if (row && row.toggle) {
-                var keep = menuIndex;
-                row.toggle();
-                menuItems = menuList();
-                menuParent = null;
-                menuIndex = Math.min(keep, menuItems.length - 1);
-                renderMenu();
+        else if (k === UI.KEY.LEFT || k === UI.KEY.BACK || k === UI.KEY.ESC || k === UI.KEY.BACKSPACE) {
+            backMenu();
+            return true;
+        } else if (k === UI.KEY.RIGHT || k === UI.KEY.ENTER) {
+            var item = menuItems[menuIndex];
+            if (!item) return true;
+            if (item.sub) {
+                item.run();
                 return true;
             }
-            if (menuParent) backMenu();
-            else closeMenu();
-            return true;
-        }         else if (k === UI.KEY.ENTER) {
-            // Held OK repeats while the menu is open must not run an item.
-            if (!menuArmed) return true;
-            var it = menuItems[menuIndex];
-            if (it && it.sub) {
-                it.run();
-                renderMenu();
-                return true;
+            if (item.toggle) {
+                item.toggle();
+                refreshMenuRows();
+            } else if (k === UI.KEY.ENTER && item.run) {
+                item.run();
+                refreshMenuRows();
             }
-            // Toggle rows (Rotate): Right flips the value; OK does nothing.
-            if (it && it.toggle) return true;
-            closeMenu();
-            if (it) it.run();
             return true;
-        } else {
-            if (menuParent) backMenu();
-            else closeMenu();
-            return true;
-        }
+        } else return true;
         renderMenu();
         return true;
     }
@@ -1313,6 +1362,7 @@
         if (open) return;
         returnTo = UI.current() || 'home';
         open = true;
+        directionDown = 0;
         paused = false;
         pausedLeg = null;
         dark = false;
@@ -1600,6 +1650,7 @@
     function close() {
         if (!open) return;
         open = false;
+        directionDown = 0;
         advancing = false;
         paused = false;
         shownPhoto = null;
@@ -1700,6 +1751,15 @@
             hints: [],
             rows: function () { return []; },
             onKey: function (k) {
+                var direction = k === UI.KEY.UP || k === UI.KEY.DOWN || k === UI.KEY.LEFT || k === UI.KEY.RIGHT;
+                if (!menuOpen && direction) {
+                    if (directionDown === k) return true;
+                    directionDown = k;
+                }
+                if (k !== UI.KEY.ENTER && enterTimer) {
+                    clearTimeout(enterTimer);
+                    enterTimer = null;
+                }
                 // Black screen: wake only. Chrome hidden: show writings only.
                 if (dark) {
                     wakeFromDark();
@@ -1712,7 +1772,7 @@
                 if (menuOpen) return menuKey(k);
                 touchChrome();
                 if (k === UI.KEY.UP) {
-                    startHold(k, function () { openShortcut(musicRows()); });
+                    if (musicReady()) Music.next();
                     return true;
                 }
                 if (k === UI.KEY.DOWN) {
@@ -1724,7 +1784,7 @@
                     return true;
                 }
                 if (k === UI.KEY.RIGHT) {
-                    startHold(k, function () { openShortcut(sourceRows()); });
+                    if (canAdvance()) stepForward();
                     return true;
                 }
                 if (k === UI.KEY.ENTER) {
@@ -1736,8 +1796,7 @@
             },
             onBack: function () {
                 if (menuOpen) {
-                    if (menuParent) backMenu();
-                    else closeMenu();
+                    backMenu();
                     return true;
                 }
                 if (dark) {

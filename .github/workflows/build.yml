@@ -15,6 +15,8 @@ jobs:
   build:
     name: Build package
     runs-on: ubuntu-latest
+    outputs:
+      is_prerelease: ${{ steps.pkg.outputs.is_prerelease }}
     steps:
       - uses: actions/checkout@v4
 
@@ -30,6 +32,7 @@ jobs:
         run: |
           ver=$(python3 -c "import re,sys; t=open('src/config.xml').read(); m=re.search(r'<widget\\b[^>]*\\bversion=\"([^\"]+)\"', t, re.S); print(m.group(1) if m else sys.exit('no widget version'))")
           echo "version=$ver" >> "$GITHUB_OUTPUT"
+          node -e 'require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "is_prerelease=" + require("./package.json").version.includes("-") + "\n")'
           echo "Package version $ver"
           cp dist/Arn0Plus.wgt "dist/Arn0Plus-${ver}.wgt"
           sha256sum "dist/Arn0Plus-${ver}.wgt" | tee "dist/Arn0Plus-${ver}.wgt.sha256"
@@ -44,7 +47,8 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    # RC branches build on main, but only their explicit tag publishes the opt-in beta.
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && needs.build.outputs.is_prerelease != 'true'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -78,6 +82,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ contains(github.ref_name, '-') && 'false' || 'true' }}
           generate_release_notes: true
           body: |
             Unsigned `.wgt` — install with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) → Custom WGT.

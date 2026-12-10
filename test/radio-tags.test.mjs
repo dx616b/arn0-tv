@@ -12,6 +12,7 @@ function setup(prefs = { music: {} }, response) {
         Prefs: { get: () => prefs, save: () => { saves++; } },
         Http: { xhrGet: url => {
             requests.push(new URL(url));
+            if (new URL(url).pathname === '/json/stats') return Promise.resolve({ stations: 67000 });
             return response ? response(new URL(url)) : Promise.resolve([]);
         } }
     });
@@ -132,5 +133,6 @@ test('any-tag queries use one ordinary search, and uneven mixes still request on
     await f.R.search({ tags: [] });
     assert.equal(f.requests[0].searchParams.has('tag'), false);
     await f.R.search({ tags: ['jazz', 'ambient', 'rock'] });
-    assert.deepEqual(f.requests.slice(1).map(url => Number(url.searchParams.get('limit'))), [17, 17, 16]);
+    assert.deepEqual(f.requests.filter(url => url.pathname !== '/json/stats').slice(1)
+        .map(url => Number(url.searchParams.get('limit'))), [17, 17, 16]);
 });
