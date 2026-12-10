@@ -15,6 +15,10 @@ The smooth alternative is **"draw photos on a canvas"**: the photo is drawn once
 which the TV composites as a single texture with no tile edges, so it can move smoothly again.
 Switch that one on with the whole-pixel switch **off** and see whether the lines stay away.
 
+**Measured in the desktop preview** (a TV will be several times slower; the Lab log shows the real
+numbers): 1x about 10 MB and 9 ms to draw, 2x 38 MB and 42 ms, 3x 86 MB and 83 ms. A draw slower
+than 400 ms drops the softening first, then the resolution (3x to 2x to 1x), then the canvas itself.
+
 ## Run the test
 
 1. Note a baseline: let the saver run until a photo shows the artefact. **Settings → Advanced →
@@ -31,6 +35,8 @@ Switch that one on with the whole-pixel switch **off** and see whether the lines
    | --- | --- |
    | draw photos on a canvas | draws the photo onto a canvas (one texture, no tiles) instead of an `<img>`; keeps the smooth movement |
    | canvas at twice the resolution | the same, drawn at 2x so fine detail pulses less as the picture moves by fractions of a pixel; about 4x the memory and slower to draw (the log says how long: `Screen saver canvas: … drawn in N ms`) |
+   | canvas at three times the resolution | 3x: closest to a still picture, but about 86 MB per layer and slower to draw |
+   | canvas, very slightly softened | 2x with about half a pixel of blur; less pulsing, a little less sharp. Alone it implies 2x; with the 3x switch it is 3x + soft |
    | drift in whole pixels (timer) | moves the picture by a timer in whole pixels instead of a CSS transition that lands on fractional pixels (removes the lines, but ticks) |
    | no backface-visibility | `backface-visibility: hidden` on the photo layers |
    | no will-change layers | the permanent GPU layer hint on the photo layers |

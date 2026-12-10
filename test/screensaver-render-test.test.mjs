@@ -53,7 +53,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 9, 'eight switches and a reset');
+    assert.equal(actions.length, 11, 'ten switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
@@ -185,13 +185,17 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
     const makeCanvas = () => {
         const cv = {
             width: -1, height: -1, className: '', style: {},
-            getContext: () => ({ set imageSmoothingQuality(v) { cv.quality = v; }, drawImage: (...a) => calls.push(a) })
+            getContext: () => ({
+                set imageSmoothingQuality(v) { cv.quality = v; },
+                set filter(v) { cv.filter = v; },
+                drawImage: (...a) => calls.push(a)
+            })
         };
         canvases.push(cv);
         return cv;
     };
     const ctx = vm.createContext({
-        VIEW_W: 1920, VIEW_H: 1080, canvasMode: true, canvasScale: 1,
+        VIEW_W: 1920, VIEW_H: 1080, canvasMode: true, canvasScale: 1, canvasSoft: false,
         document: { createElement: tag => { assert.equal(tag, 'canvas'); return makeCanvas(); } }
     });
     for (const name of ['sharpEl', 'photoCanvas', 'drawPhoto', 'releaseCanvas']) vm.runInContext(functionSource(name), ctx);
@@ -244,6 +248,19 @@ test('canvas mode: photos are drawn with the same fit as the <img> they replace,
     assert.deepEqual([canvases[0].width, canvases[0].height], [4224, 2376]);
     ctx.canvasScale = 1;
 
+    // Softened: a light blur of half a CSS pixel, in canvas pixels, and only when switched on
+    assert.equal(canvases[0].filter, undefined);
+    ctx.canvasSoft = true;
+    ctx.canvasScale = 2;
+    ctx.drawPhoto(layer, img, 3840, 2160, false);
+    assert.equal(canvases[0].filter, 'blur(1px)');
+    ctx.canvasScale = 3;
+    ctx.drawPhoto(layer, img, 3840, 2160, false);
+    assert.equal(canvases[0].filter, 'blur(1.5px)');
+    assert.deepEqual([canvases[0].width, canvases[0].height], [6336, 3564]);
+    ctx.canvasSoft = false;
+    ctx.canvasScale = 1;
+
     // the canvas is reused for the next photo, and freed when the layer is released
     assert.equal(canvases.length, 1);
     ctx.releaseCanvas(layer);
@@ -282,11 +299,11 @@ test('a canvas that cannot be made is not a failure: the saver falls back to the
 });
 
 test('canvas mode is fixed when the saver opens, the draw is guarded, and a slow draw drops a mode', () => {
-    assert.match(source, /canvasScale = on\.indexOf\('canvas-2x'\) >= 0 \? 2 : 1;\s*canvasMode = canvasScale > 1 \|\| on\.indexOf\('canvas-photo'\) >= 0;/);
+    assert.match(source, /canvasSoft = on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\);\s*canvasMode = canvasScale > 1 \|\| on\.indexOf\('canvas-photo'\) >= 0;/);
     assert.match(source, /if \(canvasMode\) root\.classList\.add\('rt-canvas-photo'\);/);
     assert.match(source, /try \{\s*drawPhoto\(back, img, ow, oh, contain\);\s*viaCanvas = true;\s*\} catch \(e\) \{\s*releaseCanvas\(back\);\s*canvasFallback\(/);
     assert.match(source, /if \(!viaCanvas\) \{\s*if \(imgEl\) imgEl\.src = url;/);
-    assert.match(source, /if \(took > SLOW_DRAW_MS\) \{\s*if \(canvasScale > 1\) \{\s*canvasScale = 1;/);
+    assert.match(source, /if \(took > SLOW_DRAW_MS\) \{[\s\S]*?if \(canvasSoft\) \{\s*canvasSoft = false;[\s\S]*?canvasScale = canvasScale > 2 \? 2 : 1;/);
     assert.match(source, /Screen saver canvas: ' \+ drawn\.width/);
 });
 

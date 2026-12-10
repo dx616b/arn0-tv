@@ -94,9 +94,12 @@
         ['no-fade', 'portrait: hard cut, no fade'],
         ['pixel-steps', 'drift in whole pixels (timer)'],
         ['canvas-photo', 'draw photos on a canvas'],
-        ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)']
+        ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
+        ['canvas-3x', 'canvas at three times the resolution (heavy)'],
+        ['canvas-soft', 'canvas, very slightly softened (uses 2x)']
     ];
     var SLOW_DRAW_MS = 400;         // a canvas draw slower than this drops to a lighter mode
+    var canvasSoft = false;         // a very light blur while drawing, to even out sharp / soft pulsing
     var canvasScale = 1;            // backing-store size relative to CSS pixels; 2 = supersampled
     var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
     var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
@@ -310,6 +313,8 @@
         var g = cv.getContext('2d');
         if (!g) throw new Error('no 2d context');
         g.imageSmoothingQuality = 'high';
+        // About half a CSS pixel of blur, in canvas pixels.
+        if (canvasSoft) g.filter = 'blur(' + (0.5 * canvasScale) + 'px)';
         if (contain) g.drawImage(img, 0, 0, cv.width, cv.height);
         else g.drawImage(img, (cv.width - dw * canvasScale) / 2, (cv.height - dh * canvasScale) / 2,
             dw * canvasScale, dh * canvasScale);
@@ -704,7 +709,8 @@
         if (!root) return;
         RENDER_TEST.forEach(function (pair) { root.classList.remove('rt-' + pair[0]); });
         var on = renderTestOn();
-        canvasScale = on.indexOf('canvas-2x') >= 0 ? 2 : 1;
+        canvasSoft = on.indexOf('canvas-soft') >= 0;
+        canvasScale = on.indexOf('canvas-3x') >= 0 ? 3 : (on.indexOf('canvas-2x') >= 0 || canvasSoft ? 2 : 1);
         canvasMode = canvasScale > 1 || on.indexOf('canvas-photo') >= 0;
         on.forEach(function (flag) { root.classList.add('rt-' + flag); });
         // The canvas variants share one set of CSS rules.
@@ -814,9 +820,13 @@
                     DevLog.log('Screen saver canvas: ' + drawn.width + 'x' + drawn.height + ' drawn in ' + took + ' ms');
                     // Too slow for this TV: drop to a lighter mode for the following photos.
                     if (took > SLOW_DRAW_MS) {
-                        if (canvasScale > 1) {
-                            canvasScale = 1;
-                            DevLog.log('Screen saver canvas: slow, dropping to 1x');
+                        // Lose the cheapest-to-lose first: the softening, then resolution, then the canvas.
+                        if (canvasSoft) {
+                            canvasSoft = false;
+                            DevLog.log('Screen saver canvas: slow (' + took + ' ms), dropping the softening');
+                        } else if (canvasScale > 1) {
+                            canvasScale = canvasScale > 2 ? 2 : 1;
+                            DevLog.log('Screen saver canvas: slow (' + took + ' ms), dropping to ' + canvasScale + 'x');
                         } else {
                             canvasFallback('slow (' + took + ' ms)');
                         }
