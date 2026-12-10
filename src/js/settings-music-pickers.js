@@ -31,7 +31,7 @@
     };
     var focusTimer = null;
     var registered = false;
-    var HOLD_MS = 500;
+    var HOLD_MS = 300;
     var holdTimer = null;
     var holdKey = 0;
     var holdFired = false;

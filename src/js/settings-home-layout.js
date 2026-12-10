@@ -7,7 +7,7 @@
     var $ = UI.$;
     var el = UI.el;
     var KEY = UI.KEY;
-    var HOLD_MS = 500;
+    var HOLD_MS = 300;
     var ITEMS = [
         { key: 'clock', label: 'Clock' },
         { key: 'weather', label: 'Weather' },
