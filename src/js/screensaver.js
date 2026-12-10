@@ -84,7 +84,7 @@
     var HELD_LEG_MS = 90 * 1000;    // one leg of the drift when a single photo is held
     var FADE_MS = 2000;             // crossfade, also set as the default in the stylesheet
     var CLOCK_FADE_MS = 900;
-    var TRANSITION_MS = 140;        // quick crossfade between Home (or Settings) and the saver
+    var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
     var POLL_MS = 1000;
     var FALLBACK_DRIFT = PanMath.FALLBACK_DRIFT;
