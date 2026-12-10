@@ -54,7 +54,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 15, 'fourteen switches and a reset');
+    assert.equal(actions.length, 14, 'thirteen switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
@@ -299,7 +299,7 @@ test('a canvas that cannot be made is not a failure: the saver falls back to the
 });
 
 test('canvas mode is fixed when the saver opens, the draw is guarded, and a slow draw drops a mode', () => {
-    assert.match(source, /var plain = on\.indexOf\('canvas-off'\) >= 0 \|\| on\.indexOf\('old-drift'\) >= 0 \|\| on\.indexOf\('old-photos'\) >= 0;\s*canvasSoft = !plain && on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = plain \? 1 : \(on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\)\);\s*canvasMode = !plain;\s*canvasAlways = !plain && \(canvasSoft \|\| canvasScale > 1 \|\| on\.indexOf\('canvas-always'\) >= 0\);/);
+    assert.match(source, /var plain = on\.indexOf\('canvas-off'\) >= 0 \|\| on\.indexOf\('old-drift'\) >= 0 \|\| on\.indexOf\('old-photos'\) >= 0;\s*canvasSoft = !plain && on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = plain \? 1 : \(on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\)\);\s*canvasMode = !plain;/);
     assert.match(source, /try \{\s*drawPhoto\(back, img, ow, oh, contain\);\s*viaCanvas = true;\s*\} catch \(e\) \{\s*releaseCanvas\(back\);\s*back\.classList\.remove\('ss-canvas'\);\s*canvasFallback\(/);
     assert.match(source, /if \(!viaCanvas\) \{\s*if \(imgEl\) imgEl\.src = url;/);
     assert.match(source, /if \(took > SLOW_DRAW_MS\) \{[\s\S]*?if \(canvasSoft\) \{\s*canvasSoft = false;[\s\S]*?canvasScale = canvasScale > 2 \? 2 : 1;/);
@@ -342,11 +342,22 @@ test('the "old-drift" switch uses the plain picture, no whole-pixel steps and th
     assert.match(source, /\['old-drift', 'picture movement the original way/);
 });
 
-test('landscape photos use the canvas by default and portrait ones stay a plain picture', () => {
-    assert.match(source, /var wantCanvas = canvasMode && ow && oh && \(canvasAlways \|\| !portrait\);\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
-    assert.match(source, /canvasAlways = !plain && \(canvasSoft \|\| canvasScale > 1 \|\| on\.indexOf\('canvas-always'\) >= 0\);/);
-    assert.match(source, /\['canvas-always', 'canvas for portrait photos too \(default: landscape only\)'\]/);
+test('every photo uses the canvas by default, portrait ones drawn at the size of their largest zoom', () => {
+    assert.match(source, /var wantCanvas = canvasMode && ow && oh;\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
     assert.match(css, /#screensaver \.ss-photo\.ss-canvas \.ss-photo-canvas \{ display: block; \}/);
     assert.match(css, /#screensaver \.ss-photo\.ss-canvas \.ss-photo-img \{ display: none; \}/);
-    assert.doesNotMatch(source, /cap-layer|BIG_LAYER_PX|layerPixels/, 'the disproved size rule and layer cap are gone');
+    assert.doesNotMatch(source, /cap-layer|BIG_LAYER_PX|layerPixels|canvas-always/, 'the disproved size rule and layer cap are gone');
+    const mk = (zoom, canvasScale = 1) => {
+        const cv = { style: {}, getContext: () => ({ drawImage() {} }) };
+        const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080, canvasScale, canvasSoft: false, photoCanvas: () => cv });
+        vm.runInContext(functionSource('drawPhoto'), ctx);
+        return { cv, draw: () => ctx.drawPhoto({ style: {}, _drift: { zoom } }, {}, 1440, 1920, true) };
+    };
+    // 1440x1920 fits to 810x1080; the source has 1.78x as many pixels as that
+    let m = mk(1.5); m.draw();
+    assert.deepEqual([m.cv.width, m.cv.height], [1215, 1620], 'zoom 1.5 -> backing 1.5x');
+    m = mk(1.9); m.draw();
+    assert.deepEqual([m.cv.width, m.cv.height], [1440, 1920], 'never more than the photo has');
+    m = mk(1, 2); m.draw();
+    assert.deepEqual([m.cv.width, m.cv.height], [1620, 2160], 'the 2x Lab mode still wins when larger');
 });

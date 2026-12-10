@@ -98,7 +98,6 @@
         ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
         ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
         ['old-drift', 'picture movement the original way (smooth CSS drift, original speed, plain picture)'],
-        ['canvas-always', 'canvas for portrait photos too (default: landscape only)'],
         ['canvas-off', 'never use the canvas (plain picture for all)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
         ['canvas-3x', 'canvas at three times the resolution (heavy)'],
@@ -107,10 +106,8 @@
     var SLOW_DRAW_MS = 400;         // a canvas draw slower than this drops to a lighter mode
     var canvasSoft = false;         // a very light blur while drawing, to even out sharp / soft pulsing
     var canvasScale = 1;            // backing-store size relative to CSS pixels; 2 = supersampled
-    // Landscape photos drift in a large tiled layer that shows moving lines on the TV, whatever the
-    // photo's size, so they are drawn on a canvas. Portrait ones stay a plain picture: on a canvas
-    // their edges against the blurred fill did not blend well.
-    var canvasAlways = false;
+    // Photos drift in a large tiled layer that shows moving lines on the TV, whatever the photo's
+    // size, so they are drawn on a canvas (portrait ones at the size of their largest zoom).
     var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
     var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
     var STEP_MAX_MS = 1000;         // ...and the longest it waits between looks
@@ -323,16 +320,24 @@
         // A larger backing store is only drawn at higher resolution (the element is sized in CSS);
         // the TV then averages several texels per pixel, which softens the sharp / soft pulsing of
         // fine detail as the picture moves by fractions of a pixel.
-        cv.width = Math.round((contain ? dw : w) * canvasScale);
-        cv.height = Math.round((contain ? dh : h) * canvasScale);
+        // A portrait photo is zoomed by the drift (up to drift.zoom), so its bitmap is drawn at that
+        // size (as far as the photo has pixels): the TV then only ever shrinks it. Drawn at 1x and
+        // stretched, the picture and its edges looked scaled.
+        var factor = canvasScale;
+        if (contain) {
+            var zoomMax = (layer._drift && layer._drift.zoom) || 1;
+            factor = Math.max(factor, Math.min(zoomMax, 1 / scale));
+        }
+        cv.width = Math.round((contain ? dw : w) * factor);
+        cv.height = Math.round((contain ? dh : h) * factor);
         var g = cv.getContext('2d');
         if (!g) throw new Error('no 2d context');
         g.imageSmoothingQuality = 'high';
         // About half a CSS pixel of blur, in canvas pixels.
-        if (canvasSoft) g.filter = 'blur(' + (0.5 * canvasScale) + 'px)';
+        if (canvasSoft) g.filter = 'blur(' + (0.5 * factor) + 'px)';
         if (contain) g.drawImage(img, 0, 0, cv.width, cv.height);
-        else g.drawImage(img, (cv.width - dw * canvasScale) / 2, (cv.height - dh * canvasScale) / 2,
-            dw * canvasScale, dh * canvasScale);
+        else g.drawImage(img, (cv.width - dw * factor) / 2, (cv.height - dh * factor) / 2,
+            dw * factor, dh * factor);
     }
 
     // The canvas is an optimisation of how the photo is drawn, never a requirement: if a TV cannot
@@ -737,7 +742,6 @@
         canvasSoft = !plain && on.indexOf('canvas-soft') >= 0;
         canvasScale = plain ? 1 : (on.indexOf('canvas-3x') >= 0 ? 3 : (on.indexOf('canvas-2x') >= 0 || canvasSoft ? 2 : 1));
         canvasMode = !plain;
-        canvasAlways = !plain && (canvasSoft || canvasScale > 1 || on.indexOf('canvas-always') >= 0);
         on.forEach(function (flag) { root.classList.add('rt-' + flag); });
         if (on.length) DevLog.log('Screen saver render test: ' + on.join(', '));
     }
@@ -829,7 +833,7 @@
             back.classList.toggle('landscape', !portrait);
             back.classList.toggle('no-blur', contain && !wantBlur);
             var viaCanvas = false;
-            var wantCanvas = canvasMode && ow && oh && (canvasAlways || !portrait);
+            var wantCanvas = canvasMode && ow && oh;
             back.classList.toggle('ss-canvas', !!wantCanvas);
             if (wantCanvas) {
                 var drawStart = Date.now();
