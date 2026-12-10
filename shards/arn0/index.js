@@ -5,9 +5,17 @@
 // The TV's display service switches to "lcdoff": the panel goes dark, the sound keeps playing, and
 // any remote button wakes it. It answers "i 0" when it took the request. Fixed text, never built
 // from the request.
-var COMMAND = 'busctl --timeout=3 call org.tizen.system.deviced /Org/Tizen/System/DeviceD/Display ' +
+var OFF = 'busctl --timeout=3 call org.tizen.system.deviced /Org/Tizen/System/DeviceD/Display ' +
     'org.tizen.system.deviced.display ChangeState s lcdoff';
-var VERSION = '0.1.0';
+// Vetro's root agent can run a command long after it was asked to. A screen that goes off a minute
+// later, after someone woke the TV, is worse than none, so the command checks its own age first:
+// the only variable part is the clock reading taken here, never anything from the request.
+var MAX_AGE_S = 15;
+
+function command(nowS) {
+  return '[ $(( $(date +%s) - ' + Math.floor(nowS) + ' )) -le ' + MAX_AGE_S + ' ] && ' + OFF;
+}
+var VERSION = '0.1.1';
 
 function json(res, body, code) {
   res.writeHead(code || 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -30,7 +38,7 @@ module.exports = function (ctx) {
       }
       if (sub === 'off' && req.method === 'POST') {
         if (req.resume) req.resume();
-        ctx.execute(COMMAND, 5000).then(function (r) {
+        ctx.execute(command(Date.now() / 1000), 8000).then(function (r) {
           var ok = !!r && !r.exit_code && !r.timed_out && String(r.stdout || '').trim() === 'i 0';
           last = { at: Date.now(), ok: ok };
           json(res, ok ? { ok: true } : { ok: false, reason: 'refused' }, ok ? 200 : 502);

@@ -12,7 +12,7 @@ runs exactly that one fixed command when Arn0+ asks.
 
 ## Set it up
 
-1. Install the Shard in Vetro: **Shards → Install from file** → `arn0-0.1.0.vplugin`
+1. Install the Shard in Vetro: **Shards → Install from file** → `arn0-0.1.1.vplugin`
    (from the Arn0+ release; or build it with `npm run pack:shard`). Then switch it **on**.
    An unsigned file needs Vetro's **Developer mode** to be on.
 2. In Arn0+ open **Settings → System → Vetro**. Leave the port on **Auto**, or set the port Vetro uses
@@ -34,7 +34,7 @@ busctl --timeout=3 call org.tizen.system.deviced /Org/Tizen/System/DeviceD/Displ
   org.tizen.system.deviced.display ChangeState s lcdoff
 ```
 
-Nothing from the request is put into the command, the Shard has no other route that does anything
+The command checks its own age first and does nothing if Vetro's agent starts it more than 15 s after the request (Vetro's agent can be slow), so a late request cannot blank a screen someone has already woken. Nothing from the request is put into the command, the Shard has no other route that does anything
 (`GET .../api/status` only reports its version), and an ordinary web page cannot reach the service
 route (same loopback and origin checks as the other service routes).
 

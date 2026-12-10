@@ -7,7 +7,8 @@ import { test } from 'node:test';
 const require = createRequire(import.meta.url);
 const makeShard = require('../shards/arn0/index.js');
 const manifest = JSON.parse(readFileSync(new URL('../shards/arn0/manifest.json', import.meta.url), 'utf8'));
-const COMMAND = 'busctl --timeout=3 call org.tizen.system.deviced /Org/Tizen/System/DeviceD/Display org.tizen.system.deviced.display ChangeState s lcdoff';
+const OFF = 'busctl --timeout=3 call org.tizen.system.deviced /Org/Tizen/System/DeviceD/Display org.tizen.system.deviced.display ChangeState s lcdoff';
+const GUARDED = /^\[ \$\(\( \$\(date \+%s\) - (\d{10}) \)\) -le 15 \] && (.*)$/;
 
 function call(shard, method, sub) {
     return new Promise(resolve => {
@@ -24,6 +25,13 @@ function shardWith(execute) {
 }
 
 test('the manifest asks only for exec and has an id Vetro accepts', () => {
+    // Vetro's own limits (checkManifest in its plugin host): an install is refused otherwise
+    assert.ok(manifest.name.length >= 1 && manifest.name.length <= 40);
+    assert.ok(manifest.version.length >= 1 && manifest.version.length <= 24);
+    assert.ok(manifest.description.length <= 160, 'description is ' + manifest.description.length);
+    assert.ok(manifest.author.length <= 60);
+    assert.equal(manifest.reserved, undefined);
+    assert.ok(['install', 'resume', 'developer'].indexOf(manifest.id) < 0);
     assert.match(manifest.id, /^[a-z][a-z0-9-]{1,31}$/);
     assert.deepEqual(manifest.permissions, ['exec']);
     assert.equal(manifest.apiVersion, 1);
@@ -34,7 +42,12 @@ test('POST off runs the one fixed Picture Off command and reports ok when the TV
     const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: 'i 0\n' }));
     const result = await call(shard, 'POST', 'off');
     assert.deepEqual(result, { code: 200, body: { ok: true } });
-    assert.deepEqual(ran, [[COMMAND, 5000]]);
+    assert.equal(ran.length, 1);
+    const m = GUARDED.exec(ran[0][0]);
+    assert.ok(m, ran[0][0]);
+    assert.equal(m[2], OFF, 'the Picture Off command, unchanged');
+    assert.ok(Math.abs(Number(m[1]) - Date.now() / 1000) < 5, 'stamped with the time of the request');
+    assert.equal(ran[0][1], 8000);
     assert.equal((await call(shard, 'GET', 'status')).body.last.ok, true);
 });
 
@@ -70,4 +83,25 @@ test('npm run pack:shard writes the one-file bundle Vetro installs', () => {
     assert.equal(bundle.files['index.js'], readFileSync(new URL('../shards/arn0/index.js', import.meta.url), 'utf8'));
     assert.ok(bundle.files['README.md']);
     assert.equal(bundle.files['manifest.json'], undefined, 'the manifest travels beside the files, not in them');
+});
+
+test('the command refuses to run when the agent starts it too late, so a delayed request cannot blank a screen someone has woken', () => {
+    const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: 'i 0' }));
+    return call(shard, 'POST', 'off').then(() => {
+        const m = GUARDED.exec(ran[0][0]);
+        const run = delay => {
+            // the shell test the agent would evaluate, with "now" moved on by the delay
+            const now = Number(m[1]) + delay;
+            return now - Number(m[1]) <= 15;
+        };
+        assert.equal(run(2), true);
+        assert.equal(run(15), true);
+        assert.equal(run(16), false);
+        assert.equal(run(60), false);
+        // and the guard is real shell: with a stale stamp the && short-circuits
+        const stale = ran[0][0].replace(m[1], String(Number(m[1]) - 600)).replace(OFF, 'echo ran');
+        assert.equal(execFileSync('sh', ['-c', stale + '; true']).toString(), '');
+        const fresh = ran[0][0].replace(OFF, 'echo ran');
+        assert.equal(execFileSync('sh', ['-c', fresh]).toString().trim(), 'ran');
+    });
 });

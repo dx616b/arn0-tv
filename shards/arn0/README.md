@@ -6,7 +6,7 @@ Turn the screen off when it goes black**).
 ## Install
 
 1. In the Vetro dashboard open **Shards**, choose **Install from file**, and pick
-   `arn0-0.1.0.vplugin` (from the Arn0+ release).
+   `arn0-0.1.1.vplugin` (from the Arn0+ release).
 2. Switch the Shard **on**.
 3. In Arn0+ open **Settings → System → Vetro** and press **Test connection**, then **Test screen off**.
 
