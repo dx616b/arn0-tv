@@ -75,9 +75,11 @@
     var VIEW_W = PanMath.VIEW_W;
     var VIEW_H = PanMath.VIEW_H;
     var PAN_SPEEDS = [
-        { key: 'slow', label: 'Slow', factor: 1.7 },
-        { key: 'normal', label: 'Normal', factor: 1 },
-        { key: 'fast', label: 'Fast', factor: 0.5 }
+        // Each leg lasts the photo interval times this factor. 1.3x the original 1.7 / 1 / 0.5, so
+        // every step is 30% slower while the spread between them is unchanged.
+        { key: 'slow', label: 'Slow', factor: 2.2 },
+        { key: 'normal', label: 'Normal', factor: 1.3 },
+        { key: 'fast', label: 'Fast', factor: 0.65 }
     ];
     // Portrait zoom legs run slower than landscape pan (factor > 1).
     var ZOOM_LEG_FACTOR = 1.6;
