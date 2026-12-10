@@ -312,22 +312,19 @@ test('Lab passes the row to an action and no longer stacks a log listener per re
     assert.match(home, /if \(!labLogHooked\) \{\s*labLogHooked = true;\s*DevLog\.onLine\(paintLabLog\);/);
 });
 
-test('drift speed: every step is a leg of the photo interval times its factor, 30% slower than before', () => {
+test('drift speed: every step is a leg of the photo interval times its factor', () => {
     const speeds = source.slice(source.indexOf('var PAN_SPEEDS'), source.indexOf('];', source.indexOf('var PAN_SPEEDS')));
     const factor = key => Number(speeds.match(new RegExp("key: '" + key + "'[^}]*factor: ([0-9.]+)"))[1]);
-    assert.equal(factor('slow'), 2.2);
-    assert.equal(factor('normal'), 1.3);
-    assert.equal(factor('fast'), 0.65);
-    // same spread as the original 1.7 / 1 / 0.5, all scaled by 1.3
-    assert.ok(Math.abs(factor('slow') / factor('normal') - 1.7) < 0.01);
-    assert.ok(Math.abs(factor('fast') / factor('normal') - 0.5) < 1e-9);
-    // a 75 s photo interval now gives a 97.5 s leg at Normal
+    assert.equal(factor('slow'), 1.7);
+    assert.equal(factor('normal'), 1);
+    assert.equal(factor('fast'), 0.5);
+    // a 75 s photo interval gives a 75 s leg at Normal
     const ctx = vm.createContext({
         rotating: () => true, photoEvery: () => ({ ms: 75000 }), HELD_LEG_MS: 90000,
-        panSpeed: () => ({ factor: factor('normal') }), oldDrift: () => false
+        panSpeed: () => ({ factor: factor('normal') })
     });
     vm.runInContext(functionSource('legMs'), ctx);
-    assert.equal(ctx.legMs(), 97500);
+    assert.equal(ctx.legMs(), 75000);
 });
 
 test('the "old-photos" switch skips the decode wait and the hidden-layer release, and implies the plain picture', () => {
@@ -336,9 +333,8 @@ test('the "old-photos" switch skips the decode wait and the hidden-layer release
     assert.match(source, /\['old-photos', 'photo changes the original way/);
 });
 
-test('the "old-drift" switch uses the plain picture, no whole-pixel steps and the original (1.3x faster) speed', () => {
+test('the "old-drift" switch uses the plain picture and no whole-pixel steps', () => {
     assert.match(source, /function stepPanOn\(\) \{\s*return !oldDrift\(\) && renderTestOn\(\)\.indexOf\('pixel-steps'\) >= 0;/);
-    assert.match(source, /base \* panSpeed\(\)\.factor \/ \(oldDrift\(\) \? 1\.3 : 1\)/);
     assert.match(source, /\['old-drift', 'picture movement the original way/);
 });
 

@@ -75,11 +75,10 @@
     var VIEW_W = PanMath.VIEW_W;
     var VIEW_H = PanMath.VIEW_H;
     var PAN_SPEEDS = [
-        // Each leg lasts the photo interval times this factor. 1.3x the original 1.7 / 1 / 0.5, so
-        // every step is 30% slower while the spread between them is unchanged.
-        { key: 'slow', label: 'Slow', factor: 2.2 },
-        { key: 'normal', label: 'Normal', factor: 1.3 },
-        { key: 'fast', label: 'Fast', factor: 0.65 }
+        // Each leg lasts the photo interval times this factor.
+        { key: 'slow', label: 'Slow', factor: 1.7 },
+        { key: 'normal', label: 'Normal', factor: 1 },
+        { key: 'fast', label: 'Fast', factor: 0.5 }
     ];
     // Portrait zoom legs run slower than landscape pan (factor > 1).
     var ZOOM_LEG_FACTOR = 1.6;
@@ -97,9 +96,9 @@
         ['pixel-steps', 'drift in whole pixels (timer)'],
         ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
         ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
-        ['old-drift', 'picture movement the original way (smooth CSS drift, original speed, plain picture)'],
+        ['old-drift', 'picture movement the original way (smooth CSS drift on the plain picture)'],
         ['hard-edges', 'portrait: hard side edges (the default blends them into the blurred fill)'],
-        ['canvas-off', 'never use the canvas (plain picture for all)'],
+        ['canvas-off', 'plain picture instead of the canvas (use this if the canvas gives problems)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
         ['canvas-3x', 'canvas at three times the resolution (heavy)'],
         ['canvas-soft', 'canvas, very slightly softened (uses 2x)']
@@ -271,7 +270,7 @@
     // How long one leg lasts: photo interval (or held-photo default), scaled by Drift speed.
     function legMs() {
         var base = rotating() ? photoEvery().ms : HELD_LEG_MS;
-        return Math.max(8 * 1000, Math.round(base * panSpeed().factor / (oldDrift() ? 1.3 : 1)));
+        return Math.max(8 * 1000, Math.round(base * panSpeed().factor));
     }
 
     /*
@@ -1216,7 +1215,7 @@
     var pausedLeg = null;
     var musicWasPlaying = false;
     var enterTimer = null;
-    var HOLD_MS = 600;
+    var HOLD_MS = 400;
     var shownPhoto = null;
     var menuOpen = false;
     var menuArmed = false;
