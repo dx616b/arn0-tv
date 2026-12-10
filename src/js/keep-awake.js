@@ -92,6 +92,8 @@
         if (played && typeof played.then === 'function') {
             played.then(function () {
                 log('Keep awake: clip playing');
+                // Starting a second media element makes the TV drop a playing radio stream.
+                if (window.Music && Music.restartStream) Music.restartStream('keep-awake clip started');
             }, function (e) {
                 log('Keep awake: clip would not play: ' + codeOf(e));
             });

@@ -169,3 +169,25 @@ test('the clip ships: a small H.264 MP4, no privilege was added for it', () => {
     const css = read('src/css/style.css');
     assert.match(css, /#keep-awake \{[^}]*z-index: -1/);
 });
+
+test('when the clip starts playing the radio stream is restarted at once, because the TV drops it', async () => {
+    const f = setup();
+    const restarts = [];
+    f.ctx.Music = { restartStream: reason => restarts.push(reason) };
+    f.KeepAwake.start();
+    await flush();
+    assert.deepEqual([...restarts], ['keep-awake clip started']);
+    assert.ok(f.logs.indexOf('Keep awake: clip playing') >= 0);
+});
+
+test('without Music, or with Music that cannot restart, starting the clip still works', async () => {
+    const f = setup();
+    f.KeepAwake.start();
+    await flush();
+    assert.equal(f.KeepAwake.isActive(), true);
+    const g = setup();
+    g.ctx.Music = {};
+    g.KeepAwake.start();
+    await flush();
+    assert.equal(g.KeepAwake.isActive(), true);
+});
