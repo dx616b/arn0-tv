@@ -14,9 +14,10 @@
         enabled: 'Starts when Home is idle with no remote input.',
         delay: 'How long to wait on Home before the screen saver opens.',
         photoEvery: 'Only while Background is Live or rotating photos.',
-        dark: 'Fades to black to rest the panel. Clock stays until then.',
-        chromeHide: 'Hides caption, music and hints. Clock stays; a key brings text back.',
-        pan: 'Slow move across the photo so stills do not burn in.',
+        dark: 'Fades to black to rest the panel.',
+        chromeHide: 'Hides caption, music and hints. A key brings the text back.',
+        clock: 'Fade: fades out after the text. Keep showing: stays until the screen goes dark.',
+        pan: 'Slow move across the photo so stills do not burn in. The clock drifts too.',
         panSpeed: 'How fast each drift pass runs.',
         blur: 'Soft side fill for tall photos. Off shows plain bars instead.'
     };
@@ -65,6 +66,7 @@
         }
         blocks.push(timingBlock('Go dark after', 'dark'));
         blocks.push(timingBlock('Hide text after', 'chromeHide'));
+        blocks.push({ title: 'Clock', key: 'clock', options: [['fade', 'Fade'], ['keep', 'Keep showing']] });
         blocks.push({ title: 'Drift', key: 'pan', options: [[true, 'On'], [false, 'Off']] });
         if (Prefs.get().screensaver.pan !== false) {
             blocks.push({ title: 'Drift speed', key: 'panSpeed', options: optionPairs(Screensaver.PAN_SPEEDS) });

@@ -84,12 +84,16 @@
     var HELD_LEG_MS = 90 * 1000;    // one leg of the drift when a single photo is held
     var FADE_MS = 2000;             // crossfade, also set as the default in the stylesheet
     var CLOCK_FADE_MS = 900;
+    var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
     var POLL_MS = 1000;
     var FALLBACK_DRIFT = PanMath.FALLBACK_DRIFT;
 
     var open = false;
     var returnTo = 'home';
+    var transitionTimer = 0;
+    var transitionDone = null;
+    var instantFirst = false;       // the first photo after opening shows at once, not after a fade
     var lastInput = Date.now();
     var layers = [];
     var front = 0;              // which of the two photo layers is showing
@@ -145,6 +149,8 @@
     function photoEvery() { return option(PHOTO_EVERY, prefs().photoEvery, '75s'); }
     function darkAfter() { return option(DARK_AFTER, prefs().dark, '15m'); }
     function chromeHide() { return option(CHROME_HIDE, prefs().chromeHide, '20s'); }
+
+    function clockFades() { return prefs().clock !== 'keep'; }
 
     // Peek shorter than Hide text when that wait is long; never longer than Hide text.
     function peekMs() {
@@ -326,7 +332,7 @@
     }
 
     // Independent position and speed; only the photo's horizontal direction is shared.
-    var CLOCK_DRIFT_MAX = 24;
+    var CLOCK_DRIFT_MAX = 48;
     var CLOCK_DRIFT_PX_PER_SECOND = 2;
     function clockTarget(layer, fromU, toU, currentX) {
         var d = driftOf(layer);
@@ -565,7 +571,17 @@
                 // crossfade and the drift both animate instead of jumping.
                 startPan();
             }
-            back.style.opacity = '1';
+            if (instantFirst && contain) {
+                // Portrait: no fade up from dark when the saver opens (landscape already has none).
+                var keepTransition = back.style.transition;
+                back.style.transition = 'none';
+                back.style.opacity = '1';
+                void back.offsetWidth;
+                back.style.transition = keepTransition;
+            } else {
+                back.style.opacity = '1';
+            }
+            instantFirst = false;
             old.style.opacity = '0';
         };
         // EXIF re-measure is a second full decode — only needed for Immich / local pins.
@@ -939,6 +955,7 @@
         if (enterTimer) return;
         holdKey = key;
         holdFired = false;
+        if (window.HoldRing) HoldRing.start(HOLD_MS);
         enterTimer = setTimeout(function () {
             enterTimer = null;
             holdFired = true;
@@ -1358,8 +1375,68 @@
 
     // ---------- Open, tick, close
 
+    // Both views share one wallpaper, so the change is only the foreground: a short opacity
+    // crossfade, with the other view kept mounted for just those few frames.
+    function settleTransition() {
+        clearTimeout(transitionTimer);
+        transitionTimer = 0;
+        var done = transitionDone;
+        transitionDone = null;
+        if (done) done();
+    }
+
+    function runTransition(done) {
+        settleTransition();
+        transitionDone = done;
+        transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
+    }
+
+    function fadeEl(el, from, to) {
+        el.style.transition = 'none';
+        el.style.opacity = String(from);
+        void el.offsetWidth;
+        el.style.transition = 'opacity ' + TRANSITION_MS + 'ms linear';
+        el.style.opacity = String(to);
+    }
+
+    function clearFade(el) {
+        if (!el) return;
+        el.style.transition = '';
+        el.style.opacity = '';
+    }
+
+    // Home's clock and weather have their own stacking level, so they only fade if Home itself
+    // does: every layer (Home, the saver and the remote hints) moves together or not at all.
+    function crossfadeIn(leaving, hintsHtml) {
+        var root = $('screensaver');
+        var under = leaving && leaving !== 'screensaver' ? $(leaving) : null;
+        if (!root || !under) return;
+        var hints = hintsHtml ? $('hints') : null;
+        under.classList.remove('hidden');
+        fadeEl(root, 0, 1);
+        fadeEl(under, 1, 0);
+        if (hints) {
+            hints.innerHTML = hintsHtml;
+            hints.classList.remove('hidden');
+            fadeEl(hints, 1, 0);
+        }
+        runTransition(function () {
+            clearFade(root);
+            clearFade(under);
+            if (UI.current() !== leaving) under.classList.add('hidden');
+            if (hints) {
+                clearFade(hints);
+                if (UI.current() === 'screensaver') {
+                    hints.classList.add('hidden');
+                    hints.innerHTML = '';
+                }
+            }
+        });
+    }
+
     function openSaver() {
         if (open) return;
+        settleTransition();
         returnTo = UI.current() || 'home';
         open = true;
         directionDown = 0;
@@ -1384,7 +1461,11 @@
         nextPhotoAt = now + photoEvery().ms;
         nextPanAt = 0;
 
+        instantFirst = true;
+        var hintsBar = $('hints');
+        var hintsHtml = hintsBar && !hintsBar.classList.contains('hidden') ? hintsBar.innerHTML : '';
         UI.show('screensaver');
+        crossfadeIn(returnTo, hintsHtml);
         showChrome();
         updateClock();
         // Shows the cached reading at once, and asks for a new one only if the hour is up.
@@ -1462,6 +1543,8 @@
         clearPeeks();
         var root = $('screensaver');
         if (root) root.classList.add('chrome-off');
+        // Keep: the clock stays until the screen goes dark.
+        if (!clockFades()) return;
         // The clock starts its own opacity transition after the rest of the chrome is gone.
         if (clockFadeTimer) clearTimeout(clockFadeTimer);
         clockFadeTimer = setTimeout(function () {
@@ -1647,34 +1730,10 @@
         if (Wallpaper.apply) Wallpaper.apply();
     }
 
-    function close() {
-        if (!open) return;
-        open = false;
-        directionDown = 0;
-        advancing = false;
-        paused = false;
-        shownPhoto = null;
-        closeMenu();
-        if (enterTimer) clearTimeout(enterTimer);
-        enterTimer = null;
-        chromeHidden = false;
-        dark = false;
+    // Clock, chrome classes and the photo layers go back to rest. The images are dropped because
+    // full-screen textures are costly on a 2 GB device; this waits for the closing fade.
+    function teardownVisuals() {
         clockHome();
-        var keepKey = shownKey;
-        // Snap mid-leg matrix, then store pose for the next saver open on this key.
-        freezePan();
-        capturePanResume(keepKey);
-        syncHomeFromSaver(keepKey);
-        shownKey = '';
-        lastInput = Date.now();
-        photoToken++;
-        if (clockFadeTimer) clearTimeout(clockFadeTimer);
-        clockFadeTimer = 0;
-        clearTimeout(providerFlashTimer);
-        clearPeeks();
-        captionSub = '';
-        lastMusicSig = '';
-        lastMusicLine = '';
         var root = $('screensaver');
         if (root) root.classList.remove('clock-hidden', 'clock-off', 'chrome-off', 'is-dark', 'caption-peek', 'music-peek');
         var veil = $('ss-dark');
@@ -1684,7 +1743,6 @@
             flash.classList.remove('on');
             flash.textContent = '';
         }
-        // Dropping the images releases full-screen textures on a 2 GB device.
         layers.forEach(function (l) {
             l.style.opacity = '0';
             l.style.backgroundImage = '';
@@ -1702,7 +1760,60 @@
                 blurImgs[bi].removeAttribute('src');
             }
         });
+    }
+
+    function close() {
+        if (!open) return;
+        settleTransition();
+        open = false;
+        instantFirst = false;
+        directionDown = 0;
+        advancing = false;
+        paused = false;
+        shownPhoto = null;
+        closeMenu();
+        if (enterTimer) clearTimeout(enterTimer);
+        enterTimer = null;
+        // From a black screen the photo must not flash back, so that close stays instant.
+        var fade = !dark;
+        chromeHidden = false;
+        dark = false;
+        var keepKey = shownKey;
+        // Snap mid-leg matrix, then store pose for the next saver open on this key.
+        freezePan();
+        capturePanResume(keepKey);
+        syncHomeFromSaver(keepKey);
+        shownKey = '';
+        lastInput = Date.now();
+        photoToken++;
+        if (clockFadeTimer) clearTimeout(clockFadeTimer);
+        clockFadeTimer = 0;
+        clearTimeout(providerFlashTimer);
+        clearPeeks();
+        captionSub = '';
+        lastMusicSig = '';
+        lastMusicLine = '';
         UI.show(returnTo, { back: true });
+        var root = $('screensaver');
+        if (!fade || !root) {
+            teardownVisuals();
+            return;
+        }
+        // Home is already showing underneath; it fades in as the saver fades away over it.
+        var arriving = $(returnTo);
+        var hints = $('hints');
+        var showHints = !!hints && !hints.classList.contains('hidden');
+        root.classList.remove('hidden');
+        fadeEl(root, 1, 0);
+        if (arriving) fadeEl(arriving, 0, 1);
+        if (showHints) fadeEl(hints, 0, 1);
+        runTransition(function () {
+            root.classList.add('hidden');
+            clearFade(root);
+            clearFade(arriving);
+            if (showHints) clearFade(hints);
+            teardownVisuals();
+        });
     }
 
     // Any launcher screen after idle — not while HDMI/TV input is up, or the app is backgrounded.
@@ -1834,6 +1945,7 @@
         open: openSaver,
         close: close,
         isOpen: function () { return open; },
+        isMenuOpen: function () { return menuOpen; },
         advanceAfterExclude: function () {
             if (!open || Prefs.get().wallpaper.mode !== 'live') return false;
             return advancePhoto(true);

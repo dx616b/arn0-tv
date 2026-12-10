@@ -161,6 +161,7 @@
                         return true;
                     }
                     holdFired = false;
+                    if (window.HoldRing) HoldRing.start(HOLD_MS);
                     holdTimer = setTimeout(function () {
                         holdTimer = null;
                         holdFired = true;

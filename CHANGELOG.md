@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Guided tour and Home
+- Add a guided tour, offered once on first launch to new and existing users alike (nothing starts or changes until they say yes): users try each feature for real (Settings, rearranging, All apps, Quick picks, the top row, music, background, screen saver). Each step finishes on a real action, asks you to go back to Home when the next step starts there, and the card moves away from the highlighted tile
+- Hold Back during the tour for skip / end options, so it needs only the arrows, OK and Back; replay it from Settings → How Arn0+ works
+- Show a small ring in the bottom-right corner that fills while a key is held toward a hold action (hold ▲, hold OK, hold ▶, and the tour's hold Back)
+
+### Screensaver
+- Add a Clock option in Screen saver settings: Fade (default, fades a few seconds after the text) or Keep showing (stays until the screen goes dark)
+- Widen the clock's drift range (±48 px, same speed); the clock drifts with the pictures while Drift is On
+- Crossfade between Home (or Settings) and the screen saver in a fraction of a second (150 ms) instead of cutting; the first portrait photo no longer fades up from dark, and closing from the black screen stays instant
+- Correct the screen saver notes that said the clock always stays
+
 ## 0.9.13-rc.1 (prerelease; WGT version 0.9.13)
 
 ### Radio and music

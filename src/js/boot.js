@@ -16,7 +16,10 @@
     Settings.init();
     Screensaver.init();
     Music.init();
+    Guide.init();
     Home.init();
+    // After Home has painted, so the first card is not competing with start-up work.
+    setTimeout(Guide.maybeStart, 1500);
     // Weather after Home paints — avoids competing with Live wallpaper on cold start.
     setTimeout(function () {
         if (window.Weather) Weather.start();
