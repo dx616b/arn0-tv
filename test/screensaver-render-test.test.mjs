@@ -344,11 +344,20 @@ test('the "old-drift" switch uses the plain picture, no whole-pixel steps and th
 
 test('by default only big pictures use the canvas; the plain picture is used for the rest', () => {
     assert.match(source, /var BIG_PHOTO_PX = 3000000;/);
-    assert.match(source, /var wantCanvas = canvasMode && ow && oh && \(canvasAlways \|\| ow \* oh > BIG_PHOTO_PX\);\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
+    assert.match(source, /var wantCanvas = canvasMode && ow && oh && \(canvasAlways \|\| \(!portrait && ow \* oh > BIG_PHOTO_PX\)\);\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
     const big = (w, h) => w * h > 3000000;
     assert.equal(big(1920, 1080), false, 'a 1080p Bing photo stays a plain picture');
     assert.equal(big(2560, 1440), true);
     assert.equal(big(3840, 2160), true);
     assert.match(css, /#screensaver \.ss-photo\.ss-canvas \.ss-photo-canvas \{ display: block; \}/);
     assert.match(css, /#screensaver \.ss-photo\.ss-canvas \.ss-photo-img \{ display: none; \}/);
+});
+
+test('portrait photos stay a plain picture unless the canvas is forced for every photo', () => {
+    assert.match(source, /Portrait stays a plain picture/);
+    const want = (portrait, ow, oh, always) => always || (!portrait && ow * oh > 3000000);
+    assert.equal(want(true, 3840, 2160, false), false);
+    assert.equal(want(false, 3840, 2160, false), true);
+    assert.equal(want(false, 1920, 1080, false), false);
+    assert.equal(want(true, 3840, 2160, true), true, 'the Lab switch still forces it');
 });

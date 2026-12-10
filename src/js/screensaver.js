@@ -98,7 +98,7 @@
         ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
         ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
         ['old-drift', 'picture movement the original way (smooth CSS drift, original speed, plain picture)'],
-        ['canvas-always', 'canvas for every photo (default: only big ones)'],
+        ['canvas-always', 'canvas for every photo, portrait too (default: only big landscape ones)'],
         ['canvas-off', 'never use the canvas (plain picture for all)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
         ['canvas-3x', 'canvas at three times the resolution (heavy)'],
@@ -829,7 +829,8 @@
             back.classList.toggle('landscape', !portrait);
             back.classList.toggle('no-blur', contain && !wantBlur);
             var viaCanvas = false;
-            var wantCanvas = canvasMode && ow && oh && (canvasAlways || ow * oh > BIG_PHOTO_PX);
+            // Portrait stays a plain picture: on a canvas its blurred fill and the sharp edges did not blend well.
+            var wantCanvas = canvasMode && ow && oh && (canvasAlways || (!portrait && ow * oh > BIG_PHOTO_PX));
             back.classList.toggle('ss-canvas', !!wantCanvas);
             if (wantCanvas) {
                 var drawStart = Date.now();
