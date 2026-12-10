@@ -89,62 +89,85 @@ test('the switches are applied on open, listed in Lab, and each has a CSS rule',
     }
 });
 
-test('whole-pixel drift: only integer poses are written, only when they change, and it stops with the leg', () => {
-    const intervals = new Map();
+function stepperSandbox(overrides) {
+    const timeouts = new Map();
     let next = 0;
     const clock = { now: 1000 };
-    const written = [];
-    const el = { style: { set transform(v) { written.push(v); } } };
-    const ctx = vm.createContext({
-        STEP_MS: 250, open: true,
-        setInterval: fn => { intervals.set(++next, fn); return next; },
-        clearInterval: id => intervals.delete(id),
+    const ctx = vm.createContext(Object.assign({
+        STEP_SCAN_MS: 16, STEP_MAX_MS: 1000, open: true,
+        setTimeout: (fn, ms) => { timeouts.set(++next, { fn, at: clock.now + ms }); return next; },
+        clearTimeout: id => timeouts.delete(id),
         Date: { now: () => clock.now },
         legU: (leg, now) => leg.from + (leg.to - leg.from) * Math.max(0, Math.min(1, (now - leg.start) / leg.dur)),
-        // the real pose math, so the strings checked are the ones the TV would get
+        // the real pose rounding, so the strings checked are the ones the TV would get
         pose: (layer, u) => 'translate3d(' + Math.round(u * 128) + 'px,' + Math.round(u * 72) + 'px,0)'
-    });
-    vm.runInContext(functionSource('stopStep') + '\n' + functionSource('stepLeg'), ctx);
-    const layer = { _leg: { from: -1, to: 1, start: 1000, dur: 75000 }, _step: 0 };
-    ctx.stepLeg(layer, el);
-    assert.equal(intervals.size, 1);
-    const tick = [...intervals.values()][0];
-    for (let t = 0; t <= 75000; t += 250) {
-        clock.now = 1000 + t;
-        tick();
+    }, overrides));
+    vm.runInContext(['stopStep', 'nextStepDelay', 'stepLeg'].map(functionSource).join('\n'), ctx);
+    // Run the scheduled timers in time order until `until`.
+    function runTo(until) {
+        for (;;) {
+            let id = 0;
+            let due = Infinity;
+            for (const [k, t] of timeouts) if (t.at < due) { due = t.at; id = k; }
+            if (!id || due > until) break;
+            clock.now = due;
+            const t = timeouts.get(id);
+            timeouts.delete(id);
+            t.fn();
+        }
+        clock.now = Math.max(clock.now, until);
     }
-    assert.ok(written.length > 100, 'it moved: ' + written.length);
-    assert.ok(written.every(v => /^translate3d\(-?\d+px,-?\d+px,0\)$/.test(v)), 'whole pixels only');
-    assert.equal(new Set(written).size, written.length, 'a step is written only when the pose changed');
-    assert.equal(written[0], 'translate3d(-128px,-72px,0)');
-    assert.equal(written[written.length - 1], 'translate3d(128px,72px,0)');
-    assert.equal(intervals.size, 0, 'the timer ends with the leg');
+    return { ctx, clock, timeouts, runTo };
+}
+
+test('whole-pixel drift: only integer poses, written when due, and it ends with the leg', () => {
+    const f = stepperSandbox();
+    const writes = [];
+    const el = { style: { set transform(v) { writes.push([f.clock.now, v]); } } };
+    const layer = { _leg: { from: -1, to: 1, start: 1000, dur: 75000 }, _step: 0 };
+    f.ctx.stepLeg(layer, el);
+    f.runTo(1000 + 75000 + 2000);
+    assert.ok(writes.length > 300, 'it moved: ' + writes.length);
+    assert.ok(writes.every(([, v]) => /^translate3d\(-?\d+px,-?\d+px,0\)$/.test(v)), 'whole pixels only');
+    assert.equal(new Set(writes.map(w => w[1])).size, writes.length, 'a step is written only when the pose changed');
+    assert.equal(writes[0][1], 'translate3d(-128px,-72px,0)');
+    assert.equal(writes[writes.length - 1][1], 'translate3d(128px,72px,0)');
+    assert.equal(f.timeouts.size, 0, 'nothing left scheduled after the leg');
     assert.equal(layer._step, 0);
+
+    // Each step lands within one look-ahead of when the pose really changed, not on the next tick
+    // of a fixed 250 ms timer (which made 250/250/500 ms rhythms).
+    const exactPose = t => 'translate3d(' + Math.round((-1 + 2 * (t - 1000) / 75000) * 128) + 'px,' +
+        Math.round((-1 + 2 * (t - 1000) / 75000) * 72) + 'px,0)';
+    let late = 0;
+    for (const [at, v] of writes.slice(1, -1)) {
+        let due = at;
+        while (due > 1000 && exactPose(due - 1) === v) due--;   // the moment this pose became correct
+        late = Math.max(late, at - due);
+    }
+    assert.ok(late <= 16, 'steps land when due; worst lateness ' + late + ' ms');
 });
 
 test('stepping stops when its leg is replaced or cleared, and never runs for a closed saver', () => {
-    const intervals = new Map();
-    let next = 0;
-    const ctx = vm.createContext({
-        STEP_MS: 250, open: true,
-        setInterval: fn => { intervals.set(++next, fn); return next; },
-        clearInterval: id => intervals.delete(id),
-        Date: { now: () => 1000 }, legU: () => 0, pose: () => 'translate3d(0px,0px,0)'
-    });
-    vm.runInContext(functionSource('stopStep') + '\n' + functionSource('stepLeg'), ctx);
-    const layer = { _leg: { from: 0, to: 1, start: 0, dur: 99999 }, _step: 0 };
+    const f = stepperSandbox();
     const el = { style: {} };
-    ctx.stepLeg(layer, el);
-    ctx.stepLeg(layer, el);
-    assert.equal(intervals.size, 1, 'a new leg replaces the old timer');
+    const layer = { _leg: { from: 0, to: 1, start: 1000, dur: 99999 }, _step: 0 };
+    f.ctx.stepLeg(layer, el);
+    f.ctx.stepLeg(layer, el);
+    assert.equal(f.timeouts.size, 1, 'a new leg replaces the old timer');
     layer._leg = null;
-    [...intervals.values()][0]();
-    assert.equal(intervals.size, 0, 'a cleared leg ends it');
-    layer._leg = { from: 0, to: 1, start: 0, dur: 99999 };
-    ctx.stepLeg(layer, el);
-    ctx.open = false;
-    [...intervals.values()][0]();
-    assert.equal(intervals.size, 0, 'a closed saver ends it');
+    f.runTo(f.clock.now + 2000);
+    assert.equal(f.timeouts.size, 0, 'a cleared leg ends it');
+    layer._leg = { from: 0, to: 1, start: f.clock.now, dur: 99999 };
+    f.ctx.stepLeg(layer, el);
+    f.ctx.open = false;
+    f.runTo(f.clock.now + 2000);
+    assert.equal(f.timeouts.size, 0, 'a closed saver ends it');
+    f.ctx.open = true;
+    layer._leg = { from: 0, to: 1, start: f.clock.now, dur: 99999 };
+    f.ctx.stepLeg(layer, el);
+    f.ctx.stopStep(layer);
+    assert.equal(f.timeouts.size, 0, 'stopStep cancels what is scheduled');
 });
 
 test('every place that ends or freezes a leg stops the timer, and the step branch is only used when switched on', () => {

@@ -94,7 +94,8 @@
         ['no-fade', 'portrait: hard cut, no fade'],
         ['pixel-steps', 'drift in whole pixels (timer)']
     ];
-    var STEP_MS = 250;              // whole-pixel drift: how often the position is re-evaluated
+    var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
+    var STEP_MAX_MS = 1000;         // ...and the longest it waits between looks
     var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
     var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
@@ -274,28 +275,38 @@
 
     function stopStep(layer) {
         if (layer && layer._step) {
-            clearInterval(layer._step);
+            clearTimeout(layer._step);
             layer._step = 0;
         }
+    }
+
+    // How long until the pose next changes by a whole pixel, so each step lands when it is due
+    // instead of on the next tick of a fixed timer (which made the rhythm uneven).
+    function nextStepDelay(layer, leg, now) {
+        var current = pose(layer, legU(leg, now));
+        for (var d = STEP_SCAN_MS; d < STEP_MAX_MS; d += STEP_SCAN_MS) {
+            if (pose(layer, legU(leg, now + d)) !== current) return d;
+        }
+        return STEP_MAX_MS;
     }
 
     function stepLeg(layer, el) {
         stopStep(layer);
         var last = '';
-        layer._step = setInterval(function () {
+        function stepTick() {
+            layer._step = 0;
             var leg = layer._leg;
-            if (!leg || !open) {
-                stopStep(layer);
-                return;
-            }
+            if (!leg || !open) return;
             var now = Date.now();
             var t = pose(layer, legU(leg, now));
             if (t !== last) {
                 last = t;
                 el.style.transform = t;
             }
-            if (now >= leg.start + leg.dur) stopStep(layer);
-        }, STEP_MS);
+            if (now >= leg.start + leg.dur) return;
+            layer._step = setTimeout(stepTick, nextStepDelay(layer, leg, now));
+        }
+        stepTick();
     }
 
     function applyPose(layer, u) {
