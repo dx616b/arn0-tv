@@ -95,7 +95,6 @@
     // size, so they are drawn on a canvas (portrait ones at the size of their largest zoom).
     var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
     var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
-    var FIRST_PHOTO_MAX_MS = 900;
     var PRIME_MS = 50;              // fallback wait for a paint when requestAnimationFrame is missing
     var PAINT_WAIT_MAX_MS = 800;   // the opening fade waits this long at most for the first photo
     var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
@@ -107,8 +106,6 @@
     var returnTo = 'home';
     var transitionTimer = 0;
     var transitionDone = null;
-    var firstPhotoCb = null;
-    var firstPhotoTimer = 0;
     var instantFirst = false;       // the first photo after opening shows at once, not after a fade
     var lastInput = Date.now();
     var layers = [];
@@ -711,7 +708,6 @@
             layers[0].style.opacity = '0';
             layers[1].style.opacity = '0';
             nextPanAt = 0;
-            firstPhotoReady();
             return;
         }
         applyTone(w.thumb || w.file, token);
@@ -821,7 +817,7 @@
             instantFirst = false;
             old.style.opacity = '0';
             releaseHidden(old);
-            firstPhotoReady();
+            revealSaverPhoto();
         };
         // EXIF re-measure is a second full decode — only needed for Immich / local pins.
         var needOrient = !w.remote || w.source === 'immich';
@@ -1659,21 +1655,15 @@
         el.style.opacity = '';
     }
 
-    // The saver's first photo is loaded, decoded and drawn (on a canvas) on the main thread. Starting
-    // the fade before that put all of it in the middle of the fade: a dip to the dark background,
-    // then the photo popping in. So the fade waits for the photo (or gives up waiting).
-    function afterFirstPhoto(cb) {
-        clearTimeout(firstPhotoTimer);
-        firstPhotoCb = cb;
-        firstPhotoTimer = setTimeout(firstPhotoReady, FIRST_PHOTO_MAX_MS);
-    }
-
-    function firstPhotoReady() {
-        clearTimeout(firstPhotoTimer);
-        firstPhotoTimer = 0;
-        var cb = firstPhotoCb;
-        firstPhotoCb = null;
-        if (cb) cb();
+    // Home's wallpaper is already the correct image underneath. Keep it visible through the saver
+    // handoff, and uncover the saver photo only after its texture has had time to paint. This avoids
+    // showing the saver background as a black intermediate frame.
+    function revealSaverPhoto() {
+        afterPaint(function () {
+            if (!open) return;
+            var root = $('screensaver');
+            if (root) root.classList.remove('ss-opening');
+        });
     }
 
     // One surface fades: the saver is raised above Home while it fades, so Home's clock, weather
@@ -1702,23 +1692,18 @@
                 }
             }
         }
-        // Until the first photo is ready Home stays as it is and the saver is invisible; closing in
-        // that time still cleans up, because the finish step is already registered.
+        // Keep Home's existing wallpaper underneath; only the foreground changes.
+        root.classList.add('ss-opening');
         transitionDone = finish;
-        afterFirstPhoto(function () {
+        root.classList.add('ss-fading');
+        root.style.opacity = '0.01';
+        transitionTimer = setTimeout(settleTransition, PAINT_WAIT_MAX_MS);
+        afterPaint(function () {
             if (!open || transitionDone !== finish) return;
-            // Raised and barely visible for a moment first, so the TV paints and uploads the big
-            // picture layer before the fade, not during it.
-            root.classList.add('ss-fading');
-            root.style.opacity = '0.01';
-            transitionTimer = setTimeout(settleTransition, PAINT_WAIT_MAX_MS);
-            afterPaint(function () {
-                if (!open || transitionDone !== finish) return;
-                clearTimeout(transitionTimer);
-                fadeEl(root, 0.01, 1);
-                if (hints) fadeEl(hints, 1, 0);
-                transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
-            });
+            clearTimeout(transitionTimer);
+            fadeEl(root, 0.01, 1);
+            if (hints) fadeEl(hints, 1, 0);
+            transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
         });
     }
 
@@ -1741,7 +1726,7 @@
         resetPan(layers[0], panSign);
         resetPan(layers[1], panSign);
         var rootOpen = $('screensaver');
-        if (rootOpen) rootOpen.classList.remove('clock-hidden', 'clock-off', 'chrome-off', 'is-dark');
+        if (rootOpen) rootOpen.classList.remove('clock-hidden', 'clock-off', 'chrome-off', 'is-dark', 'ss-opening');
         applyRenderTest();
         var veilOpen = $('ss-dark');
         if (veilOpen) veilOpen.style.opacity = '0';
@@ -2090,10 +2075,6 @@
     function close() {
         if (!open) return;
         // Still waiting for the first photo: nothing was ever shown, so there is nothing to fade out.
-        var neverShown = !!firstPhotoCb;
-        clearTimeout(firstPhotoTimer);
-        firstPhotoTimer = 0;
-        firstPhotoCb = null;
         settleTransition();
         open = false;
         instantFirst = false;
@@ -2106,7 +2087,7 @@
         if (enterTimer) clearTimeout(enterTimer);
         enterTimer = null;
         // From a black screen the photo must not flash back, so that close stays instant.
-        var fade = !dark && !neverShown;
+        var fade = !dark;
         chromeHidden = false;
         dark = false;
         screenIsOff = false;
@@ -2142,7 +2123,7 @@
         settleTransition();
         var closing = function () {
             root.classList.add('hidden');
-            root.classList.remove('ss-fading');
+            root.classList.remove('ss-fading', 'ss-opening');
             clearFade(root);
             if (showHints) clearFade(hints);
             teardownVisuals();

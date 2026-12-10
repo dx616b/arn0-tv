@@ -3054,6 +3054,9 @@ html.preview, html.preview body {
 
 /* Canvas mode: the photo is drawn on a canvas, which the TV composites as one texture instead of
    tiles, and the <img> stays unused. A layer gets .ss-canvas when it is drawn that way. */
+#screensaver.ss-opening,
+#screensaver.ss-opening .ss-photo { background: transparent; }
+
 .ss-photo-canvas {
     display: none;
     position: absolute;
