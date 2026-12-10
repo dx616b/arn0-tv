@@ -112,6 +112,10 @@
                     'goes dark, the clock, and the photo drift and blur fill.',
                 'The clock drifts sideways with the pictures while Drift is On, so it never sits in one place. Clock chooses whether it ' +
                     'fades out a few seconds after the text or stays until the screen goes dark.',
+                'Keep TV screen saver away is for Samsung OLED TVs, whose own burn-in saver starts after about two minutes and ' +
+                    'interrupts this one. While this saver shows pictures it asks the TV to hold its saver off and plays a hidden, ' +
+                    'silent black clip; both stop when this saver closes or goes black. It is off by default, and the TV\u2019s saver ' +
+                    'still wins unless Start after is shortened to a minute or two (Custom\u2026).',
                 'A quick key press acts immediately: ◀▶ changes the photo, ▲▼ changes the music, OK pauses ' +
                     'or resumes the slideshow and music together, and Back exits.',
                 'Hold OK to open Pictures, Music, and Close. Pictures contains source, rotation, keep, and exclude options; ' +

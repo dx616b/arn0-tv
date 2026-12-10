@@ -62,6 +62,7 @@
                 photoEvery: '75s',      // see Screensaver.PHOTO_EVERY
                 dark: '15m',            // see Screensaver.DARK_AFTER
                 chromeHide: '20s',      // see Screensaver.CHROME_HIDE (caption/music/legend fade)
+                keepAwake: false,       // hold the TV's own (OLED) screen saver off while ours shows pictures
                 clock: 'fade',          // 'fade' (fades a few seconds after the text) | 'keep' (stays until dark)
                 pan: true,              // Ken Burns drift / portrait zoom
                 panSpeed: 'normal',     // 'slow' | 'normal' | 'fast' (amount is auto from image vs stage)

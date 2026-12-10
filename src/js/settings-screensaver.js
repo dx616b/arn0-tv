@@ -17,6 +17,7 @@
         dark: 'Fades to black to rest the panel.',
         chromeHide: 'Hides caption, music and hints. A key brings the text back.',
         clock: 'Fade: fades out after the text. Keep showing: stays until the screen goes dark.',
+        keepAwake: 'For OLED TVs whose own saver interrupts this one. Active only while this saver shows pictures.',
         pan: 'Slow move across the photo so stills do not burn in. The clock drifts too.',
         panSpeed: 'How fast each drift pass runs.',
         blur: 'Soft side fill for tall photos. Off shows plain bars instead.'
@@ -67,6 +68,7 @@
         blocks.push(timingBlock('Go dark after', 'dark'));
         blocks.push(timingBlock('Hide text after', 'chromeHide'));
         blocks.push({ title: 'Clock', key: 'clock', options: [['fade', 'Fade'], ['keep', 'Keep showing']] });
+        blocks.push({ title: 'Keep TV screen saver away', key: 'keepAwake', options: [[false, 'Off'], [true, 'On']] });
         blocks.push({ title: 'Drift', key: 'pan', options: [[true, 'On'], [false, 'Off']] });
         if (Prefs.get().screensaver.pan !== false) {
             blocks.push({ title: 'Drift speed', key: 'panSpeed', options: optionPairs(Screensaver.PAN_SPEEDS) });

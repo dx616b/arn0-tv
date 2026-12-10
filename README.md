@@ -51,7 +51,7 @@ Full Home / recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
 - **Photo shelf** — pin Live stills, temporary “Use now”, hide bundled wallpapers
 - **Weather** — current + week (Open-Meteo); auto-detect or search a city
 - **Music** — **Radio Browser**, **SomaFM**, custom streams, or Navidrome / Subsonic (random / playlist)
-- **Screen saver** — pan / portrait zoom, captions, weather, music; a clock that drifts with the pictures (fade it or keep it showing); remote legend for source / photo / track
+- **Screen saver** — pan / portrait zoom, captions, weather, music; a clock that drifts with the pictures (fade it or keep it showing); remote legend for source / photo / track; an opt-in setting to keep Samsung's OLED screen saver away ([details](docs/oled-screensaver.md))
 
 ## Navigate the launcher
 

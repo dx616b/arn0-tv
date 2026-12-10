@@ -108,4 +108,18 @@
             getSupportedKeys: function () { return []; }
         }
     };
+
+    // Samsung's webapis.js is not available off the TV. The calls are recorded so the preview
+    // and tests can see what the app asked for.
+    window.__mockScreenSaver = [];
+    window.webapis = {
+        appcommon: {
+            AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 },
+            setScreenSaver: function (state, ok) {
+                window.__mockScreenSaver.push(state);
+                console.log('[mock] appcommon.setScreenSaver(' + state + ')');
+                later(ok);
+            }
+        }
+    };
 })();

@@ -3052,6 +3052,17 @@ html.preview, html.preview body {
     line-height: 36px;
 }
 
+/* Keep-awake clip (Settings → Screen saver): full screen but behind every layer, never visible. */
+#keep-awake {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1920px;
+    height: 1080px;
+    z-index: -1;
+    pointer-events: none;
+}
+
 /* Hold indicator: appears after a short delay so a plain tap never flashes it. Flat, no shadow. */
 .hold-ring {
     position: absolute;

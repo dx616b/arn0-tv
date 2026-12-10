@@ -341,6 +341,9 @@
     </div>
 
     <!-- tizen-mock.js does nothing on the TV (window.tizen already exists) -->
+    <!-- Samsung Product API (webapis.*, e.g. appcommon.setScreenSaver). The TV resolves $WEBAPIS;
+         the preview server answers with an empty file. -->
+    <script type="text/javascript" src="$WEBAPIS/webapis/webapis.js"></script>
     <script src="js/tizen-mock.js"></script>
     <!-- Gitignored per-TV overrides, merged by config.js below. Empty unless you create it. -->
     <script src="js/config.local.js"></script>
@@ -350,6 +353,7 @@
     <script src="js/devlog.js"></script>
     <script src="js/weather.js"></script>
     <script src="js/prefs.js"></script>
+    <script src="js/keep-awake.js"></script>
     <script src="js/photo-util.js"></script>
     <script src="js/apps.js"></script>
     <script src="js/inputs.js"></script>

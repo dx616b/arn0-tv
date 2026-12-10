@@ -25,6 +25,7 @@ const types = {
     '.webp': 'image/webp',
     '.svg': 'image/svg+xml',
     '.woff2': 'font/woff2',
+    '.mp4': 'video/mp4',
     '.xml': 'application/xml'
 };
 
@@ -288,6 +289,12 @@ createServer(async (req, res) => {
         // Hard-lock SFW on search; detail fetch is still SFW-only in-app.
         if (target.pathname === '/api/v1/search') target.searchParams.set('purity', '100');
         await proxyJson(res, target.toString());
+        return;
+    }
+
+    if (path.startsWith('/$WEBAPIS/')) {
+        // Samsung's webapis.js only exists on the TV; the mock in js/tizen-mock.js stands in.
+        res.writeHead(200, { 'Content-Type': 'text/javascript' }).end('/* provided by the TV */');
         return;
     }
 
