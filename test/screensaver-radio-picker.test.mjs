@@ -32,8 +32,37 @@ function saverSetup({ headerVisible = true } = {}) {
     return { ctx, calls, toasts, box, music };
 }
 
-test('the saver music menu offers a station picker first, as a sub-menu', () => {
-    assert.match(fn(saver, 'musicRows'), /rows\.push\(\{ label: 'Choose radio station', sub: true, run: openStationPicker \}\);\s*Music\.radioNavOptions/);
+test('the saver music menu has a list per source, each opening its stations, and the Next setting in its own row', () => {
+    const calls = [];
+    const ctx = vm.createContext({
+        Prefs: { get: () => ({ music: { source: 'radio' } }) },
+        Music: { currentRadioNav: () => 'somafm', isRadio: () => false,
+            radioNavOptions: () => [{ nav: 'all', label: 'All radio sources' }, { nav: 'somafm', label: 'SomaFM' }] },
+        openStationPicker: start => calls.push(start), openNextMenu: () => calls.push('next'), openPlaylistMenu() {},
+        backRow: () => ({ label: 'Back' }), favouriteRow: () => ({})
+    });
+    vm.runInContext(fn(saver, 'musicRows'), ctx);
+    const rows = ctx.musicRows();
+    assert.deepEqual([...rows.slice(0, 5).map(r => r.label)], ['Radio Browser', 'SomaFM', 'Favourites', 'Your list', 'Next plays: SomaFM']);
+    assert.ok(rows.slice(0, 5).every(r => r.sub), 'all of them open a sub-menu');
+    rows.slice(0, 5).forEach(r => r.run());
+    assert.deepEqual(calls, ['browser', 'soma', 'favourites', 'list', 'next']);
+    assert.doesNotMatch(fn(saver, 'musicRows'), /Choose radio station/);
+});
+
+test('the Next plays menu keeps the old source choice, with the current one marked', () => {
+    const picked = [];
+    const ctx = vm.createContext({
+        Prefs: { get: () => ({ music: { source: 'radio' } }) },
+        Music: { currentRadioNav: () => 'somafm', selectRadioNav: n => picked.push(n),
+            radioNavOptions: () => [{ nav: 'all', label: 'All radio sources' }, { nav: 'somafm', label: 'SomaFM' }] },
+        backRow: () => ({ label: 'Back' })
+    });
+    vm.runInContext(fn(saver, 'nextRows'), ctx);
+    const rows = ctx.nextRows();
+    assert.deepEqual([...rows.map(r => r.label)], ['   All radio sources', '● SomaFM', 'Back']);
+    rows[0].run();
+    assert.deepEqual(picked, ['all']);
 });
 
 test('opening it hides the saver menu, stops its idle timer, and uses the shared Back handlers', () => {
@@ -46,6 +75,10 @@ test('opening it hides the saver menu, stops its idle timer, and uses the shared
     assert.equal(f.ctx.opts.onBack, f.ctx.returnFromPlaylistPopup);
     assert.equal(f.ctx.opts.onCancel, f.ctx.returnFromPlaylistPopup);
     assert.equal(f.ctx.opts.add, undefined, 'plain station picker wording, not "Add"');
+    assert.equal(f.ctx.opts.start, undefined);
+    const direct = saverSetup();
+    direct.ctx.openStationPicker('browser');
+    assert.equal(direct.ctx.opts.start, 'browser', 'a source row opens its own list');
 });
 
 test('choosing a station plays it, and turns music on if it was off', () => {
@@ -132,4 +165,29 @@ test('Home\'s Add radio shortcut uses the shared picker, and the module is loade
     const scripts = [...html.matchAll(/<script src="(js\/[^"]+)"/g)].map(m => m[1]);
     assert.ok(scripts.indexOf('js/radio-picker.js') < scripts.indexOf('js/home.js'));
     assert.ok(scripts.indexOf('js/radio-picker.js') < scripts.indexOf('js/screensaver.js'));
+});
+
+test('with start, the picker opens that list directly and Back returns to the caller, not to its own first menu', () => {
+    let backs = 0;
+    let browserOpts = null;
+    const f = picker({
+        Music: { radioStations: () => [], customStations: () => [{ id: 'custom:a', title: 'A' }] },
+        SettingsMusicPickers: { favs: () => [{ type: 'soma', id: 'x', title: 'X' }], pickRadioBrowser: o => { browserOpts = o; } }
+    });
+    f.ctx.RadioPicker.open({ start: 'browser', onBack: () => backs++ });
+    assert.equal(f.menus.length, 0, 'no intermediate menu');
+    assert.equal(browserOpts.overlay, true);
+    browserOpts.onBack();
+    assert.equal(backs, 1);
+    f.ctx.RadioPicker.open({ start: 'list', onBack: () => backs++ });
+    assert.equal(f.menus[0].title, 'Your list');
+    f.menus[0].opts.onBack();
+    f.ctx.RadioPicker.open({ start: 'favourites', onBack: () => backs++ });
+    assert.equal(f.menus[1].title, 'Favourite stations');
+    f.menus[1].opts.onBack();
+    assert.equal(backs, 3);
+    // without start nothing changes: the four-entry menu first
+    const g = picker({});
+    g.ctx.RadioPicker.open({ onBack: () => {} });
+    assert.equal(g.menus[0].title, 'Radio station');
 });

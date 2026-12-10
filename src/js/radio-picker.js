@@ -3,10 +3,11 @@
  * shortcut" on Home (adds a Quick pick) and the screen saver's music menu (plays the station).
  * Same menus in both: Radio Browser, SomaFM by genre, Favourites, Your list.
  *
- *   RadioPicker.open({ add, onSelect(entry), onBack, onCancel })
+ *   RadioPicker.open({ add, start, onSelect(entry), onBack, onCancel })
  *   RadioPicker.play(entry)
  *
  * An entry is what a Quick pick stores: { type: 'radio' | 'soma' | 'radio-list', id, label, station? }.
+ * start: 'browser' | 'soma' | 'favourites' | 'list' opens that list directly.
  * add: true uses the "Add …" wording of the Quick pick picker; otherwise the menus read as a plain
  * station picker.
  */
@@ -44,17 +45,25 @@
 
         function title(addText, playText) { return add ? addText : playText; }
 
+        // opts.start opens one list straight away (Radio Browser, SomaFM, Favourites, Your list); Back
+        // from it then returns to whoever called, not to this picker's own first menu.
+        var up = opts.start ? function () { if (opts.onBack) opts.onBack(); } : function () { root(); };
+
         function root() {
             UI.menu(title('Add radio shortcut', 'Radio station'), [
                 { label: 'Radio Browser', value: 'Browse', run: function () {
-                    SettingsMusicPickers.pickRadioBrowser({ overlay: true, onBack: root, onSelect: function (station) {
-                        select({ type: 'radio', id: station.id, label: station.title, station: station });
-                    } });
+                    browser();
                 } },
                 { label: 'SomaFM', value: 'Browse', run: genres },
                 { label: 'Favourites', value: 'Saved stations', run: favourites },
                 { label: 'Your list', value: 'Browse', run: yourList }
             ], Object.assign({ onBack: opts.onBack, stayOpen: true }, cancel));
+        }
+
+        function browser() {
+            SettingsMusicPickers.pickRadioBrowser({ overlay: true, onBack: up, onSelect: function (station) {
+                select({ type: 'radio', id: station.id, label: station.title, station: station });
+            } });
         }
 
         function genres() {
@@ -66,7 +75,7 @@
                 }
                 UI.menu(title('Add SomaFM · Genre', 'SomaFM · Genre'), groups.map(function (group) {
                     return { label: group.genre, value: String(group.channels.length), run: function () { stations(group); } };
-                }), Object.assign({ onBack: root, stayOpen: true }, cancel));
+                }), Object.assign({ onBack: up, stayOpen: true }, cancel));
             });
         }
 
@@ -97,7 +106,7 @@
                             station: /^rb:/.test(entry.id) ? station : undefined });
                     }
                 } };
-            }), Object.assign({ onBack: root }, cancel));
+            }), Object.assign({ onBack: up }, cancel));
         }
 
         function yourList() {
@@ -113,7 +122,7 @@
                 options.push({ label: station.title, run: function () { select({ type: 'radio', id: station.id, label: station.title }); } });
             });
             options.push({ label: 'Add custom stream URL…', run: customUrl });
-            actionMenu(title('Add from Your list', 'Your list'), options, Object.assign({ onBack: root }, cancel));
+            actionMenu(title('Add from Your list', 'Your list'), options, Object.assign({ onBack: up }, cancel));
         }
 
         function customUrl() {
@@ -131,7 +140,8 @@
             }, { title: 'Custom stream URL', maxLength: 200 });
         }
 
-        root();
+        var starts = { browser: browser, soma: genres, favourites: favourites, list: yourList };
+        (starts[opts.start] || root)();
     }
 
     function playSoma(id) {
