@@ -12,9 +12,9 @@ function fakeVetro(onRun) {
         let body = '';
         req.on('data', chunk => { body += chunk; });
         req.on('end', () => {
-            if (req.method === 'GET' && req.url.indexOf('/monitor') === 0) {
+            if (req.method === 'GET' && req.url === '/exec') {
                 res.setHeader('Content-Type', 'application/json');
-                res.end(JSON.stringify({ memory: { totalBytes: 2000, availableBytes: 1000 } }));
+                res.end(JSON.stringify({ connected: true, agent: { connected: true, pid: 1, uid: 0 } }));
                 return;
             }
             seen.push({ method: req.method, url: req.url, body });
@@ -68,4 +68,29 @@ test('no Vetro at all is reported, not thrown', async () => {
 
 test('the trigger name is the one the docs tell the user to create', () => {
     assert.equal(ScreenOff.TRIGGER, 'arn0-screen-off');
+});
+
+test('it needs no healthy root agent to find Vetro: only the instant status route is used', async () => {
+    const hits = [];
+    const server = http.createServer((req, res) => {
+        hits.push(req.method + ' ' + req.url);
+        if (req.url === '/exec' && req.method === 'GET') { res.end('{"connected":true,"agent":{}}'); return; }
+        if (req.url === '/remap/run') { res.end('{"ok":true,"sent":1}'); return; }
+        /* /monitor and anything else would hang, like Vetro with a stuck agent */
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+        assert.equal(await run(server.address().port), null);
+        assert.deepEqual(hits, ['GET /exec', 'POST /remap/run']);
+    } finally { server.close(); }
+});
+
+test('a local server that is not Vetro never receives the trigger', async () => {
+    const hits = [];
+    const server = http.createServer((req, res) => { hits.push(req.method + ' ' + req.url); res.end('{"hello":"world"}'); });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+        assert.equal(await run(server.address().port), 'vetro-not-found');
+        assert.ok(hits.every(h => h === 'GET /exec'), hits.join());
+    } finally { server.close(); }
 });

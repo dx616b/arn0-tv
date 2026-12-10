@@ -21,8 +21,8 @@ runs exactly it, and a Remapper rule can be started with an **HTTP trigger**.
 
 ## What it sends
 
-The saver asks Arn0+'s own background service (`127.0.0.1:8123`), which finds Vetro the way the
-Vetro RAM readings do and sends one request: `POST /remap/run` with
+The saver asks Arn0+'s own background service (`127.0.0.1:8123`), which finds Vetro on its usual ports (9005, 8099, 9000) by its
+agent status route, which answers at once even when Vetro's root agent is stuck, and then sends one request: `POST /remap/run` with
 `{"type":"http","value":"arn0-screen-off"}`. Vetro runs the rule the user made. No command, no key and
 no root call is sent by Arn0+, and an ordinary web page cannot reach the route (the same loopback and
 origin checks as the other service routes).
@@ -33,7 +33,7 @@ Every answer is written to the Lab log as `Screen off via Vetro: …`:
 | --- | --- |
 | `ok, the rule ran` | Vetro ran the rule |
 | `Vetro has no rule for it` | Vetro answered but has no rule with HTTP trigger `arn0-screen-off` |
-| `Vetro did not answer in time` | Vetro's root agent is not answering (the request gives up after 5 s) |
+| `Vetro did not answer in time` | Vetro's root agent is not answering (the request gives up after 5 s). Restarting Vetro and its root agent clears it |
 | `could not reach Vetro` / `Vetro was not found` | Vetro is not running, or on another port (set Vetro's custom port on the Resource details page) |
 | `the Arn0+ background service is not running` | the packaged service did not start |
 
