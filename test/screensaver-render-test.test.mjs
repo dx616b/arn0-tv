@@ -54,7 +54,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
 test('a Lab switch toggles one flag, saves, relabels its own row, and leaves the others alone', () => {
     const f = setup(['no-fade']);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 16, 'fifteen switches and a reset');
+    assert.equal(actions.length, 15, 'fourteen switches and a reset');
     const orient = actions.find(a => /EXIF/.test(a.label));
     assert.match(orient.label, /off$/);
     const row = { textContent: '' };
@@ -342,47 +342,11 @@ test('the "old-drift" switch uses the plain picture, no whole-pixel steps and th
     assert.match(source, /\['old-drift', 'picture movement the original way/);
 });
 
-test('by default only big pictures use the canvas; the plain picture is used for the rest', () => {
-    assert.match(source, /var BIG_LAYER_PX = 2800000;/);
-    assert.match(source, /var wantCanvas = canvasMode && ow && oh && \(canvasAlways \|\| \(!portrait && layerPixels\(back\._drift\) > BIG_LAYER_PX\)\);\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
-    const big = (w, h) => w * h > 3000000;
-    assert.equal(big(1920, 1080), false, 'a 1080p Bing photo stays a plain picture');
-    assert.equal(big(2560, 1440), true);
-    assert.equal(big(3840, 2160), true);
+test('landscape photos use the canvas by default and portrait ones stay a plain picture', () => {
+    assert.match(source, /var wantCanvas = canvasMode && ow && oh && \(canvasAlways \|\| !portrait\);\s*back\.classList\.toggle\('ss-canvas', !!wantCanvas\);/);
+    assert.match(source, /canvasAlways = !plain && \(canvasSoft \|\| canvasScale > 1 \|\| on\.indexOf\('canvas-always'\) >= 0\);/);
+    assert.match(source, /\['canvas-always', 'canvas for portrait photos too \(default: landscape only\)'\]/);
     assert.match(css, /#screensaver \.ss-photo\.ss-canvas \.ss-photo-canvas \{ display: block; \}/);
     assert.match(css, /#screensaver \.ss-photo\.ss-canvas \.ss-photo-img \{ display: none; \}/);
-});
-
-test('portrait photos stay a plain picture unless the canvas is forced for every photo', () => {
-    assert.match(source, /Portrait stays a plain picture/);
-    const want = (portrait, ow, oh, always) => always || (!portrait && ow * oh > 3000000);
-    assert.equal(want(true, 3840, 2160, false), false);
-    assert.equal(want(false, 3840, 2160, false), true);
-    assert.equal(want(false, 1920, 1080, false), false);
-    assert.equal(want(true, 3840, 2160, true), true, 'the Lab switch still forces it');
-});
-
-test('the canvas rule uses the drifting layer area, so a 4:3 photo counts as big and a 16:9 one does not', () => {
-    const ctx = vm.createContext({ VIEW_W: 1920, VIEW_H: 1080 });
-    vm.runInContext(functionSource('layerPixels'), ctx);
-    const big = d => ctx.layerPixels(d) > 2800000;
-    assert.equal(big({ padX: 96, padY: 54 }), false, '1080p: 2112x1188');
-    assert.equal(big({ padX: 96, padY: 180 }), true, '1920x1440: 2112x1440');
-    assert.equal(big(null), false);
-});
-
-test('the "cap-layer" switch shrinks a tall photo\'s layer to its drift range and leaves the drift itself alone', () => {
-    let on = [];
-    const ctx = vm.createContext({ renderTestOn: () => on });
-    vm.runInContext(functionSource('capLayer'), ctx);
-    const drift = { coverX: 96, coverY: 72, zoom: 1, padX: 96, padY: 180 };
-    assert.deepEqual({ ...ctx.capLayer(drift) }, { ...drift }, 'off: untouched');
-    on = ['cap-layer'];
-    const capped = ctx.capLayer(drift);
-    assert.equal(capped.padY, 72);
-    assert.equal(capped.padX, 96);
-    assert.equal(capped.coverY, 72, 'same movement');
-    assert.equal((1920 + 2 * capped.padX) * (1080 + 2 * capped.padY) < 2800000, true, 'below the canvas threshold');
-    assert.equal(ctx.capLayer(null), null);
-    assert.match(source, /back\._drift = capLayer\(computeDrift\(ow, oh, portrait\)\);/);
+    assert.doesNotMatch(source, /cap-layer|BIG_LAYER_PX|layerPixels/, 'the disproved size rule and layer cap are gone');
 });
