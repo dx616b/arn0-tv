@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.13-rc.2 (prerelease; WGT version 0.9.13)
 
 ### Guided tour and Home
 - Add a guided tour, offered once on first launch to new and existing users alike (nothing starts or changes until they say yes): users try each feature for real (Settings, rearranging, All apps, Quick picks, the top row, music, background, screen saver). Each step finishes on a real action, asks you to go back to Home when the next step starts there, and the card moves away from the highlighted tile
