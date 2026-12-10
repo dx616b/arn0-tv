@@ -2607,6 +2607,8 @@
         }
     }
 
+    var labLogHooked = false;
+
     function renderLab() {
         var actions = [
             { label: 'Send installed app list to log', run: labDumpApps },
@@ -2616,6 +2618,7 @@
         if (window.Sound) actions = actions.concat(Sound.actions());
         if (window.Weather) actions = actions.concat(Weather.actions());
         if (window.RenderProbe) actions = actions.concat(RenderProbe.actions());
+        if (window.Screensaver && Screensaver.actions) actions = actions.concat(Screensaver.actions());
         if (window.PlatformProbe) actions = actions.concat(PlatformProbe.actions());
         if (window.SystemInfo) actions = actions.concat(SystemInfo.actions());
         if (window.Music) actions = actions.concat(Music.actions());
@@ -2637,7 +2640,10 @@
             list.appendChild(li);
         });
         paintLabLog();
-        DevLog.onLine(paintLabLog);
+        if (!labLogHooked) {
+            labLogHooked = true;
+            DevLog.onLine(paintLabLog);
+        }
     }
 
     function paintLabLog() {
@@ -3369,7 +3375,7 @@
                 var log = $('lab-log');
                 return UI.children($('lab-list')).map(function (li) { return [li, log]; });
             },
-            activate: function (item) { if (item && item.run) item.run(); },
+            activate: function (item, el) { if (item && item.run) item.run(el); },
             onFocus: function () { UI.refreshHints(); },
             onKey: function (k) {
                 var log = $('lab-log');

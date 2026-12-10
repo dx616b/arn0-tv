@@ -5,6 +5,7 @@
 ### Screensaver
 - Decode each screen saver photo before it is shown and starts moving, and release the hidden layer (its drift animation and decoded picture) once it has faded out, to reduce the moving squares and lines some photos showed on the TV when the picture changed
 - Log each screen saver photo's size, orientation, file type and source to the Lab log, so a photo that shows artefacts can be identified
+- Add render-test switches to Settings → Advanced → Lab (no backface-visibility, no will-change, ignore EXIF orientation, no overscan margin, portrait hard cut) so a TV that draws moving squares or lines can show which feature is responsible; see docs/saver-render-test.md. Lab no longer stacks a log listener each time it is rebuilt
 
 ## 0.9.14-rc.2 (prerelease; WGT version 0.9.14)
 

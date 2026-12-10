@@ -84,6 +84,15 @@
     var HELD_LEG_MS = 90 * 1000;    // one leg of the drift when a single photo is held
     var FADE_MS = 2000;             // crossfade, also set as the default in the stylesheet
     var CLOCK_FADE_MS = 900;
+    // Lab (Settings -> Advanced -> Lab): switches for finding which rendering feature makes a given
+    // TV draw moving squares or lines. Each one only changes CSS (see `#screensaver.rt-*`).
+    var RENDER_TEST = [
+        ['no-backface', 'no backface-visibility'],
+        ['no-willchange', 'no will-change layers'],
+        ['no-orient', 'ignore EXIF orientation'],
+        ['no-overscan', 'no overscan margin (landscape)'],
+        ['no-fade', 'portrait: hard cut, no fade']
+    ];
     var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
     var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
@@ -549,6 +558,58 @@
     function photoKind(url) {
         var m = String(url || '').match(/\.(jpe?g|png|webp|avif|gif|bmp|heic)(?=$|[?&#])/i);
         return m ? m[1].toLowerCase() : 'image';
+    }
+
+    function renderTestOn() {
+        var on = prefs().renderTest;
+        if (!Array.isArray(on)) return [];
+        return RENDER_TEST.map(function (pair) { return pair[0]; }).filter(function (flag) {
+            return on.indexOf(flag) >= 0;
+        });
+    }
+
+    function applyRenderTest() {
+        var root = $('screensaver');
+        if (!root) return;
+        RENDER_TEST.forEach(function (pair) { root.classList.remove('rt-' + pair[0]); });
+        var on = renderTestOn();
+        on.forEach(function (flag) { root.classList.add('rt-' + flag); });
+        if (on.length) DevLog.log('Screen saver render test: ' + on.join(', '));
+    }
+
+    function setRenderTest(flag, enabled) {
+        var on = renderTestOn().filter(function (f) { return f !== flag; });
+        if (enabled) on.push(flag);
+        prefs().renderTest = on;
+        Prefs.save();
+    }
+
+    function renderTestActions() {
+        var actions = RENDER_TEST.map(function (pair) {
+            function label() {
+                return 'Saver render test: ' + pair[1] + ' \u2014 ' + (renderTestOn().indexOf(pair[0]) >= 0 ? 'ON' : 'off');
+            }
+            return {
+                label: label(),
+                run: function (el) {
+                    var enable = renderTestOn().indexOf(pair[0]) < 0;
+                    setRenderTest(pair[0], enable);
+                    DevLog.log('Saver render test: ' + pair[1] + ' ' + (enable ? 'on' : 'off') +
+                        ' (applies the next time the saver opens)');
+                    if (el) el.textContent = label();
+                }
+            };
+        });
+        actions.push({
+            label: 'Saver render test: reset all',
+            run: function () {
+                prefs().renderTest = [];
+                Prefs.save();
+                DevLog.log('Saver render test: all off');
+                if (window.Home && Home.renderLab) Home.renderLab();
+            }
+        });
+        return actions;
     }
 
     function showPhoto(w) {
@@ -1512,6 +1573,7 @@
         resetPan(layers[1], panSign);
         var rootOpen = $('screensaver');
         if (rootOpen) rootOpen.classList.remove('clock-hidden', 'clock-off', 'chrome-off', 'is-dark');
+        applyRenderTest();
         var veilOpen = $('ss-dark');
         if (veilOpen) veilOpen.style.opacity = '0';
 
@@ -2010,6 +2072,7 @@
         close: close,
         isOpen: function () { return open; },
         isMenuOpen: function () { return menuOpen; },
+        actions: renderTestActions,
         advanceAfterExclude: function () {
             if (!open || Prefs.get().wallpaper.mode !== 'live') return false;
             return advancePhoto(true);
