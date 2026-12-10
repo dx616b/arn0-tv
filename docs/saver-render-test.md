@@ -11,9 +11,14 @@ On one TV the lines only appear while the picture **moves** (Drift: Off removes 
 cause is the picture sitting on fractional pixels while it moves: a big layer drawn in tiles can
 show tile seams there.
 
-The smooth alternative is **"draw photos on a canvas"**: the photo is drawn once onto a canvas,
-which the TV composites as a single texture with no tile edges, so it can move smoothly again.
-Switch that one on with the whole-pixel switch **off** and see whether the lines stay away.
+The fix is to draw the photo on a **canvas**, which the TV composites as a single texture with no
+tile edges, so the picture moves smoothly without the lines. It is **on by default** now. It is the
+same picture quality as the plain `<img>` (measured against a high-quality scale of a 4K source:
+identical sharpness at 1x), costs about 10 MB and a few milliseconds per photo, and falls back to the
+plain picture by itself if a TV cannot make a canvas or is slow at it.
+
+If a TV ever behaves worse with it, switch **plain picture instead of the canvas** on in Lab to go
+back to the old way.
 
 **Measured in the desktop preview** (a TV will be several times slower; the Lab log shows the real
 numbers): 1x about 10 MB and 9 ms to draw, 2x 38 MB and 42 ms, 3x 86 MB and 83 ms. A draw slower
@@ -27,14 +32,14 @@ than 400 ms drops the softening first, then the resolution (3x to 2x to 1x), the
    - **Drift: Off** removes the slow movement. If the lines go, they come from moving a big layer.
    - **Blur fill: Off** removes the blurred side fill on portrait photos. If the lines go on
      portrait photos, they come from the blur.
-3. Then open **Settings → Advanced → Lab** and switch **one** of these on at a time (start with the first) (OK toggles
+3. Then open **Settings → Advanced → Lab** and switch **one** of these on at a time (the canvas needs no switch) (OK toggles
    it; the row shows ON or off). Open the saver (Screen saver → *Show it now*) and watch several
    photo changes:
 
    | Switch | What it does |
    | --- | --- |
-   | draw photos on a canvas | draws the photo onto a canvas (one texture, no tiles) instead of an `<img>`; keeps the smooth movement |
-   | canvas at twice the resolution | the same, drawn at 2x so fine detail pulses less as the picture moves by fractions of a pixel; about 4x the memory and slower to draw (the log says how long: `Screen saver canvas: … drawn in N ms`) |
+   | plain picture instead of the canvas | the old way: an `<img>` in a tiled layer (the canvas is the default) |
+   | canvas at twice the resolution | the canvas drawn at 2x so fine detail pulses less as the picture moves by fractions of a pixel; about 4x the memory and slower to draw (the log says how long: `Screen saver canvas: … drawn in N ms`) |
    | canvas at three times the resolution | 3x: closest to a still picture, but about 86 MB per layer and slower to draw |
    | canvas, very slightly softened | 2x with about half a pixel of blur; less pulsing, a little less sharp. Alone it implies 2x; with the 3x switch it is 3x + soft |
    | drift in whole pixels (timer) | moves the picture by a timer in whole pixels instead of a CSS transition that lands on fractional pixels (removes the lines, but ticks) |

@@ -37,7 +37,7 @@ test('only known switches that are on become classes when the saver opens, and e
     const f = setup(['no-backface', 'bogus', 'no-fade']);
     f.classes.add('rt-no-orient'); // left over from an earlier open
     f.ctx.applyRenderTest();
-    assert.deepEqual([...f.classes].sort(), ['rt-no-backface', 'rt-no-fade']);
+    assert.deepEqual([...f.classes].sort(), ['rt-canvas-photo', 'rt-no-backface', 'rt-no-fade'], 'the canvas is on by default');
     assert.ok(f.logs.some(l => /render test: no-backface, no-fade/.test(l)), 'the log names the variant in use');
 });
 
@@ -45,7 +45,7 @@ test('nothing is applied or logged when no switch is on, or the pref is missing 
     for (const initial of [[], undefined, 'no-fade', null]) {
         const f = setup(initial);
         f.ctx.applyRenderTest();
-        assert.equal(f.classes.size, 0);
+        assert.deepEqual([...f.classes], ['rt-canvas-photo'], 'only the default canvas');
         assert.equal(f.logs.length, 0);
     }
 });
@@ -84,7 +84,7 @@ test('the switches are applied on open, listed in Lab, and each has a CSS rule',
     assert.match(fs.readFileSync(new URL('../src/js/prefs.js', import.meta.url), 'utf8'), /renderTest: \[\]/);
     const css = fs.readFileSync(new URL('../src/css/style.css', import.meta.url), 'utf8');
     // pixel-steps needs no CSS: it changes how the position is written, not how the layer is drawn
-    for (const flag of ['no-backface', 'no-willchange', 'no-orient', 'no-overscan', 'no-fade', 'canvas-photo']) {
+    for (const flag of ['no-backface', 'no-willchange', 'no-orient', 'no-overscan', 'no-fade']) {
         assert.ok(css.includes('#screensaver.rt-' + flag), flag);
     }
 });
@@ -299,7 +299,7 @@ test('a canvas that cannot be made is not a failure: the saver falls back to the
 });
 
 test('canvas mode is fixed when the saver opens, the draw is guarded, and a slow draw drops a mode', () => {
-    assert.match(source, /canvasSoft = on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\);\s*canvasMode = canvasScale > 1 \|\| on\.indexOf\('canvas-photo'\) >= 0;/);
+    assert.match(source, /var plain = on\.indexOf\('canvas-off'\) >= 0;\s*canvasSoft = !plain && on\.indexOf\('canvas-soft'\) >= 0;\s*canvasScale = plain \? 1 : \(on\.indexOf\('canvas-3x'\) >= 0 \? 3 : \(on\.indexOf\('canvas-2x'\) >= 0 \|\| canvasSoft \? 2 : 1\)\);\s*canvasMode = !plain;/);
     assert.match(source, /if \(canvasMode\) root\.classList\.add\('rt-canvas-photo'\);/);
     assert.match(source, /try \{\s*drawPhoto\(back, img, ow, oh, contain\);\s*viaCanvas = true;\s*\} catch \(e\) \{\s*releaseCanvas\(back\);\s*canvasFallback\(/);
     assert.match(source, /if \(!viaCanvas\) \{\s*if \(imgEl\) imgEl\.src = url;/);

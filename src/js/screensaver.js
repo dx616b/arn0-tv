@@ -95,7 +95,7 @@
         ['no-overscan', 'no overscan margin (landscape)'],
         ['no-fade', 'portrait: hard cut, no fade'],
         ['pixel-steps', 'drift in whole pixels (timer)'],
-        ['canvas-photo', 'draw photos on a canvas'],
+        ['canvas-off', 'plain picture instead of the canvas (the old way)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
         ['canvas-3x', 'canvas at three times the resolution (heavy)'],
         ['canvas-soft', 'canvas, very slightly softened (uses 2x)']
@@ -107,6 +107,7 @@
     var STEP_SCAN_MS = 16;          // whole-pixel drift: look-ahead resolution when finding the next step
     var STEP_MAX_MS = 1000;         // ...and the longest it waits between looks
     var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
+    var FIRST_PHOTO_MAX_MS = 900;   // the opening fade waits this long at most for the first photo
     var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
     var POLL_MS = 1000;
@@ -116,6 +117,8 @@
     var returnTo = 'home';
     var transitionTimer = 0;
     var transitionDone = null;
+    var firstPhotoCb = null;
+    var firstPhotoTimer = 0;
     var instantFirst = false;       // the first photo after opening shows at once, not after a fade
     var lastInput = Date.now();
     var layers = [];
@@ -710,10 +713,14 @@
         var root = $('screensaver');
         if (!root) return;
         RENDER_TEST.forEach(function (pair) { root.classList.remove('rt-' + pair[0]); });
+        root.classList.remove('rt-canvas-photo');
         var on = renderTestOn();
-        canvasSoft = on.indexOf('canvas-soft') >= 0;
-        canvasScale = on.indexOf('canvas-3x') >= 0 ? 3 : (on.indexOf('canvas-2x') >= 0 || canvasSoft ? 2 : 1);
-        canvasMode = canvasScale > 1 || on.indexOf('canvas-photo') >= 0;
+        // The canvas is the default: it has no tile edges, so the picture can drift smoothly without
+        // the moving lines a tiled <img> layer shows on some TVs, and it is the same picture quality.
+        var plain = on.indexOf('canvas-off') >= 0;
+        canvasSoft = !plain && on.indexOf('canvas-soft') >= 0;
+        canvasScale = plain ? 1 : (on.indexOf('canvas-3x') >= 0 ? 3 : (on.indexOf('canvas-2x') >= 0 || canvasSoft ? 2 : 1));
+        canvasMode = !plain;
         on.forEach(function (flag) { root.classList.add('rt-' + flag); });
         // The canvas variants share one set of CSS rules.
         if (canvasMode) root.classList.add('rt-canvas-photo');
@@ -761,6 +768,7 @@
             layers[0].style.opacity = '0';
             layers[1].style.opacity = '0';
             nextPanAt = 0;
+            firstPhotoReady();
             return;
         }
         applyTone(w.thumb || w.file, token);
@@ -878,6 +886,7 @@
             instantFirst = false;
             old.style.opacity = '0';
             releaseHidden(old);
+            firstPhotoReady();
         };
         // EXIF re-measure is a second full decode — only needed for Immich / local pins.
         var needOrient = !w.remote || w.source === 'immich';
@@ -1700,24 +1709,40 @@
         el.style.opacity = '';
     }
 
-    // Home's clock and weather have their own stacking level, so they only fade if Home itself
-    // does: every layer (Home, the saver and the remote hints) moves together or not at all.
+    // The saver's first photo is loaded, decoded and drawn (on a canvas) on the main thread. Starting
+    // the fade before that put all of it in the middle of the fade: a dip to the dark background,
+    // then the photo popping in. So the fade waits for the photo (or gives up waiting).
+    function afterFirstPhoto(cb) {
+        clearTimeout(firstPhotoTimer);
+        firstPhotoCb = cb;
+        firstPhotoTimer = setTimeout(firstPhotoReady, FIRST_PHOTO_MAX_MS);
+    }
+
+    function firstPhotoReady() {
+        clearTimeout(firstPhotoTimer);
+        firstPhotoTimer = 0;
+        var cb = firstPhotoCb;
+        firstPhotoCb = null;
+        if (cb) cb();
+    }
+
+    // One surface fades: the saver is raised above Home while it fades, so Home's clock, weather
+    // and tiles are covered progressively without fading all of Home as well.
     function crossfadeIn(leaving, hintsHtml) {
         var root = $('screensaver');
         var under = leaving && leaving !== 'screensaver' ? $(leaving) : null;
         if (!root || !under) return;
         var hints = hintsHtml ? $('hints') : null;
         under.classList.remove('hidden');
-        fadeEl(root, 0, 1);
-        fadeEl(under, 1, 0);
+        root.style.transition = 'none';
+        root.style.opacity = '0';
         if (hints) {
             hints.innerHTML = hintsHtml;
             hints.classList.remove('hidden');
-            fadeEl(hints, 1, 0);
         }
-        runTransition(function () {
+        function finish() {
+            root.classList.remove('ss-fading');
             clearFade(root);
-            clearFade(under);
             if (UI.current() !== leaving) under.classList.add('hidden');
             if (hints) {
                 clearFade(hints);
@@ -1726,6 +1751,16 @@
                     hints.innerHTML = '';
                 }
             }
+        }
+        // Until the first photo is ready Home stays as it is and the saver is invisible; closing in
+        // that time still cleans up, because the finish step is already registered.
+        transitionDone = finish;
+        afterFirstPhoto(function () {
+            if (!open || transitionDone !== finish) return;
+            root.classList.add('ss-fading');
+            fadeEl(root, 0, 1);
+            if (hints) fadeEl(hints, 1, 0);
+            transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
         });
     }
 
@@ -2066,6 +2101,11 @@
 
     function close() {
         if (!open) return;
+        // Still waiting for the first photo: nothing was ever shown, so there is nothing to fade out.
+        var neverShown = !!firstPhotoCb;
+        clearTimeout(firstPhotoTimer);
+        firstPhotoTimer = 0;
+        firstPhotoCb = null;
         settleTransition();
         open = false;
         instantFirst = false;
@@ -2078,7 +2118,7 @@
         if (enterTimer) clearTimeout(enterTimer);
         enterTimer = null;
         // From a black screen the photo must not flash back, so that close stays instant.
-        var fade = !dark;
+        var fade = !dark && !neverShown;
         chromeHidden = false;
         dark = false;
         var keepKey = shownKey;
@@ -2102,18 +2142,17 @@
             teardownVisuals();
             return;
         }
-        // Home is already showing underneath; it fades in as the saver fades away over it.
-        var arriving = $(returnTo);
+        // Home is already showing underneath; the saver, raised above it, fades away over it.
         var hints = $('hints');
         var showHints = !!hints && !hints.classList.contains('hidden');
         root.classList.remove('hidden');
+        root.classList.add('ss-fading');
         fadeEl(root, 1, 0);
-        if (arriving) fadeEl(arriving, 0, 1);
         if (showHints) fadeEl(hints, 0, 1);
         runTransition(function () {
             root.classList.add('hidden');
+            root.classList.remove('ss-fading');
             clearFade(root);
-            clearFade(arriving);
             if (showHints) clearFade(hints);
             teardownVisuals();
         });

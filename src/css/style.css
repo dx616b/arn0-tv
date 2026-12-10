@@ -3255,6 +3255,13 @@ html.preview, html.preview body {
     --ss-floor: 48px;
 }
 
+/* While the saver fades in or out over Home it sits above Home's own stacking levels (clock,
+   weather), so one surface fading covers all of Home instead of fading Home as well. */
+#screensaver.ss-fading {
+    z-index: 20;
+    will-change: opacity;
+}
+
 /*
  * Laid out 192x108 larger than the screen and offset by half of that, so the photo can drift
  * 96px horizontally and 54px vertically without showing an edge (~1.10× overscan — enough
