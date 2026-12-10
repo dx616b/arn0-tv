@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Screensaver
-- Add **Turn the screen off when it goes black (needs Vetro)** (Settings → Screen saver, off by default). When the saver goes black it asks Vetro to run a Remapper rule you create (trigger HTTP `arn0-screen-off`, action Turn off screen), which switches the panel off with Samsung's Picture Off; any remote key wakes it. Only that one named rule is triggered, through Arn0+'s own background service, and every answer is written to the Lab log. A Lab row, "Screen off via Vetro: test now", tries it at once. See docs/screen-off.md
+- Add **Turn the screen off when it goes black (needs Vetro)** (Settings → Screen saver, off by default). When the saver goes black it asks Vetro to run a Remapper rule you create (trigger HTTP `arn0-screen-off`, action Turn off screen), which switches the panel off with Samsung's Picture Off; any remote key wakes it. Only that one named rule is triggered, through Arn0+'s own background service, and every answer is written to the Lab log. The new page **Settings → System → Vetro** holds the Vetro port (moved from Resource details, which uses the same setting) with **Test connection** and **Test screen off** buttons. See docs/screen-off.md
 
 ## 0.9.14-rc.3 (prerelease; WGT version 0.9.14)
 

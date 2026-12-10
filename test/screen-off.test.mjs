@@ -117,3 +117,111 @@ test('it is wired in: script order, preference, setting row, saver hook and Lab 
     assert.match(read('src/js/screensaver.js'), /DevLog\.log\('Screen saver dark after ' \+ darkAfter\(\)\.label\);\s*if \(window\.ScreenOff\) ScreenOff\.onDark\(\);/);
     assert.match(read('src/js/home.js'), /if \(window\.ScreenOff\) actions = actions\.concat\(ScreenOff\.actions\(\)\);/);
 });
+
+test('check() asks the service where Vetro is and logs the answer', async () => {
+    const found = setup({ response: { status: 200, body: '{"ok":true,"port":9010,"agentConnected":false}' } });
+    const results = [];
+    found.ScreenOff.check(r => results.push(r));
+    await flush(); await flush();
+    assert.equal(found.requests[0].method, 'GET');
+    assert.equal(found.requests[0].url, 'http://127.0.0.1:8123/vetro-status');
+    assert.deepEqual(JSON.parse(JSON.stringify(results[0])), { ok: true, port: 9010, agentConnected: false });
+    assert.match(found.logs[0], /Vetro connection: found on port 9010, root agent not connected/);
+
+    const missing = setup({ vetroPort: 9010, response: { status: 200, body: '{"ok":false,"reason":"vetro-not-found"}' } });
+    const r2 = [];
+    missing.ScreenOff.check(r => r2.push(r));
+    await flush(); await flush();
+    assert.equal(missing.requests[0].url, 'http://127.0.0.1:8123/vetro-status?port=9010');
+    assert.equal(r2[0].ok, false);
+    assert.match(missing.logs[0], /Vetro connection: Vetro was not found/);
+
+    const down = setup({ response: 'error' });
+    down.ScreenOff.check(() => {});
+    await flush(); await flush();
+    assert.match(down.logs[0], /Arn0\+ background service is not running/);
+});
+
+function vetroPage({ port = 0 } = {}) {
+    const body = { innerHTML: 'x', children: [], appendChild(c) { this.children.push(c); } };
+    const status = { textContent: '' };
+    const toasts = [];
+    const calls = [];
+    const menus = [];
+    const prefs = { appearance: { vetroPort: port } };
+    let saved = 0;
+    const el = (tag, cls, text) => ({ tag, cls, text, children: [], appendChild(c) { this.children.push(c); }, id: '' });
+    const ctx = vm.createContext({
+        UI: {
+            $: id => (id === 'vetro-body' ? body : id === 'vetro-status' ? status : null),
+            el, toast: t => toasts.push(t), busyShow() {}, busyHide() {}, menu: (title, items, opts) => menus.push({ title, items, opts })
+        },
+        SettingsCore: {
+            chip: (label, selected, item) => ({ label, selected, item }),
+            note: text => ({ note: text, id: '' }),
+            withFocusRestore: (b, fn) => fn(),
+            rename: (initial, cb) => { ctx.__rename = cb; }
+        },
+        Prefs: { get: () => prefs, save: () => { saved++; return true; } },
+        ScreenOff: {
+            TRIGGER: 'arn0-screen-off',
+            describe: r => 'described ' + r,
+            check: cb => { calls.push('check'); cb(ctx.__check); },
+            request: cb => { calls.push('request'); cb(ctx.__off); }
+        }
+    });
+    ctx.window = ctx;
+    vm.runInContext(read('src/js/settings-vetro.js'), ctx);
+    return { ctx, body, status, toasts, calls, menus, prefs, saved: () => saved };
+}
+
+test('the Vetro page shows the port and both tests, and each test reports in words', () => {
+    const f = vetroPage();
+    f.ctx.SettingsVetro.render();
+    const chips = f.body.children.flatMap(block => block.children.flatMap(c => (c.children || [c])));
+    const kinds = chips.filter(c => c.item).map(c => c.item.kind);
+    assert.deepEqual(kinds, ['port', 'check', 'screenoff']);
+    assert.equal(f.ctx.SettingsVetro.summary(), 'Auto');
+
+    f.ctx.__check = { ok: true, port: 9005, agentConnected: true };
+    f.ctx.SettingsVetro.activate({ kind: 'check' });
+    assert.equal(f.status.textContent, 'Vetro found on port 9005; root agent connected');
+    f.ctx.__check = { ok: false, reason: 'vetro-not-found' };
+    f.ctx.SettingsVetro.activate({ kind: 'check' });
+    assert.equal(f.status.textContent, 'Vetro: described vetro-not-found');
+    f.ctx.__off = null;
+    f.ctx.SettingsVetro.activate({ kind: 'screenoff' });
+    assert.equal(f.status.textContent, 'Screen off: Vetro ran the rule');
+    f.ctx.__off = 'no-rule';
+    f.ctx.SettingsVetro.activate({ kind: 'screenoff' });
+    assert.equal(f.status.textContent, 'Screen off: described no-rule');
+    assert.deepEqual([...f.calls], ['check', 'check', 'request', 'request']);
+});
+
+test('the port is saved in the shared preference, Auto clears it, and a bad port is refused', () => {
+    const f = vetroPage({ port: 9010 });
+    assert.equal(f.ctx.SettingsVetro.summary(), 'Port 9010');
+    f.ctx.SettingsVetro.activate({ kind: 'port' });
+    const menu = f.menus[0];
+    assert.equal(menu.title, 'Vetro port');
+    menu.items[0].run();
+    assert.equal(f.prefs.appearance.vetroPort, 0);
+    assert.equal(f.saved(), 1);
+    menu.items[1].run();
+    f.ctx.__rename('80');
+    assert.equal(f.prefs.appearance.vetroPort, 0, 'below 1024 is refused');
+    f.ctx.__rename('abc');
+    assert.equal(f.prefs.appearance.vetroPort, 0);
+    f.ctx.__rename('9100');
+    assert.equal(f.prefs.appearance.vetroPort, 9100);
+});
+
+test('the page is reachable from System, Resource details no longer has a port row, and it is registered', () => {
+    assert.match(read('src/index.html'), /<section id="vetro-settings"[\s\S]*?id="vetro-body"/);
+    assert.match(read('src/index.html'), /<script src="js\/settings-vetro\.js"><\/script>/);
+    assert.match(read('src/js/settings.js'), /registerChipPage\('vetro-settings', \{[\s\S]*?SettingsVetro\.render[\s\S]*?SettingsVetro\.activate/);
+    assert.match(read('src/js/settings-advanced.js'), /label: 'Vetro',[\s\S]*?UI\.show\('vetro-settings'\)/);
+    assert.doesNotMatch(read('src/index.html'), /system-info-port/);
+    assert.doesNotMatch(read('src/js/settings-system.js'), /saveVetroPort|editVetroPort|resource-port|portRow|renderPort/);
+    assert.match(read('src/js/settings-system.js'), /rows: function \(\) \{ return \[\[refreshRow\]\]; \}/);
+});

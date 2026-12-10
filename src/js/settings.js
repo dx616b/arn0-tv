@@ -239,6 +239,7 @@
         'Weather': 'Choose a place and °C or °F.',
         'Appearance': 'Set fonts, tiles, focus, and Home style.',
         'Resource details': 'Refresh CPU, RAM, swap, ZRAM, and storage.',
+        'Vetro': 'Port, connection test, and screen-off test.',
         'Background': 'Set wallpaper mode, sources, and dimming.',
         'Screen saver': 'Set timing, photo motion, captions, and dimming.',
         'Clear saved pins': 'Delete all saved photos.',
@@ -349,6 +350,14 @@
             body: $('weather-body'),
             onShow: SettingsWeather.render,
             activate: SettingsWeather.activate,
+            okLabel: 'Select'
+        });
+
+        registerChipPage('vetro-settings', {
+            el: $('vetro-settings'),
+            body: $('vetro-body'),
+            onShow: SettingsVetro.render,
+            activate: SettingsVetro.activate,
             okLabel: 'Select'
         });
 

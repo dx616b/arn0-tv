@@ -89,6 +89,19 @@ var server = http.createServer(function (req, res) {
         });
         return;
     }
+    if (req.method === 'GET' && parsed.pathname === '/vetro-status') {
+        var statusPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
+        if (statusPort === null) {
+            json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
+            return;
+        }
+        VetroScreenOff.find(statusPort, function (endpoint, agent) {
+            json(res, 200, endpoint
+                ? { ok: true, port: endpoint.port, agentConnected: !!(agent && agent.agentConnected) }
+                : { ok: false, reason: 'vetro-not-found' }, origin);
+        });
+        return;
+    }
     if (req.method !== 'GET') {
         json(res, 405, { ok: false }, origin);
         return;

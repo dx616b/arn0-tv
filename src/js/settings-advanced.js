@@ -92,6 +92,10 @@
             label: 'Resource details',
             value: 'Open',
             run: function () { UI.show('system-info'); }
+        }, {
+            label: 'Vetro',
+            value: window.SettingsVetro ? SettingsVetro.summary() : 'Auto',
+            run: function () { UI.show('vetro-settings'); }
         }];
     }
 

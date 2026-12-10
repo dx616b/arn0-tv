@@ -8,7 +8,7 @@ const projectGlobals = Object.fromEntries([
     'LAUNCHER_LOCAL', 'LiveCore', 'LiveEvents', 'LiveHooks', 'LiveParsers', 'LiveQueue', 'LiveHistory', 'LiveRoster', 'SettingsBackgroundLive', 'SomaFM', 'RadioBrowser', 'RadioPlan', 'SettingsMusicPickers', 'SettingsBackgroundPins', 'LiveFill', 'LivePool', 'LiveSources', 'LiveStores', 'LiveState', 'LiveWallpaper', 'Music', 'PanMath', 'PhotoUtil',
     'PlatformProbe', 'Prefs', 'RenderProbe', 'Screensaver', 'Settings', 'SettingsAdvanced',
     'SettingsAppearance', 'SettingsBackground', 'SettingsConsoles', 'SettingsCore', 'SettingsHelp', 'SettingsHomeLayout',
-    'SettingsMusic', 'SettingsRename', 'SettingsScreensaver', 'SettingsSound', 'SettingsWeather',
+    'SettingsMusic', 'SettingsRename', 'SettingsScreensaver', 'SettingsSound', 'SettingsVetro', 'SettingsWeather',
     'Sound', 'Subsonic', 'SystemInfo', 'UI', 'WALLPAPERS', 'Wallpaper', 'Weather', '__TIZEN_MOCK__', 'findBrand',
     'brandKeyFromLabel', 'CONSOLE_COLORS', 'CONSOLE_NAME_MAX', 'consoleTileBg', 'findConsoleColor',
     'tizen'

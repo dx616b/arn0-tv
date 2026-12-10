@@ -15,6 +15,7 @@
     'use strict';
 
     var ENDPOINT = 'http://127.0.0.1:8123/screen-off';
+    var STATUS_ENDPOINT = 'http://127.0.0.1:8123/vetro-status';
     var TIMEOUT_MS = 14000;     // the service looks for Vetro for up to 6 s, then waits up to 5 s
     var TRIGGER = 'arn0-screen-off';
 
@@ -80,6 +81,44 @@
         }
     }
 
+    // Is Vetro there? callback(result): {ok: true, port, agentConnected} or {ok: false, reason}.
+    function check(callback) {
+        var starting = window.SystemInfo && SystemInfo.startService ? SystemInfo.startService() : Promise.resolve(null);
+        starting.then(function () {
+            var xhr;
+            var settled = false;
+            function finish(result) {
+                if (settled) return;
+                settled = true;
+                DevLog.log('Vetro connection: ' + (result.ok
+                    ? 'found on port ' + result.port + ', root agent ' + (result.agentConnected ? 'connected' : 'not connected')
+                    : describe(result.reason)));
+                callback(result);
+            }
+            try {
+                xhr = new XMLHttpRequest();
+                var port = configuredPort();
+                xhr.open('GET', STATUS_ENDPOINT + (port ? '?port=' + port : ''), true);
+                xhr.timeout = TIMEOUT_MS;
+                xhr.onload = function () {
+                    try {
+                        var result = JSON.parse(xhr.responseText || '');
+                        finish(xhr.status === 200 && result && result.ok
+                            ? { ok: true, port: result.port, agentConnected: result.agentConnected === true }
+                            : { ok: false, reason: (result && result.reason) || 'local-http-' + xhr.status });
+                    } catch (e) {
+                        finish({ ok: false, reason: 'invalid-response' });
+                    }
+                };
+                xhr.onerror = function () { finish({ ok: false, reason: 'local-service-unreachable' }); };
+                xhr.ontimeout = function () { finish({ ok: false, reason: 'local-service-timeout' }); };
+                xhr.send();
+            } catch (e) {
+                finish({ ok: false, reason: 'local-request-error' });
+            }
+        });
+    }
+
     // callback(reason) is optional; reason is null when Vetro ran the rule.
     function request(callback) {
         if (busy) return;
@@ -102,6 +141,7 @@
     window.ScreenOff = {
         enabled: enabled,
         request: request,
+        check: check,
         onDark: onDark,
         describe: describe,
         TRIGGER: TRIGGER,

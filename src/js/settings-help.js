@@ -159,7 +159,7 @@
                 'Advanced → Lab includes platform API inventory and render/environment probes in normal installs. They run only ' +
                     'when selected; render benchmarks briefly display a test scene. Results appear in the Lab log. Review model/firmware ' +
                     'details before sharing logs. Experimental power controls are not included in release builds.',
-                'Resource details uses Vetro when reachable and Tizen otherwise. Set Vetro’s custom port there if needed.',
+                'Resource details uses Vetro when reachable and Tizen otherwise. Set Vetro’s custom port under Settings → System → Vetro if needed.',
                 'Settings → System → Resource details shows CPU, RAM, swap, ZRAM, storage, network and temperature. ' +
                     'Start live samples every 5 seconds; Stop live pauses. No Vetro polling occurs until started.'
             ]

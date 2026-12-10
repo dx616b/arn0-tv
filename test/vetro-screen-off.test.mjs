@@ -94,3 +94,14 @@ test('a local server that is not Vetro never receives the trigger', async () => 
         assert.ok(hits.every(h => h === 'GET /exec'), hits.join());
     } finally { server.close(); }
 });
+
+test('find reports which port answered and whether the root agent is connected', async () => {
+    const v = await fakeVetro((req, res) => res.end('{}'));
+    try {
+        const found = await new Promise(resolve => ScreenOff.find(v.port, (endpoint, agent) => resolve({ endpoint, agent })));
+        assert.equal(found.endpoint.port, v.port);
+        assert.deepEqual(found.agent, { agentConnected: true });
+    } finally { v.server.close(); }
+    const none = await new Promise(resolve => ScreenOff.find(1999, (endpoint, agent) => resolve({ endpoint, agent })));
+    assert.deepEqual(none, { endpoint: null, agent: null });
+});

@@ -65,8 +65,9 @@ function post(endpoint, callback) {
 // trigger is sent, so an unrelated local server never gets it.
 function looksLikeVetro(text) {
     var value;
-    try { value = JSON.parse(text); } catch (e) { return false; }
-    return !!value && typeof value.connected === 'boolean' && typeof value.agent === 'object';
+    try { value = JSON.parse(text); } catch (e) { return null; }
+    if (!value || typeof value.connected !== 'boolean' || typeof value.agent !== 'object') return null;
+    return { agentConnected: value.connected === true };
 }
 
 function probe(endpoint, callback) {
@@ -74,7 +75,7 @@ function probe(endpoint, callback) {
     var req = null;
     var timer = setTimeout(function () {
         if (req) req.abort();
-        finish(false);
+        finish(null);
     }, PROBE_TIMEOUT_MS);
     function finish(found) {
         if (done) return;
@@ -87,41 +88,50 @@ function probe(endpoint, callback) {
             var text = '';
             response.setEncoding('utf8');
             response.on('data', function (chunk) { if (text.length < 4096) text += chunk; });
-            response.on('end', function () { finish(response.statusCode === 200 && looksLikeVetro(text)); });
-            response.on('error', function () { finish(false); });
+            response.on('end', function () { finish(response.statusCode === 200 ? looksLikeVetro(text) : null); });
+            response.on('error', function () { finish(null); });
         });
-        req.on('error', function () { finish(false); });
+        req.on('error', function () { finish(null); });
     } catch (e) {
-        finish(false);
+        finish(null);
     }
 }
 
-// callback(reason) is null when the rule ran: 'no-rule' means Vetro answered but has no such rule.
-function run(customPort, callback) {
+// callback(endpoint, agent) with the endpoint ({host, port}) of the Vetro that answered and the
+// agent status it reported, or callback(null, null) when none did.
+function find(customPort, callback) {
     var endpoints;
     try { endpoints = VetroMemory.endpointCandidates(os.networkInterfaces(), customPort); }
     catch (e) { endpoints = VetroMemory.endpointCandidates({}, customPort); }
     var finished = false;
-    var deadline = setTimeout(function () { end('vetro-not-found'); }, DISCOVERY_TIMEOUT_MS);
-    function end(reason) {
+    var deadline = setTimeout(function () { end(null, null); }, DISCOVERY_TIMEOUT_MS);
+    function end(endpoint, agent) {
         if (finished) return;
         finished = true;
         clearTimeout(deadline);
-        callback(reason);
+        callback(endpoint, agent);
     }
     function attempt(index) {
         if (finished) return;
         if (index >= endpoints.length) {
-            end('vetro-not-found');
+            end(null, null);
             return;
         }
         probe(endpoints[index], function (found) {
             if (finished) return;
-            if (found) post(endpoints[index], end);
+            if (found) end(endpoints[index], found);
             else attempt(index + 1);
         });
     }
     attempt(0);
 }
 
-module.exports = { run: run, TRIGGER: TRIGGER, REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS };
+// callback(reason) is null when the rule ran: 'no-rule' means Vetro answered but has no such rule.
+function run(customPort, callback) {
+    find(customPort, function (endpoint) {
+        if (!endpoint) callback('vetro-not-found');
+        else post(endpoint, callback);
+    });
+}
+
+module.exports = { run: run, find: find, TRIGGER: TRIGGER, REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS };
