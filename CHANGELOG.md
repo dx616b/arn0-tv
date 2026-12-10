@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Guided tour and Home
+- Add a first-run guided tour for fresh installs: new users try each feature for real (Settings, rearranging, All apps, Quick picks, the top row, music, background, screen saver). Each step finishes on a real action, asks you to go back to Home when the next step starts there, and the card moves away from the highlighted tile
+- Hold Back during the tour for skip / end options, so it needs only the arrows, OK and Back; replay it from Settings → How Arn0+ works
+- Show a small ring in the bottom-right corner that fills while a key is held toward a hold action (hold ▲, hold OK, hold ▶, and the tour's hold Back)
+
+### Screensaver
+- Add a Clock option in Screen saver settings: Fade (default, fades a few seconds after the text) or Keep showing (stays until the screen goes dark)
+- Widen the clock's drift range (±48 px, same speed); the clock drifts with the pictures while Drift is On
+- Correct the screen saver notes that said the clock always stays
+
 ## 0.9.13-rc.1 (prerelease; WGT version 0.9.13)
 
 ### Radio and music
@@ -11,7 +23,6 @@
 - Enlarge Home's music controls and text
 
 ### Screensaver and shortcut menus
-- Add a Clock option in Screen saver settings: Fade (default, fades a few seconds after the text) or Keep showing (stays until the screen goes dark); the clock drifts with the pictures while Drift is On
 - Hold OK opens Pictures and Music submenus; directional keys change pictures/music immediately instead of opening hold menus
 - Add an on-demand Navidrome playlist browser using the same paged pop-up list as Add shortcut
 - Use pop-ups for Radio Browser shortcut browsing, fix the search dialog's layering, and expose saved radio favourites for pinning
@@ -19,8 +30,6 @@
 - Keep Home clock/weather behind modal menus without changing their original transparency
 
 ### Home
-- Show a ring that fills while a key is held toward a hold action (hold ▲, hold OK, hold ▶, and the tour's hold Back)
-- Add a first-run guided tour that has new users try each feature for real (Settings, rearranging, All apps, Quick picks, music, background, screen saver); replay it from Settings → How Arn0+ works
 - Hold Up opens Settings; remove the Settings gear and its invisible focus target
 - Refine clock/date, weather, music and resource layout; show CPU percentage, a RAM status dot and free storage beside resource icons
 - Retain the All apps grid and loaded icon elements between visits; invalidate on catalogue, app-version or tile-appearance changes
