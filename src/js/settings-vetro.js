@@ -1,7 +1,7 @@
 /*
  * Settings → System → Vetro: the one place for how Arn0+ reaches Vetro. The port is shared by
  * Resource details (RAM readings) and Turn the screen off (Settings → Screen saver); the two
- * buttons check that Vetro is found and that its "arn0-screen-off" rule runs.
+ * buttons check that Vetro and its "Arn0+ screen off" Shard are found and that the screen turns off.
  */
 (function () {
     'use strict';
@@ -78,8 +78,7 @@
         testChips.appendChild(chip('Test connection', false, { kind: 'check' }));
         testChips.appendChild(chip('Test screen off', false, { kind: 'screenoff' }));
         testBlock.appendChild(testChips);
-        testBlock.appendChild(note('Test screen off turns the screen off. To turn it on again, press any button on the remote. It needs a Vetro Remapper rule with trigger HTTP "' +
-            (window.ScreenOff ? ScreenOff.TRIGGER : 'arn0-screen-off') + '" and action Turn off screen.'));
+        testBlock.appendChild(note('Both need the "Arn0+ screen off" Shard installed and switched on in Vetro. Test screen off turns the screen off. To turn it on again, press any button on the remote.'));
         var result = note(status);
         result.id = 'vetro-status';
         testBlock.appendChild(result);
@@ -106,7 +105,7 @@
             UI.busyShow();
             ScreenOff.check(function (result) {
                 if (!result.ok) setStatus('Vetro: ' + ScreenOff.describe(result.reason));
-                else setStatus('Vetro found on port ' + result.port + '; root agent ' + (result.agentConnected ? 'connected' : 'not connected'));
+                else setStatus('Vetro found on port ' + result.port + '; root agent ' + (result.agentConnected ? 'connected' : 'not connected') + '; screen-off Shard ' + ScreenOff.shardText(result.shard));
             });
         } else if (item.kind === 'screenoff') {
             // Nothing turns the screen back on except a remote key, so ask first.

@@ -47,7 +47,7 @@ test('it only does anything when the setting is on', async () => {
     assert.equal(on.requests.length, 1);
     assert.equal(on.requests[0].method, 'POST');
     assert.equal(on.requests[0].url, 'http://127.0.0.1:8123/screen-off');
-    assert.deepEqual([...on.logs], ['Screen off via Vetro: ok, the rule ran; press any remote button to turn the screen on']);
+    assert.deepEqual([...on.logs], ['Screen off via Vetro: ok; press any remote button to turn the screen on']);
 });
 
 test('the configured Vetro port is passed on', async () => {
@@ -58,9 +58,11 @@ test('the configured Vetro port is passed on', async () => {
     assert.equal(f.requests[0].url, 'http://127.0.0.1:8123/screen-off?port=9010');
 });
 
-test('every failure is logged in words, and tells the user how to create the missing rule', async () => {
+test('every failure is logged in words, and tells the user what is missing', async () => {
     const reasons = {
-        'no-rule': /Remapper.*HTTP "arn0-screen-off".*Turn off screen/,
+        'no-shard': /"Arn0\+ screen off" Shard is not installed/,
+        'shard-off': /installed but switched off/,
+        'agent-unavailable': /root agent is not available/,
         'vetro-no-answer': /did not answer/,
         'vetro-unreachable': /could not reach Vetro/,
         'vetro-not-found': /not found/
@@ -119,14 +121,14 @@ test('it is wired in: script order, preference, setting row, saver hook and Lab 
 });
 
 test('check() asks the service where Vetro is and logs the answer', async () => {
-    const found = setup({ response: { status: 200, body: '{"ok":true,"port":9010,"agentConnected":false}' } });
+    const found = setup({ response: { status: 200, body: '{"ok":true,"port":9010,"agentConnected":false,"shard":"missing"}' } });
     const results = [];
     found.ScreenOff.check(r => results.push(r));
     await flush(); await flush();
     assert.equal(found.requests[0].method, 'GET');
     assert.equal(found.requests[0].url, 'http://127.0.0.1:8123/vetro-status');
-    assert.deepEqual(JSON.parse(JSON.stringify(results[0])), { ok: true, port: 9010, agentConnected: false });
-    assert.match(found.logs[0], /Vetro connection: found on port 9010, root agent not connected/);
+    assert.deepEqual(JSON.parse(JSON.stringify(results[0])), { ok: true, port: 9010, agentConnected: false, shard: 'missing' });
+    assert.match(found.logs[0], /Vetro connection: found on port 9010, root agent not connected, screen-off Shard not installed/);
 
     const missing = setup({ vetroPort: 9010, response: { status: 200, body: '{"ok":false,"reason":"vetro-not-found"}' } });
     const r2 = [];
@@ -166,6 +168,7 @@ function vetroPage({ port = 0 } = {}) {
         ScreenOff: {
             TRIGGER: 'arn0-screen-off',
             describe: r => 'described ' + r,
+            shardText: s => (s === 'ready' ? 'ready' : 'not installed'),
             check: cb => { calls.push('check'); cb(ctx.__check); },
             request: cb => { calls.push('request'); cb(ctx.__off); }
         }
@@ -183,9 +186,9 @@ test('the Vetro page shows the port and both tests, and each test reports in wor
     assert.deepEqual(kinds, ['port', 'check', 'screenoff']);
     assert.equal(f.ctx.SettingsVetro.summary(), 'Auto');
 
-    f.ctx.__check = { ok: true, port: 9005, agentConnected: true };
+    f.ctx.__check = { ok: true, port: 9005, agentConnected: true, shard: 'ready' };
     f.ctx.SettingsVetro.activate({ kind: 'check' });
-    assert.equal(f.status.textContent, 'Vetro found on port 9005; root agent connected');
+    assert.equal(f.status.textContent, 'Vetro found on port 9005; root agent connected; screen-off Shard ready');
     f.ctx.__check = { ok: false, reason: 'vetro-not-found' };
     f.ctx.SettingsVetro.activate({ kind: 'check' });
     assert.equal(f.status.textContent, 'Vetro: described vetro-not-found');
@@ -233,3 +236,4 @@ test('the page is reachable from System, Resource details no longer has a port r
     assert.doesNotMatch(read('src/js/settings-system.js'), /saveVetroPort|editVetroPort|resource-port|portRow|renderPort/);
     assert.match(read('src/js/settings-system.js'), /rows: function \(\) \{ return \[\[refreshRow\]\]; \}/);
 });
+

@@ -77,7 +77,7 @@ var server = http.createServer(function (req, res) {
     }
     var parsed = url.parse(String(req.url || ''), true);
     if (req.method === 'POST' && parsed.pathname === '/screen-off') {
-        // Asks Vetro to run the user's own "Turn off screen" rule; see vetro-screen-off.js.
+        // Asks Vetro's "Arn0+ screen off" Shard to turn the screen off; see vetro-screen-off.js.
         req.resume();
         var offPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
         if (offPort === null) {
@@ -95,9 +95,9 @@ var server = http.createServer(function (req, res) {
             json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
             return;
         }
-        VetroScreenOff.find(statusPort, function (endpoint, agent) {
-            json(res, 200, endpoint
-                ? { ok: true, port: endpoint.port, agentConnected: !!(agent && agent.agentConnected) }
+        VetroScreenOff.status(statusPort, function (info) {
+            json(res, 200, info.found
+                ? { ok: true, port: info.port, agentConnected: info.agentConnected, shard: info.shard }
                 : { ok: false, reason: 'vetro-not-found' }, origin);
         });
         return;

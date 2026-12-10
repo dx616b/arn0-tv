@@ -1,15 +1,14 @@
 /*
- * Really turn the screen off when the saver goes black (opt-in, needs Vetro).
+ * Really turn the screen off when the saver goes black (opt-in, needs Vetro and its Shard).
  *
  * A web app cannot switch the panel off: tizen.power does not exist and the Samsung
  * webapis.systemcontrol / remotepower calls throw NotSupportedError on a consumer TV. What does
  * work is Samsung's Picture Off (the deviced display state "lcdoff"; the sound keeps playing and any
- * remote key wakes the TV), which needs root. Vetro has a root agent and a Remapper rule action
- * "Turn off screen" that runs exactly that, and the rule can be started with an HTTP trigger.
+ * remote button wakes the TV), which needs root. Vetro has a root agent, and the Vetro Shard
+ * "Arn0+ screen off" (shards/arn0-screen-off) runs exactly that one fixed command.
  *
- * So the user makes one Vetro rule (trigger HTTP "arn0-screen-off", action Turn off screen) and
- * this asks our own packaged service, which finds Vetro and runs only that rule. No command, no
- * key and no root call is ever sent from here. Every answer is written to the Lab log.
+ * This asks our own packaged service, which finds Vetro and calls only the Shard's two routes. No
+ * command, key or root call is ever sent from here. Every answer is written to the Lab log.
  */
 (function () {
     'use strict';
@@ -17,10 +16,12 @@
     var ENDPOINT = 'http://127.0.0.1:8123/screen-off';
     var STATUS_ENDPOINT = 'http://127.0.0.1:8123/vetro-status';
     var TIMEOUT_MS = 14000;     // the service looks for Vetro for up to 6 s, then waits up to 5 s
-    var TRIGGER = 'arn0-screen-off';
+    var SHARD = 'Arn0+ screen off';
 
     var MESSAGES = {
-        'no-rule': 'Vetro has no rule for it: in Vetro, Remapper, add a rule with trigger HTTP "' + TRIGGER + '" and action Turn off screen',
+        'no-shard': 'the "' + SHARD + '" Shard is not installed in Vetro (install the file from the Arn0+ release)',
+        'shard-off': 'the "' + SHARD + '" Shard is installed but switched off in Vetro',
+        'agent-unavailable': 'Vetro\'s root agent is not available',
         'vetro-no-answer': 'Vetro did not answer in time (its root agent may be stuck)',
         'vetro-refused': 'Vetro refused the request',
         'vetro-unreachable': 'could not reach Vetro',
@@ -40,6 +41,10 @@
         var a = window.Prefs && Prefs.get().appearance;
         var port = Number(a && a.vetroPort);
         return isFinite(port) && Math.floor(port) === port && port >= 1024 && port <= 65535 ? port : 0;
+    }
+
+    function shardText(shard) {
+        return shard === 'ready' ? 'ready' : shard === 'missing' ? 'not installed' : shard === 'off' ? 'installed but switched off' : 'not checked';
     }
 
     function describe(reason) {
@@ -91,7 +96,8 @@
                 if (settled) return;
                 settled = true;
                 DevLog.log('Vetro connection: ' + (result.ok
-                    ? 'found on port ' + result.port + ', root agent ' + (result.agentConnected ? 'connected' : 'not connected')
+                    ? 'found on port ' + result.port + ', root agent ' + (result.agentConnected ? 'connected' : 'not connected') +
+                        ', screen-off Shard ' + shardText(result.shard)
                     : describe(result.reason)));
                 callback(result);
             }
@@ -104,7 +110,7 @@
                     try {
                         var result = JSON.parse(xhr.responseText || '');
                         finish(xhr.status === 200 && result && result.ok
-                            ? { ok: true, port: result.port, agentConnected: result.agentConnected === true }
+                            ? { ok: true, port: result.port, agentConnected: result.agentConnected === true, shard: result.shard }
                             : { ok: false, reason: (result && result.reason) || 'local-http-' + xhr.status });
                     } catch (e) {
                         finish({ ok: false, reason: 'invalid-response' });
@@ -119,7 +125,7 @@
         });
     }
 
-    // callback(reason) is optional; reason is null when Vetro ran the rule.
+    // callback(reason) is optional; reason is null when the Shard turned the screen off.
     function request(callback) {
         if (busy) return;
         busy = true;
@@ -127,7 +133,7 @@
         starting.then(function () {
             send(function (reason) {
                 busy = false;
-                DevLog.log('Screen off via Vetro: ' + (reason ? describe(reason) : 'ok, the rule ran; press any remote button to turn the screen on'));
+                DevLog.log('Screen off via Vetro: ' + (reason ? describe(reason) : 'ok; press any remote button to turn the screen on'));
                 if (callback) callback(reason);
             });
         });
@@ -144,7 +150,8 @@
         check: check,
         onDark: onDark,
         describe: describe,
-        TRIGGER: TRIGGER,
+        shardText: shardText,
+        SHARD: SHARD,
         // Lab: try it without waiting for the saver to go black. The screen goes off at once; any key wakes it.
         actions: function () {
             return [{ label: 'Screen off via Vetro: test now (the screen goes off, any key wakes it)', run: function () { request(); } }];

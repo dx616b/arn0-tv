@@ -147,7 +147,7 @@ test('local POST /screen-off runs the Vetro rule, answers with the reason, and r
     assert.equal(runs.length, before);
 });
 
-test('local GET /vetro-status says where Vetro is and whether its agent is connected, without any request to Vetro RAM routes', async t => {
+test('local GET /vetro-status says where Vetro is, whether its agent is connected and whether the Shard is ready, without any request to Vetro RAM routes', async t => {
     let answer = null;
     const source = readFileSync(new URL('../src/service/main.js', import.meta.url), 'utf8')
         .replace('var PORT = 8123;', 'var PORT = 0;');
@@ -155,7 +155,7 @@ test('local GET /vetro-status says where Vetro is and whether its agent is conne
         console,
         require(name) {
             if (name === './vetro-memory.js') return { request() { throw new Error('no RAM request'); }, normalizePort: v => (v === 'x' ? null : (v ? Number(v) : 0)) };
-            if (name === './vetro-screen-off.js') return { find(port, done) { done(answer && { host: '127.0.0.1', port: answer.port }, answer && { agentConnected: answer.agent }); } };
+            if (name === './vetro-screen-off.js') return { status(port, done) { done(answer ? { found: true, port: answer.port, agentConnected: answer.agent, shard: answer.shard } : { found: false }); } };
             if (name === './cpu-total.js') return { createSampler: () => () => ({}) };
             return require(name);
         }
@@ -164,10 +164,10 @@ test('local GET /vetro-status says where Vetro is and whether its agent is conne
     await once(context.server, 'listening');
     t.after(() => new Promise(resolve => { context.server.close(resolve); context.server.closeAllConnections(); }));
     const base = `http://127.0.0.1:${context.server.address().port}`;
-    answer = { port: 9005, agent: true };
-    assert.deepEqual(await (await fetch(base + '/vetro-status')).json(), { ok: true, port: 9005, agentConnected: true });
-    answer = { port: 9010, agent: false };
-    assert.deepEqual(await (await fetch(base + '/vetro-status?port=9010')).json(), { ok: true, port: 9010, agentConnected: false });
+    answer = { port: 9005, agent: true, shard: 'ready' };
+    assert.deepEqual(await (await fetch(base + '/vetro-status')).json(), { ok: true, port: 9005, agentConnected: true, shard: 'ready' });
+    answer = { port: 9010, agent: false, shard: 'missing' };
+    assert.deepEqual(await (await fetch(base + '/vetro-status?port=9010')).json(), { ok: true, port: 9010, agentConnected: false, shard: 'missing' });
     answer = null;
     assert.deepEqual(await (await fetch(base + '/vetro-status')).json(), { ok: false, reason: 'vetro-not-found' });
     assert.equal((await fetch(base + '/vetro-status?port=x')).status, 400);

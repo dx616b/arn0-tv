@@ -32,7 +32,7 @@ export default [
         }
     },
     {
-        files: ['src/service/**/*.js'],
+        files: ['src/service/**/*.js', 'shards/**/*.js'],
         languageOptions: {
             ecmaVersion: 5,
             sourceType: 'script',
