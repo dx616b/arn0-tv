@@ -75,6 +75,7 @@
     var VIEW_W = PanMath.VIEW_W;
     var VIEW_H = PanMath.VIEW_H;
     var PAN_SPEEDS = [
+        // Each leg lasts the photo interval times this factor.
         { key: 'slow', label: 'Slow', factor: 1.7 },
         { key: 'normal', label: 'Normal', factor: 1 },
         { key: 'fast', label: 'Fast', factor: 0.5 }
@@ -84,6 +85,19 @@
     var HELD_LEG_MS = 90 * 1000;    // one leg of the drift when a single photo is held
     var FADE_MS = 2000;             // crossfade, also set as the default in the stylesheet
     var CLOCK_FADE_MS = 900;
+    // Lab (Settings -> Advanced -> Lab): a switch for a TV that has trouble with the canvas.
+    var RENDER_TEST = [
+        ['canvas-off', 'plain picture instead of the canvas (use this if the canvas gives problems)']
+    ];
+    var SLOW_DRAW_MS = 400;         // a canvas draw slower than this switches to the plain picture
+    var EDGE_FEATHER_PX = 4;        // portrait canvas: the left / right edge fades over this many pixels, because a hard edge zooming past whole pixels ticks
+    // Photos drift in a large tiled layer that shows moving lines on the TV, whatever the photo's
+    // size, so they are drawn on a canvas (portrait ones at the size of their largest zoom).
+    var canvasMode = false;         // set when the saver opens, so one open never mixes the two ways
+    var DECODE_MAX_MS = 1500;       // never hold a photo change longer than this waiting for a decode
+    var FIRST_PHOTO_MAX_MS = 900;
+    var PRIME_MS = 50;              // fallback wait for a paint when requestAnimationFrame is missing
+    var PAINT_WAIT_MAX_MS = 800;   // the opening fade waits this long at most for the first photo
     var TRANSITION_MS = 150;        // quick crossfade between Home (or Settings) and the saver
     var CLOCK_FADE_DELAY_MS = 5000;
     var POLL_MS = 1000;
@@ -93,6 +107,8 @@
     var returnTo = 'home';
     var transitionTimer = 0;
     var transitionDone = null;
+    var firstPhotoCb = null;
+    var firstPhotoTimer = 0;
     var instantFirst = false;       // the first photo after opening shows at once, not after a fade
     var lastInput = Date.now();
     var layers = [];
@@ -249,7 +265,89 @@
     }
 
     function sharpEl(layer) {
-        return layer.querySelector('.ss-photo-img');
+        return layer.querySelector(layer.classList.contains('ss-canvas') ? '.ss-photo-canvas' : '.ss-photo-img');
+    }
+
+    // Canvas mode: the photo is drawn once onto a canvas, which the TV composites as a single
+    // texture. A large <img> layer is drawn in tiles, and at fractional drift positions the tile
+    // edges can show as moving lines; a canvas has no tile edges.
+    function photoCanvas(layer) {
+        var cv = layer.querySelector('.ss-photo-canvas');
+        if (!cv) {
+            cv = document.createElement('canvas');
+            cv.className = 'ss-photo-canvas';
+            layer.appendChild(cv);
+        }
+        return cv;
+    }
+
+    function drawPhoto(layer, img, ow, oh, contain) {
+        var w = contain ? VIEW_W : (parseInt(layer.style.width, 10) || VIEW_W);
+        var h = contain ? VIEW_H : (parseInt(layer.style.height, 10) || VIEW_H);
+        var cv = photoCanvas(layer);
+        if (!cv.getContext) throw new Error('no canvas');
+        // Same fit as the <img> it replaces: cover for landscape, contain for portrait, centred.
+        var scale = contain ? Math.min(w / ow, h / oh) : Math.max(w / ow, h / oh);
+        var dw = ow * scale;
+        var dh = oh * scale;
+        if (contain) {
+            // Portrait: the canvas is only the photo, centred, not the whole screen (about 60% less
+            // memory). It zooms about its own centre, which is the screen centre either way.
+            cv.style.left = ((w - dw) / 2) + 'px';
+            cv.style.top = ((h - dh) / 2) + 'px';
+            cv.style.width = dw + 'px';
+            cv.style.height = dh + 'px';
+        } else {
+            cv.style.left = cv.style.top = cv.style.width = cv.style.height = '';
+        }
+        // A portrait photo is zoomed by the drift (up to drift.zoom), so its bitmap is drawn at that
+        // size (as far as the photo has pixels): the TV then only ever shrinks it. Drawn at 1x and
+        // stretched, the picture and its edges looked scaled.
+        var factor = 1;
+        if (contain) {
+            var zoomMax = (layer._drift && layer._drift.zoom) || 1;
+            factor = Math.max(factor, Math.min(zoomMax, 1 / scale));
+        }
+        cv.width = Math.round((contain ? dw : w) * factor);
+        cv.height = Math.round((contain ? dh : h) * factor);
+        var g = cv.getContext('2d');
+        if (!g) throw new Error('no 2d context');
+        g.imageSmoothingQuality = 'high';
+        if (!contain) {
+            g.drawImage(img, (cv.width - dw * factor) / 2, (cv.height - dh * factor) / 2,
+                dw * factor, dh * factor);
+            return;
+        }
+        g.drawImage(img, 0, 0, cv.width, cv.height);
+        // Fade the left and right edges to transparent so they blend into the blurred fill.
+        var fw = Math.min(cv.width / 4, EDGE_FEATHER_PX * factor);
+        g.globalCompositeOperation = 'destination-out';
+        var lg = g.createLinearGradient(0, 0, fw, 0);
+        lg.addColorStop(0, 'rgba(0,0,0,1)');
+        lg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = lg;
+        g.fillRect(0, 0, fw, cv.height);
+        var rg = g.createLinearGradient(cv.width, 0, cv.width - fw, 0);
+        rg.addColorStop(0, 'rgba(0,0,0,1)');
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = rg;
+        g.fillRect(cv.width - fw, 0, fw, cv.height);
+        g.globalCompositeOperation = 'source-over';
+    }
+
+    // The canvas is an optimisation of how the photo is drawn, never a requirement: if a TV cannot
+    // make one, fall back to the plain <img> for the rest of this open.
+    function canvasFallback(reason) {
+        canvasMode = false;
+        DevLog.log('Screen saver canvas: ' + reason + '; using the plain picture instead');
+    }
+
+    function releaseCanvas(layer) {
+        var cv = layer.querySelector('.ss-photo-canvas');
+        if (cv) {
+            cv.width = 0;
+            cv.height = 0;
+        }
     }
 
     // Writes a pose with no transition. Landscape moves the layer, portrait moves the sharp img.
@@ -497,12 +595,122 @@
     var photoUrls = PhotoUtil.photoUrls;
     var orientedSize = PhotoUtil.orientedSize;
 
+    // Wait until the TV has decoded the picture. Without it a big layer becomes visible and starts
+    // to drift while its tiles are still being drawn, which shows as moving squares and lines.
+    function whenDecoded(img, done) {
+        var called = false;
+        function go() {
+            if (called) return;
+            called = true;
+            clearTimeout(timer);
+            done();
+        }
+        var timer = setTimeout(go, DECODE_MAX_MS);
+        if (img && typeof img.decode === 'function') {
+            try {
+                img.decode().then(go, go);
+                return;
+            } catch (e) { /* fall through to showing it now */ }
+        }
+        go();
+    }
+
+    // The hidden layer keeps its drift animation and its decoded picture until they are dropped,
+    // which costs memory and compositor work on a 2 GB TV for nothing.
+    function releaseHidden(layer) {
+        clearTimeout(layer._release);
+        layer._release = setTimeout(function () {
+            layer._release = 0;
+            if (!open || layers[front] === layer) return;
+            var sharp = sharpEl(layer);
+            layer.style.transition = 'none';
+            layer.style.transform = layer.classList.contains('contain') ? 'none' : 'translate3d(0,0,0)';
+            if (sharp) {
+                sharp.style.transition = 'none';
+                sharp.style.transform = 'translate3d(0,0,0)';
+            }
+            layer._leg = null;
+            layer._frozen = null;
+            releaseCanvas(layer);
+            var imgEl = layer.querySelector('.ss-photo-img');
+            if (imgEl) imgEl.removeAttribute('src');
+            var blurImgs = layer.querySelectorAll('.ss-photo-blur');
+            var bi;
+            for (bi = 0; bi < blurImgs.length; bi++) {
+                blurImgs[bi].onerror = null;
+                blurImgs[bi].removeAttribute('src');
+            }
+        }, FADE_MS + 200);
+    }
+
+    // File type for the Lab log. Some hosts keep the extension in the query string.
+    function photoKind(url) {
+        var m = String(url || '').match(/\.(jpe?g|png|webp|avif|gif|bmp|heic)(?=$|[?&#])/i);
+        return m ? m[1].toLowerCase() : 'image';
+    }
+
+    function renderTestOn() {
+        var on = prefs().renderTest;
+        if (!Array.isArray(on)) return [];
+        return RENDER_TEST.map(function (pair) { return pair[0]; }).filter(function (flag) {
+            return on.indexOf(flag) >= 0;
+        });
+    }
+
+    function applyRenderTest() {
+        var root = $('screensaver');
+        if (!root) return;
+        RENDER_TEST.forEach(function (pair) { root.classList.remove('rt-' + pair[0]); });
+        var on = renderTestOn();
+        // The canvas is the default: it has no tile edges, so the picture can drift smoothly without
+        // the moving lines a tiled <img> layer shows on some TVs, and it is the same picture quality.
+        canvasMode = on.indexOf('canvas-off') < 0;
+        on.forEach(function (flag) { root.classList.add('rt-' + flag); });
+        if (on.length) DevLog.log('Screen saver render test: ' + on.join(', '));
+    }
+
+    function setRenderTest(flag, enabled) {
+        var on = renderTestOn().filter(function (f) { return f !== flag; });
+        if (enabled) on.push(flag);
+        prefs().renderTest = on;
+        Prefs.save();
+    }
+
+    function renderTestActions() {
+        var actions = RENDER_TEST.map(function (pair) {
+            function label() {
+                return 'Saver render test: ' + pair[1] + ' \u2014 ' + (renderTestOn().indexOf(pair[0]) >= 0 ? 'ON' : 'off');
+            }
+            return {
+                label: label(),
+                run: function (el) {
+                    var enable = renderTestOn().indexOf(pair[0]) < 0;
+                    setRenderTest(pair[0], enable);
+                    DevLog.log('Saver render test: ' + pair[1] + ' ' + (enable ? 'on' : 'off') +
+                        ' (applies the next time the saver opens)');
+                    if (el) el.textContent = label();
+                }
+            };
+        });
+        actions.push({
+            label: 'Saver render test: reset all',
+            run: function () {
+                prefs().renderTest = [];
+                Prefs.save();
+                DevLog.log('Saver render test: all off');
+                if (window.Home && Home.renderLab) Home.renderLab();
+            }
+        });
+        return actions;
+    }
+
     function showPhoto(w) {
         var token = ++photoToken;
         if (!w) {
             layers[0].style.opacity = '0';
             layers[1].style.opacity = '0';
             nextPanAt = 0;
+            firstPhotoReady();
             return;
         }
         applyTone(w.thumb || w.file, token);
@@ -528,11 +736,15 @@
             failStreak = 0;
             var back = layers[1 - front];
             var old = layers[front];
+            clearTimeout(back._release);
+            back._release = 0;
             var imgEl = back.querySelector('.ss-photo-img');
             var blurImgs = back.querySelectorAll('.ss-photo-blur');
             // Portrait = taller than wide after EXIF orientation. Full stage height + side
             // pillars (blur fill when On) + focus zoom. Landscape: cover + pan.
             var portrait = !!(ow && oh && oh > ow);
+            DevLog.log('Screen saver photo: ' + ow + 'x' + oh + (portrait ? ' portrait ' : ' landscape ') +
+                photoKind(url) + ' ' + (w.source || 'local') + ' (~' + Math.round(ow * oh * 4 / 1048576) + ' MB decoded)');
             var contain = portrait;
             var wantBlur = contain && blurOn();
             back._drift = computeDrift(ow, oh, portrait);
@@ -543,8 +755,32 @@
             back.classList.toggle('portrait', portrait);
             back.classList.toggle('landscape', !portrait);
             back.classList.toggle('no-blur', contain && !wantBlur);
-            if (imgEl) imgEl.src = url;
-            else back.style.backgroundImage = 'url("' + url + '")';
+            var viaCanvas = false;
+            var wantCanvas = canvasMode && ow && oh;
+            back.classList.toggle('ss-canvas', !!wantCanvas);
+            if (wantCanvas) {
+                var drawStart = Date.now();
+                try {
+                    drawPhoto(back, img, ow, oh, contain);
+                    viaCanvas = true;
+                } catch (e) {
+                    releaseCanvas(back);
+                    back.classList.remove('ss-canvas');
+                    canvasFallback('draw failed (' + (e && e.message ? e.message : e) + ')');
+                }
+                if (viaCanvas) {
+                    if (imgEl) imgEl.removeAttribute('src');
+                    var drawn = photoCanvas(back);
+                    var took = Date.now() - drawStart;
+                    DevLog.log('Screen saver canvas: ' + drawn.width + 'x' + drawn.height + ' drawn in ' + took + ' ms');
+                    // Too slow for this TV: use the plain picture for the following photos.
+                    if (took > SLOW_DRAW_MS) canvasFallback('slow (' + took + ' ms)');
+                }
+            }
+            if (!viaCanvas) {
+                if (imgEl) imgEl.src = url;
+                else back.style.backgroundImage = 'url("' + url + '")';
+            }
             var bi;
             for (bi = 0; bi < blurImgs.length; bi++) {
                 (function (blurEl) {
@@ -583,17 +819,19 @@
             }
             instantFirst = false;
             old.style.opacity = '0';
+            releaseHidden(old);
+            firstPhotoReady();
         };
         // EXIF re-measure is a second full decode — only needed for Immich / local pins.
         var needOrient = !w.remote || w.source === 'immich';
         var img = new Image();
         img.onload = function () {
             if (!needOrient) {
-                swap(urls[ui], img.naturalWidth, img.naturalHeight);
+                whenDecoded(img, function () { swap(urls[ui], img.naturalWidth, img.naturalHeight); });
                 return;
             }
             orientedSize(urls[ui], img, function (ow, oh) {
-                swap(urls[ui], ow, oh);
+                whenDecoded(img, function () { swap(urls[ui], ow, oh); });
             });
         };
         img.onerror = function () {
@@ -611,10 +849,10 @@
         img.src = urls[0];
         if (img.complete && img.naturalWidth) {
             if (!needOrient) {
-                swap(urls[0], img.naturalWidth, img.naturalHeight);
+                whenDecoded(img, function () { swap(urls[0], img.naturalWidth, img.naturalHeight); });
             } else {
                 orientedSize(urls[0], img, function (ow, oh) {
-                    swap(urls[0], ow, oh);
+                    whenDecoded(img, function () { swap(urls[0], ow, oh); });
                 });
             }
         }
@@ -867,7 +1105,7 @@
     var pausedLeg = null;
     var musicWasPlaying = false;
     var enterTimer = null;
-    var HOLD_MS = 600;
+    var HOLD_MS = 400;
     var shownPhoto = null;
     var menuOpen = false;
     var menuArmed = false;
@@ -1385,10 +1623,25 @@
         if (done) done();
     }
 
-    function runTransition(done) {
-        settleTransition();
-        transitionDone = done;
-        transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
+    // Runs cb once the browser has painted what was just changed. Showing a view that was hidden
+    // blocks the TV for 200-300 ms of native layout and paint; a fade started before that finishes
+    // just jumps. Without requestAnimationFrame it falls back to a short timer.
+    function afterPaint(cb) {
+        if (typeof requestAnimationFrame !== 'function') {
+            setTimeout(cb, PRIME_MS);
+            return;
+        }
+        // Two or three heavy frames can follow (100 ms, then 200 ms), so wait for a quick one.
+        var last = 0;
+        var frames = 0;
+        function onFrame(now) {
+            frames++;
+            var quick = last && now - last < 25;
+            last = now;
+            if ((quick && frames >= 3) || frames > 60) cb();
+            else requestAnimationFrame(onFrame);
+        }
+        requestAnimationFrame(onFrame);
     }
 
     function fadeEl(el, from, to) {
@@ -1405,24 +1658,40 @@
         el.style.opacity = '';
     }
 
-    // Home's clock and weather have their own stacking level, so they only fade if Home itself
-    // does: every layer (Home, the saver and the remote hints) moves together or not at all.
+    // The saver's first photo is loaded, decoded and drawn (on a canvas) on the main thread. Starting
+    // the fade before that put all of it in the middle of the fade: a dip to the dark background,
+    // then the photo popping in. So the fade waits for the photo (or gives up waiting).
+    function afterFirstPhoto(cb) {
+        clearTimeout(firstPhotoTimer);
+        firstPhotoCb = cb;
+        firstPhotoTimer = setTimeout(firstPhotoReady, FIRST_PHOTO_MAX_MS);
+    }
+
+    function firstPhotoReady() {
+        clearTimeout(firstPhotoTimer);
+        firstPhotoTimer = 0;
+        var cb = firstPhotoCb;
+        firstPhotoCb = null;
+        if (cb) cb();
+    }
+
+    // One surface fades: the saver is raised above Home while it fades, so Home's clock, weather
+    // and tiles are covered progressively without fading all of Home as well.
     function crossfadeIn(leaving, hintsHtml) {
         var root = $('screensaver');
         var under = leaving && leaving !== 'screensaver' ? $(leaving) : null;
         if (!root || !under) return;
         var hints = hintsHtml ? $('hints') : null;
         under.classList.remove('hidden');
-        fadeEl(root, 0, 1);
-        fadeEl(under, 1, 0);
+        root.style.transition = 'none';
+        root.style.opacity = '0';
         if (hints) {
             hints.innerHTML = hintsHtml;
             hints.classList.remove('hidden');
-            fadeEl(hints, 1, 0);
         }
-        runTransition(function () {
+        function finish() {
+            root.classList.remove('ss-fading');
             clearFade(root);
-            clearFade(under);
             if (UI.current() !== leaving) under.classList.add('hidden');
             if (hints) {
                 clearFade(hints);
@@ -1431,6 +1700,24 @@
                     hints.innerHTML = '';
                 }
             }
+        }
+        // Until the first photo is ready Home stays as it is and the saver is invisible; closing in
+        // that time still cleans up, because the finish step is already registered.
+        transitionDone = finish;
+        afterFirstPhoto(function () {
+            if (!open || transitionDone !== finish) return;
+            // Raised and barely visible for a moment first, so the TV paints and uploads the big
+            // picture layer before the fade, not during it.
+            root.classList.add('ss-fading');
+            root.style.opacity = '0.01';
+            transitionTimer = setTimeout(settleTransition, PAINT_WAIT_MAX_MS);
+            afterPaint(function () {
+                if (!open || transitionDone !== finish) return;
+                clearTimeout(transitionTimer);
+                fadeEl(root, 0.01, 1);
+                if (hints) fadeEl(hints, 1, 0);
+                transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
+            });
         });
     }
 
@@ -1453,6 +1740,7 @@
         resetPan(layers[1], panSign);
         var rootOpen = $('screensaver');
         if (rootOpen) rootOpen.classList.remove('clock-hidden', 'clock-off', 'chrome-off', 'is-dark');
+        applyRenderTest();
         var veilOpen = $('ss-dark');
         if (veilOpen) veilOpen.style.opacity = '0';
 
@@ -1747,27 +2035,41 @@
             flash.classList.remove('on');
             flash.textContent = '';
         }
-        layers.forEach(function (l) {
+        layers.forEach(function (l, li) {
             l.style.opacity = '0';
             l.style.backgroundImage = '';
-            l.classList.remove('contain', 'portrait', 'landscape', 'no-blur');
+            l.classList.remove('contain', 'portrait', 'landscape', 'no-blur', 'ss-canvas');
             l._drift = null;
             l._leg = null;
             l._frozen = null;
-            applyLayerPad(l, FALLBACK_DRIFT, true);
-            var imgEl = l.querySelector('.ss-photo-img');
-            if (imgEl) imgEl.removeAttribute('src');
-            var blurImgs = l.querySelectorAll('.ss-photo-blur');
-            var bi;
-            for (bi = 0; bi < blurImgs.length; bi++) {
-                blurImgs[bi].onerror = null;
-                blurImgs[bi].removeAttribute('src');
-            }
+            // Freeing the textures is slow on the TV (a 200 ms stall right after the fade), so each
+            // layer is released on its own turn instead of all at once.
+            setTimeout(function () {
+                if (open) return;
+                releaseCanvas(l);
+                applyLayerPad(l, FALLBACK_DRIFT, true);
+                setTimeout(function () {
+                    if (open) return;
+                    var imgEl = l.querySelector('.ss-photo-img');
+                    if (imgEl) imgEl.removeAttribute('src');
+                    var blurImgs = l.querySelectorAll('.ss-photo-blur');
+                    var bi;
+                    for (bi = 0; bi < blurImgs.length; bi++) {
+                        blurImgs[bi].onerror = null;
+                        blurImgs[bi].removeAttribute('src');
+                    }
+                }, 60);
+            }, 60 + li * 120);
         });
     }
 
     function close() {
         if (!open) return;
+        // Still waiting for the first photo: nothing was ever shown, so there is nothing to fade out.
+        var neverShown = !!firstPhotoCb;
+        clearTimeout(firstPhotoTimer);
+        firstPhotoTimer = 0;
+        firstPhotoCb = null;
         settleTransition();
         open = false;
         instantFirst = false;
@@ -1780,7 +2082,7 @@
         if (enterTimer) clearTimeout(enterTimer);
         enterTimer = null;
         // From a black screen the photo must not flash back, so that close stays instant.
-        var fade = !dark;
+        var fade = !dark && !neverShown;
         chromeHidden = false;
         dark = false;
         var keepKey = shownKey;
@@ -1804,20 +2106,30 @@
             teardownVisuals();
             return;
         }
-        // Home is already showing underneath; it fades in as the saver fades away over it.
-        var arriving = $(returnTo);
+        // Home is already showing underneath; the saver, raised above it, fades away over it.
         var hints = $('hints');
         var showHints = !!hints && !hints.classList.contains('hidden');
         root.classList.remove('hidden');
-        fadeEl(root, 1, 0);
-        if (arriving) fadeEl(arriving, 0, 1);
-        if (showHints) fadeEl(hints, 0, 1);
-        runTransition(function () {
+        // Home is painted under the still opaque saver first, then the saver fades off it.
+        root.classList.add('ss-fading');
+        root.style.transition = 'none';
+        root.style.opacity = '1';
+        settleTransition();
+        var closing = function () {
             root.classList.add('hidden');
+            root.classList.remove('ss-fading');
             clearFade(root);
-            clearFade(arriving);
             if (showHints) clearFade(hints);
             teardownVisuals();
+        };
+        transitionDone = closing;
+        transitionTimer = setTimeout(settleTransition, PAINT_WAIT_MAX_MS);
+        afterPaint(function () {
+            if (transitionDone !== closing) return;
+            clearTimeout(transitionTimer);
+            fadeEl(root, 1, 0);
+            if (showHints) fadeEl(hints, 0, 1);
+            transitionTimer = setTimeout(settleTransition, TRANSITION_MS + 40);
         });
     }
 
@@ -1951,6 +2263,7 @@
         close: close,
         isOpen: function () { return open; },
         isMenuOpen: function () { return menuOpen; },
+        actions: renderTestActions,
         advanceAfterExclude: function () {
             if (!open || Prefs.get().wallpaper.mode !== 'live') return false;
             return advancePhoto(true);

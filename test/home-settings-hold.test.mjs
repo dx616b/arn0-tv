@@ -19,7 +19,7 @@ function setup() {
     let saver = false;
     const ctx = vm.createContext({
         settingsUpTimer: null, settingsUpHeld: false, settingsUpFired: false, settingsUpCancelled: false,
-        HOLD_MS: 600, KEY: { UP: 38 }, state: { tvMode: false }, rearrange: { active: false },
+        HOLD_MS: 400, KEY: { UP: 38 }, state: { tvMode: false }, rearrange: { active: false },
         document: { hidden: false, addEventListener: (name, fn) => { listeners[name] = fn; } },
         addEventListener: (name, fn) => { listeners[name] = fn; },
         setTimeout: fn => { timers.set(++nextTimer, fn); return nextTimer; },

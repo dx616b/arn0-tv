@@ -3052,6 +3052,21 @@ html.preview, html.preview body {
     line-height: 36px;
 }
 
+/* Canvas mode: the photo is drawn on a canvas, which the TV composites as one texture instead of
+   tiles, and the <img> stays unused. A layer gets .ss-canvas when it is drawn that way. */
+.ss-photo-canvas {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+#screensaver .ss-photo.ss-canvas .ss-photo-canvas { display: block; }
+#screensaver .ss-photo.ss-canvas .ss-photo-img { display: none; }
+.ss-photo.portrait .ss-photo-canvas { transform-origin: center center; }
+.ss-photo.contain .ss-photo-canvas { will-change: transform; }
+
 /* Keep-awake clip (Settings → Screen saver): full screen but behind every layer, never visible. */
 #keep-awake {
     position: absolute;
@@ -3221,6 +3236,13 @@ html.preview, html.preview body {
     --ss-time: 96px;
     --ss-suffix: 32px;
     --ss-floor: 48px;
+}
+
+/* While the saver fades in or out over Home it sits above Home's own stacking levels (clock,
+   weather), so one surface fading covers all of Home instead of fading Home as well. */
+#screensaver.ss-fading {
+    z-index: 20;
+    will-change: opacity;
 }
 
 /*

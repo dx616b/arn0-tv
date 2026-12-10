@@ -18,7 +18,7 @@
     var KEY_END = 403;      // Red
     var KEY_SKIP = 404;     // Green
     var BACK_KEYS = [10009, 27, 8];   // TV Back, Esc and Backspace in the preview
-    var BACK_HOLD_MS = 900;
+    var BACK_HOLD_MS = 400;
     var EDGE_GAP = 24;
     var BOTTOM_OFFSET = 76;     // keep in step with .guide in style.css
     var TOP_OFFSET = 40;
