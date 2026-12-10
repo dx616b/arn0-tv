@@ -1439,12 +1439,12 @@
         var rows = [];
         var p = Prefs.get().music;
         var now = Music.currentRadioNav();
-        Music.radioNavOptions().forEach(function (o) {
-            rows.push({
-                label: (p.source === 'radio' && o.nav === now ? '● ' : '   ') + o.label,
-                run: function () { Music.selectRadioNav(o.nav); }
-            });
+        // Each opens its list of stations, like Home's Add radio shortcut; a pick plays.
+        [['Radio Browser', 'browser'], ['SomaFM', 'soma'], ['Favourites', 'favourites'], ['Your list', 'list']].forEach(function (src) {
+            rows.push({ label: src[0], sub: true, run: function () { openStationPicker(src[1]); } });
         });
+        var nowOption = Music.radioNavOptions().filter(function (o) { return o.nav === now; })[0];
+        rows.push({ label: 'Next plays: ' + (nowOption ? nowOption.label : 'All radio sources'), sub: true, run: openNextMenu });
         rows.push({
             label: (p.source === 'random' ? '● ' : '   ') + 'Navidrome · Random',
             run: function () { Music.setSource('random'); }
@@ -1457,6 +1457,24 @@
 
     function openMusicMenu() {
         enterMenu(musicRows);
+    }
+
+    // What the Next / Previous track keys step through (the old Radio / SomaFM rows of this menu).
+    function nextRows() {
+        var p = Prefs.get().music;
+        var now = Music.currentRadioNav();
+        var rows = Music.radioNavOptions().map(function (o) {
+            return {
+                label: (p.source === 'radio' && o.nav === now ? '● ' : '   ') + o.label,
+                run: function () { Music.selectRadioNav(o.nav); }
+            };
+        });
+        rows.push(backRow());
+        return rows;
+    }
+
+    function openNextMenu() {
+        enterMenu(nextRows);
     }
 
     function playlistRows() {
@@ -1498,6 +1516,31 @@
                     if (open && menuOpen && UI.current() === 'menu') renderPlaylistPopup(row.id);
                 } });
         }), { stayOpen: true, onBack: returnFromPlaylistPopup, onCancel: returnFromPlaylistPopup });
+    }
+
+    // The same station picker as Home's "Add radio shortcut", over the saver; a pick plays at once.
+    function openStationPicker(start) {
+        if (!window.RadioPicker) return;
+        if (Music.headerVisible && !Music.headerVisible()) {
+            UI.toast('Show Music in Top Home layout first');
+            return;
+        }
+        saverMenuRevision++;
+        clearTimeout(menuTimer);
+        menuTimer = null;
+        var box = $('ss-menu');
+        if (box) box.style.display = 'none';
+        RadioPicker.open({
+            start: start,
+            onBack: returnFromPlaylistPopup,
+            onCancel: returnFromPlaylistPopup,
+            onSelect: function (entry) {
+                var prefsMusic = Prefs.get().music;
+                prefsMusic.enabled = true;
+                Prefs.save();
+                RadioPicker.play(entry);
+            }
+        });
     }
 
     function openPlaylistMenu() {
