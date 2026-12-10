@@ -83,7 +83,7 @@ test('a real wake from black still shows the text and clears the overlay quickly
     assert.match(css, /\.ss-dark \{[^}]*transition: opacity 10000ms linear;/, 'the slow fade in is only for going dark');
     assert.match(source, /pausedLeg = null;\s*dark = false;\s*screenIsOff = false;/, 'reset on open');
     assert.match(source, /chromeHidden = false;\s*dark = false;\s*screenIsOff = false;/, 'reset on close');
-    assert.match(source, /if \(screenIsOff\) \{\s*screenIsOff = false;\s*DevLog\.log\('Screen saver: key ' \+ k \+ ' after the TV screen was off'\);/);
+    assert.match(source, /if \(screenIsOff\) \{\s*screenIsOff = false;[\s\S]*?DevLog\.log\('Screen saver: key ' \+ k \+ ' after the TV screen was off'\);/);
 });
 
 test('while the TV screen is off no new photo is fetched, and photo changes resume with the first key', () => {
@@ -101,4 +101,22 @@ test('while the TV screen is off no new photo is fetched, and photo changes resu
     };
     assert.deepEqual(run(false), ['clock', 'photo']);
     assert.deepEqual(run(true), ['clock'], 'the clock still runs, no photo is fetched');
+});
+
+test('the screen is switched off once: no second go-dark while it is off, and a key starts the go-dark clock again', () => {
+    const run = ({ screenIsOff, elapsed }) => {
+        const calls = [];
+        const ctx = vm.createContext({
+            dark: false, paused: false, screenIsOff, openedAt: 0, nextPhotoAt: Infinity, nextPanAt: 0, chromeHidden: true, lastChromeAt: 0,
+            Date: { now: () => elapsed }, darkAfter: () => ({ ms: 900000 }), chromeHide: () => ({ ms: 0 }), rotating: () => false,
+            updateClock: () => calls.push('clock'), advancePhoto() {}, startPan() {}, goDark: () => calls.push('dark'), hideChrome() {}
+        });
+        vm.runInContext(fn('tick'), ctx);
+        ctx.tick();
+        return calls;
+    };
+    assert.deepEqual(run({ screenIsOff: false, elapsed: 900000 }), ['dark'], 'normal: goes dark after the set time');
+    assert.deepEqual(run({ screenIsOff: true, elapsed: 900000 }), ['clock'], 'screen already off: no second Picture Off');
+    assert.deepEqual(run({ screenIsOff: true, elapsed: 5 * 900000 }), ['clock'], 'however long it stays off');
+    assert.match(source, /if \(screenIsOff\) \{\s*screenIsOff = false;\s*\/\/ Someone is here: the go-dark clock starts again from this key\.\s*openedAt = Date\.now\(\);/);
 });

@@ -2015,7 +2015,9 @@
         // Behind the black veil, neither text updates nor repeated clock resets are visible.
         if (dark) return;
         var until = darkAfter().ms;
-        if (until && now - openedAt >= until) {
+        // While the TV's screen is already off there is nothing to darken. Doing it again would switch
+        // the screen off a second time, which could land right after someone woke it.
+        if (until && !screenIsOff && now - openedAt >= until) {
             goDark();
             return;
         }
@@ -2216,6 +2218,8 @@
                 // Black screen: wake only. Chrome hidden: show writings only.
                 if (screenIsOff) {
                     screenIsOff = false;
+                    // Someone is here: the go-dark clock starts again from this key.
+                    openedAt = Date.now();
                     DevLog.log('Screen saver: key ' + k + ' after the TV screen was off');
                 }
                 if (dark) {
