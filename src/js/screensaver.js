@@ -98,7 +98,6 @@
         ['old-fade', 'Home / saver fade the original way (starts at once, no waiting for the TV to paint)'],
         ['old-photos', 'photo changes the original way (no decode wait, hidden photo kept, plain picture)'],
         ['old-drift', 'picture movement the original way (smooth CSS drift, original speed, plain picture)'],
-        ['narrow-edges', 'portrait: narrow soft edges (3 px instead of 10)'],
         ['hard-edges', 'portrait: hard side edges (the default blends them into the blurred fill)'],
         ['canvas-off', 'never use the canvas (plain picture for all)'],
         ['canvas-2x', 'canvas at twice the resolution (smoother detail, more memory)'],
@@ -106,9 +105,7 @@
         ['canvas-soft', 'canvas, very slightly softened (uses 2x)']
     ];
     var SLOW_DRAW_MS = 400;         // a canvas draw slower than this drops to a lighter mode
-    var NARROW_EDGE_PX = 3;
-    var EDGE_FEATHER_PX = 10;       // portrait canvas: width of the soft left / right edge, in canvas pixels per zoom
-    var canvasFeatherPx = EDGE_FEATHER_PX;
+    var EDGE_FEATHER_PX = 4;       // portrait canvas: width of the soft left / right edge, in canvas pixels per zoom
     var canvasFeather = true;       // a hard edge zooming past whole pixels ticks; a soft one blends with the fill
     var canvasSoft = false;         // a very light blur while drawing, to even out sharp / soft pulsing
     var canvasScale = 1;            // backing-store size relative to CSS pixels; 2 = supersampled
@@ -345,7 +342,7 @@
             g.drawImage(img, 0, 0, cv.width, cv.height);
             if (canvasFeather) {
                 // Fade the left and right edges to transparent so they blend into the blurred fill.
-                var fw = Math.min(cv.width / 4, canvasFeatherPx * factor);
+                var fw = Math.min(cv.width / 4, EDGE_FEATHER_PX * factor);
                 g.filter = 'none';
                 g.globalCompositeOperation = 'destination-out';
                 var lg = g.createLinearGradient(0, 0, fw, 0);
@@ -768,7 +765,6 @@
         canvasScale = plain ? 1 : (on.indexOf('canvas-3x') >= 0 ? 3 : (on.indexOf('canvas-2x') >= 0 || canvasSoft ? 2 : 1));
         canvasMode = !plain;
         canvasFeather = on.indexOf('hard-edges') < 0;
-        canvasFeatherPx = on.indexOf('narrow-edges') >= 0 ? NARROW_EDGE_PX : EDGE_FEATHER_PX;
         on.forEach(function (flag) { root.classList.add('rt-' + flag); });
         if (on.length) DevLog.log('Screen saver render test: ' + on.join(', '));
     }

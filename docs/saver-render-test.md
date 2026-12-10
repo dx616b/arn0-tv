@@ -42,7 +42,6 @@ than 400 ms drops the softening first, then the resolution (3x to 2x to 1x), the
    | photo changes the original way | a photo is shown as soon as it loads (no waiting for the TV to decode it), the hidden photo is kept instead of released, and the plain picture is used instead of the canvas; the way photos changed before this work |
    | picture movement the original way | the smooth CSS drift on the plain picture at the original speed (30% faster than now); overrides the canvas and the whole-pixel switch |
    | never use the canvas | the plain `<img>` for every photo, however big |
-   | portrait: narrow soft edges | the faded side edges of a portrait canvas are 3 px wide instead of 10 (crisper edge, still wider than one pixel step) |
    | portrait: hard side edges | a portrait canvas fades its left and right edges into the blurred fill by default (a hard edge moving past whole pixels ticks); this switches that off |
    | canvas at twice the resolution | the canvas drawn at 2x so fine detail pulses less as the picture moves by fractions of a pixel; about 4x the memory and slower to draw (the log says how long: `Screen saver canvas: … drawn in N ms`) |
    | canvas at three times the resolution | 3x: closest to a still picture, but about 86 MB per layer and slower to draw |
