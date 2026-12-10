@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.14-rc.3 (prerelease; WGT version 0.9.14)
 
 ### Screensaver
 - Open the hold menus faster: holding OK or Back now takes 0.4 s (it was 0.6 s for OK and 0.9 s for Back)
