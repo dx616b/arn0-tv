@@ -61,7 +61,8 @@
                 delay: '5m',            // see Screensaver.DELAYS
                 photoEvery: '75s',      // see Screensaver.PHOTO_EVERY
                 dark: '15m',            // see Screensaver.DARK_AFTER
-                chromeHide: '20s',      // see Screensaver.CHROME_HIDE (caption/music/legend fade; clock stays)
+                chromeHide: '20s',      // see Screensaver.CHROME_HIDE (caption/music/legend fade)
+                clock: 'fade',          // 'fade' (fades a few seconds after the text) | 'keep' (stays until dark)
                 pan: true,              // Ken Burns drift / portrait zoom
                 panSpeed: 'normal',     // 'slow' | 'normal' | 'fast' (amount is auto from image vs stage)
                 blur: true              // letterbox blur fill (portrait contain)
@@ -302,11 +303,18 @@
         return prefs;
     }
 
+    // Read before load()/save() can write anything: true only for a brand-new install.
+    var fresh = (function () {
+        try { return localStorage.getItem(KEY) === null; } catch (e) { return false; }
+    })();
+    var saveListeners = [];
+
     var prefs = load();
 
     function save() {
         try {
             localStorage.setItem(KEY, JSON.stringify(prefs));
+            saveListeners.forEach(function (fn) { fn(); });
             return true;
         } catch (e) {
             DevLog.log('Could not save settings: ' + DevLog.errorText(e));
@@ -335,6 +343,8 @@
 
     window.Prefs = {
         get: function () { return prefs; },
+        isFresh: function () { return fresh; },
+        onSave: function (fn) { saveListeners.push(fn); },
         save: save,
         reset: reset
     };

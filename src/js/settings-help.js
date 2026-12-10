@@ -109,7 +109,9 @@
             title: 'Screen saver',
             body: [
                 'Settings → Background & Screen saver → Screen saver controls when it starts, how often photos change, when the display ' +
-                    'goes dark, and the photo drift and blur fill.',
+                    'goes dark, the clock, and the photo drift and blur fill.',
+                'The clock drifts sideways with the pictures while Drift is On, so it never sits in one place. Clock chooses whether it ' +
+                    'fades out a few seconds after the text or stays until the screen goes dark.',
                 'A quick key press acts immediately: ◀▶ changes the photo, ▲▼ changes the music, OK pauses ' +
                     'or resumes the slideshow and music together, and Back exits.',
                 'Hold OK to open Pictures, Music, and Close. Pictures contains source, rotation, keep, and exclude options; ' +
@@ -174,9 +176,11 @@
     }
 
     function topicEntries() {
-        return TOPICS.map(function (topic, i) {
+        var entries = TOPICS.map(function (topic, i) {
             return { label: topic.title, run: function () { openTopic(i); } };
         });
+        entries.unshift({ label: 'Start guided tour', run: function () { Guide.start(0); } });
+        return entries;
     }
 
     function register() {

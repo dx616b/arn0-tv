@@ -51,7 +51,7 @@ Full Home / recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
 - **Photo shelf** — pin Live stills, temporary “Use now”, hide bundled wallpapers
 - **Weather** — current + week (Open-Meteo); auto-detect or search a city
 - **Music** — **Radio Browser**, **SomaFM**, custom streams, or Navidrome / Subsonic (random / playlist)
-- **Screen saver** — pan / portrait zoom, captions, weather, music; remote legend for source / photo / track
+- **Screen saver** — pan / portrait zoom, captions, weather, music; a clock that drifts with the pictures (fade it or keep it showing); remote legend for source / photo / track
 
 ## Navigate the launcher
 
@@ -62,6 +62,10 @@ Use the TV remote; the on-screen hints show the available actions.
 - **Settings:** **OK/▶** opens a row; **◀/Back** returns.
 - **All apps:** **OK** launches an app; hold **OK** to add it to Home.
 - **Screen saver:** **◀/▶** changes the photo, **▲/▼** changes music, **OK** pauses or resumes, and **Back** exits. Hold **OK** for **Pictures** and **Music** submenus. Directional keys act immediately; holding them no longer opens menus.
+
+### Guided tour
+
+A fresh install starts a short interactive tour: you move around, hold **▲** for Settings, change a setting, rearrange a tile, add an app and a Quick pick, pick music and a background, and preview the screen saver. Each step completes when you actually do it. Hold **Back** for a second at any point to skip a step or end the tour. Replay it from **Settings → How Arn0+ works → Start guided tour**. Steps change real settings, since you make the changes yourself (for example, choosing Quick picks as the lower shelf), and nothing is undone afterwards. When a step starts from Home and you are still somewhere else, the tour first asks you to go back.
 
 ## Configure on the TV
 

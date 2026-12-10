@@ -3052,6 +3052,82 @@ html.preview, html.preview body {
     line-height: 36px;
 }
 
+/* Hold indicator: appears after a short delay so a plain tap never flashes it. Flat, no shadow. */
+.hold-ring {
+    position: absolute;
+    z-index: 37;
+    right: 24px;
+    bottom: 24px;
+    width: 48px;
+    height: 48px;
+    opacity: 0;
+    pointer-events: none;
+}
+.hold-ring.run { opacity: 1; animation: hold-ring-in 0.1s linear 0.12s backwards; }
+.hold-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.hold-ring circle { stroke-width: 5; }
+.hold-ring-track { fill: rgba(12, 14, 20, 0.75); stroke: rgba(255, 255, 255, 0.25); }
+.hold-ring-fill {
+    fill: none;
+    stroke: #fff;
+    stroke-linecap: round;
+    stroke-dasharray: 125.7;
+    stroke-dashoffset: 125.7;
+}
+.hold-ring.run .hold-ring-fill { animation: hold-ring-fill linear forwards; }
+@keyframes hold-ring-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hold-ring-fill { to { stroke-dashoffset: 0; } }
+
+/* Guided tour card: flat, sits above the remote hints and below the toast and busy ring. */
+.guide {
+    position: absolute;
+    z-index: 36;
+    left: 50%;
+    bottom: 76px;
+    width: 980px;
+    margin-left: -490px;
+    box-sizing: border-box;
+    padding: 20px 28px 14px;
+    background: rgba(12, 14, 20, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    color: var(--fg);
+}
+.guide.guide-top { bottom: auto; top: 40px; }
+.guide.guide-done { border-color: rgba(120, 220, 140, 0.8); }
+.guide.guide-done .guide-title::before { content: '\2713  '; }
+.guide.hidden { display: none; }
+.guide-count {
+    font-size: 16px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.6;
+}
+.guide-title {
+    margin: 4px 0 8px;
+    font-size: 30px;
+    font-weight: 600;
+}
+.guide-text {
+    font-size: 22px;
+    line-height: 1.4;
+    opacity: 0.92;
+}
+.guide-keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 26px;
+    margin-top: 14px;
+    font-size: 17px;
+}
+.guide-foot {
+    display: flex;
+    gap: 8px 26px;
+    margin-left: auto;
+    opacity: 0.65;
+}
+
 /*
  * Render probe stage (Lab only). Deliberately breaks the performance rules above: that is the
  * point — these styles exist to measure what breaking them costs on this TV.

@@ -11,6 +11,7 @@
 - Enlarge Home's music controls and text
 
 ### Screensaver and shortcut menus
+- Add a Clock option in Screen saver settings: Fade (default, fades a few seconds after the text) or Keep showing (stays until the screen goes dark); the clock drifts with the pictures while Drift is On
 - Hold OK opens Pictures and Music submenus; directional keys change pictures/music immediately instead of opening hold menus
 - Add an on-demand Navidrome playlist browser using the same paged pop-up list as Add shortcut
 - Use pop-ups for Radio Browser shortcut browsing, fix the search dialog's layering, and expose saved radio favourites for pinning
@@ -18,6 +19,8 @@
 - Keep Home clock/weather behind modal menus without changing their original transparency
 
 ### Home
+- Show a ring that fills while a key is held toward a hold action (hold ▲, hold OK, hold ▶, and the tour's hold Back)
+- Add a first-run guided tour that has new users try each feature for real (Settings, rearranging, All apps, Quick picks, music, background, screen saver); replay it from Settings → How Arn0+ works
 - Hold Up opens Settings; remove the Settings gear and its invisible focus target
 - Refine clock/date, weather, music and resource layout; show CPU percentage, a RAM status dot and free storage beside resource icons
 - Retain the All apps grid and loaded icon elements between visits; invalidate on catalogue, app-version or tile-appearance changes

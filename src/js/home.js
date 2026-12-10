@@ -1000,6 +1000,7 @@
                         return true;
                     }
                     qpHoldFired = false;
+                    if (window.HoldRing) HoldRing.start(HOLD_MS);
                     qpHoldTimer = setTimeout(function () {
                         qpHoldTimer = null;
                         qpHoldFired = true;
@@ -1197,6 +1198,7 @@
                         return true;
                     }
                     cmHoldFired = false;
+                    if (window.HoldRing) HoldRing.start(HOLD_MS);
                     cmHoldTimer = setTimeout(function () {
                         cmHoldTimer = null;
                         cmHoldFired = true;
@@ -1648,6 +1650,7 @@
         if (holdTimer || holdDone) return;
         holdEl = el;
         holdFired = false;
+        if (window.HoldRing) HoldRing.start(HOLD_MS);
         holdTimer = setTimeout(function () {
             holdTimer = null;
             holdFired = true;
@@ -2509,6 +2512,7 @@
         if (holdTimer || holdDone) return;
         holdEl = el;
         holdFired = false;
+        if (window.HoldRing) HoldRing.start(HOLD_MS);
         holdTimer = setTimeout(function () {
             holdTimer = null;
             holdFired = true;
@@ -3148,6 +3152,7 @@
             settingsUpHeld = true;
             settingsUpFired = false;
             settingsUpCancelled = false;
+            if (window.HoldRing) HoldRing.start(HOLD_MS);
             settingsUpTimer = setTimeout(function () {
                 settingsUpTimer = null;
                 if (!settingsHoldAllowed()) { settingsUpCancelled = true; return; }
@@ -3490,6 +3495,7 @@
     window.Home = {
         init: init,
         apps: function () { return state.apps; },
+        isRearranging: function () { return rearrange.active; },
         homeItems: homeItems,
         setHomeItems: setHomeItems,
         inputs: inputs,

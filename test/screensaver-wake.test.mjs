@@ -14,20 +14,20 @@ function functionSource(name) {
 
 test('clock uses its own boundary and speed, sharing only photo direction', () => {
     const ctx = vm.createContext({
-        CLOCK_DRIFT_MAX: 24, CLOCK_DRIFT_PX_PER_SECOND: 2,
+        CLOCK_DRIFT_MAX: 48, CLOCK_DRIFT_PX_PER_SECOND: 2,
         driftOf: layer => layer.drift
     });
     vm.runInContext(functionSource('clockTarget') + '\n' + functionSource('clockTravelMs'), ctx);
     const landscape = { drift: { coverX: 180 }, classList: { contains: () => false } };
-    assert.equal(ctx.clockTarget(landscape, -1, 1, 0), 24);
-    assert.equal(ctx.clockTarget(landscape, 1, -1, 24), -24);
-    assert.equal(ctx.clockTravelMs(-24, 24), 24000);
-    assert.equal(ctx.clockTravelMs(24, 24), 0);
+    assert.equal(ctx.clockTarget(landscape, -1, 1, 0), 48);
+    assert.equal(ctx.clockTarget(landscape, 1, -1, 48), -48);
+    assert.equal(ctx.clockTravelMs(-48, 48), 48000);
+    assert.equal(ctx.clockTravelMs(48, 48), 0);
     landscape.drift.coverX = 10;
-    assert.equal(ctx.clockTarget(landscape, -1, 1, 0), 24);
+    assert.equal(ctx.clockTarget(landscape, -1, 1, 0), 48);
     const portrait = { drift: { containX: 300 }, classList: { contains: () => true } };
-    assert.equal(ctx.clockTarget(portrait, -1, 1, -24), 24);
-    assert.equal(ctx.clockTarget(portrait, 1, -1, 24), -24);
+    assert.equal(ctx.clockTarget(portrait, -1, 1, -48), 48);
+    assert.equal(ctx.clockTarget(portrait, 1, -1, 48), -48);
     portrait.drift.containX = 0;
     assert.equal(ctx.clockTarget(portrait, -1, 1, 12), 12);
 });
@@ -60,7 +60,7 @@ test('clock starts at its own pose even while text is visible', () => {
     };
     const layer = { drift: { coverX: 180 }, classList: { contains: () => false } };
     const ctx = vm.createContext({
-        CLOCK_DRIFT_MAX: 24, CLOCK_DRIFT_PX_PER_SECOND: 2, CLOCK_FADE_MS: 900, clockLeg: null,
+        CLOCK_DRIFT_MAX: 48, CLOCK_DRIFT_PX_PER_SECOND: 2, CLOCK_FADE_MS: 900, clockLeg: null,
         open: true, chromeHidden: false, dark: false,
         layers: [layer], front: 0,
         $: () => clock, panOn: () => true,
@@ -74,11 +74,11 @@ test('clock starts at its own pose even while text is visible', () => {
     ctx.syncClockDrift({ fromU: 0.5, toU: 1, animMs: 22500 });
     assert.deepEqual(writes.filter(([key]) => key === 'transform'), [
         ['transform', 'translate3d(0px,0,0)'],
-        ['transform', 'translate3d(24px,0,0)']
+        ['transform', 'translate3d(48px,0,0)']
     ]);
     assert.equal(ctx.clockLeg.from, 0);
-    assert.equal(ctx.clockLeg.dur, 12000);
-    assert.equal(clock.style.transition, 'transform 12000ms linear, opacity 900ms linear');
+    assert.equal(ctx.clockLeg.dur, 24000);
+    assert.equal(clock.style.transition, 'transform 24000ms linear, opacity 900ms linear');
 });
 
 test('clock fades five seconds after chrome and returns when chrome is shown', () => {
@@ -94,6 +94,7 @@ test('clock fades five seconds after chrome and returns when chrome is shown', (
         open: true, dark: false, chromeHidden: false, lastChromeAt: 0,
         clockFadeTimer: 0,
         clearPeeks: () => {},
+        clockFades: () => true,
         $: () => root,
         setTimeout: (fn, delay) => { timerCallback = fn; timerDelay = delay; return 42; },
         clearTimeout: () => {},
@@ -111,6 +112,43 @@ test('clock fades five seconds after chrome and returns when chrome is shown', (
     assert.equal(ctx.chromeHidden, false);
     assert.equal(classes.has('chrome-off'), false);
     assert.equal(classes.has('clock-off'), false);
+});
+
+test('the real clock drift range and speed match what the tests assume', () => {
+    assert.match(source, /var CLOCK_DRIFT_MAX = 48;/);
+    assert.match(source, /var CLOCK_DRIFT_PX_PER_SECOND = 2;/);
+});
+
+test('with the clock set to Keep showing, hiding the text never schedules a clock fade', () => {
+    const classes = new Set();
+    let scheduled = 0;
+    const root = { classList: {
+        add: name => classes.add(name),
+        remove: (...names) => names.forEach(name => classes.delete(name))
+    } };
+    const ctx = vm.createContext({
+        CLOCK_FADE_DELAY_MS: 5000,
+        open: true, dark: false, chromeHidden: false, lastChromeAt: 0, clockFadeTimer: 0,
+        clearPeeks: () => {},
+        clockFades: () => false,
+        $: () => root,
+        setTimeout: () => { scheduled++; return 1; },
+        clearTimeout: () => {}
+    });
+    vm.runInContext(functionSource('hideChrome'), ctx);
+    ctx.hideChrome();
+    assert.equal(classes.has('chrome-off'), true, 'text still hides');
+    assert.equal(scheduled, 0);
+    assert.equal(classes.has('clock-off'), false);
+});
+
+test('the clock preference defaults to Fade, only Keep disables it, and Settings offers both', () => {
+    const src = source;
+    assert.match(src, /function clockFades\(\) \{ return prefs\(\)\.clock !== 'keep'; \}/);
+    const prefs = fs.readFileSync(new URL('../src/js/prefs.js', import.meta.url), 'utf8');
+    assert.match(prefs, /clock: 'fade'/);
+    const settings = fs.readFileSync(new URL('../src/js/settings-screensaver.js', import.meta.url), 'utf8');
+    assert.match(settings, /key: 'clock', options: \[\['fade', 'Fade'\], \['keep', 'Keep showing'\]\]/);
 });
 
 test('screensaver now-playing uses a finite marquee independent of Home focus', () => {

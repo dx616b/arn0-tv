@@ -146,6 +146,8 @@
     function darkAfter() { return option(DARK_AFTER, prefs().dark, '15m'); }
     function chromeHide() { return option(CHROME_HIDE, prefs().chromeHide, '20s'); }
 
+    function clockFades() { return prefs().clock !== 'keep'; }
+
     // Peek shorter than Hide text when that wait is long; never longer than Hide text.
     function peekMs() {
         var hide = chromeHide().ms;
@@ -326,7 +328,7 @@
     }
 
     // Independent position and speed; only the photo's horizontal direction is shared.
-    var CLOCK_DRIFT_MAX = 24;
+    var CLOCK_DRIFT_MAX = 48;
     var CLOCK_DRIFT_PX_PER_SECOND = 2;
     function clockTarget(layer, fromU, toU, currentX) {
         var d = driftOf(layer);
@@ -939,6 +941,7 @@
         if (enterTimer) return;
         holdKey = key;
         holdFired = false;
+        if (window.HoldRing) HoldRing.start(HOLD_MS);
         enterTimer = setTimeout(function () {
             enterTimer = null;
             holdFired = true;
@@ -1462,6 +1465,8 @@
         clearPeeks();
         var root = $('screensaver');
         if (root) root.classList.add('chrome-off');
+        // Keep: the clock stays until the screen goes dark.
+        if (!clockFades()) return;
         // The clock starts its own opacity transition after the rest of the chrome is gone.
         if (clockFadeTimer) clearTimeout(clockFadeTimer);
         clockFadeTimer = setTimeout(function () {
@@ -1834,6 +1839,7 @@
         open: openSaver,
         close: close,
         isOpen: function () { return open; },
+        isMenuOpen: function () { return menuOpen; },
         advanceAfterExclude: function () {
             if (!open || Prefs.get().wallpaper.mode !== 'live') return false;
             return advancePhoto(true);
