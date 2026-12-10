@@ -693,15 +693,6 @@
                 }
             };
         });
-        actions.push({
-            label: 'Saver render test: reset all',
-            run: function () {
-                prefs().renderTest = [];
-                Prefs.save();
-                DevLog.log('Saver render test: all off');
-                if (window.Home && Home.renderLab) Home.renderLab();
-            }
-        });
         return actions;
     }
 

@@ -56,10 +56,10 @@ test('the canvas is on unless the switch is on, and nothing is logged when no sw
     }
 });
 
-test('the Lab switch toggles, saves and relabels its own row; reset all clears it and rebuilds the list', () => {
+test('the Lab switch toggles, saves and relabels its own row; it is the only row', () => {
     const f = setup([]);
     const actions = [...f.ctx.renderTestActions()];
-    assert.equal(actions.length, 2, 'one switch and a reset');
+    assert.equal(actions.length, 1, 'one switch and nothing else');
     const plain = actions.find(a => /plain picture/.test(a.label));
     assert.match(plain.label, /off$/);
     const row = { textContent: '' };
@@ -71,10 +71,6 @@ test('the Lab switch toggles, saves and relabels its own row; reset all clears i
     plain.run(row);
     assert.deepEqual([...f.ss.renderTest], []);
     assert.match(row.textContent, /off$/);
-    plain.run(row);
-    actions.find(a => /reset all/.test(a.label)).run();
-    assert.deepEqual([...f.ss.renderTest], []);
-    assert.equal(f.labs(), 1);
 });
 
 test('the switch is applied on open, listed in Lab, and stored as a preference', () => {

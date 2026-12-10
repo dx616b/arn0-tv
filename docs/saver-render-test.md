@@ -25,8 +25,7 @@ canvas or a draw takes longer than 400 ms.
 
 Open **Settings → Advanced → Lab** and switch **plain picture instead of the canvas** on (OK toggles
 it; the row shows ON or off). It applies the next time the saver opens, and the saver logs
-`Screen saver render test: canvas-off` so a log says which way it ran. **Saver render test: reset
-all** turns it off again.
+`Screen saver render test: canvas-off` so a log says which way it ran. Press the same row again to turn it off.
 
 Lab also logs every photo (`Screen saver photo: 1920x1080 landscape jpg bing …`) and every canvas
 draw (`Screen saver canvas: 2112x1188 drawn in 3 ms`), which is what to send when a photo shows
