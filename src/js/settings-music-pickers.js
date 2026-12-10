@@ -37,6 +37,60 @@
     var holdFired = false;
     // Long-press already ran — stay set until keyup so release / focus churn cannot fire Next.
     var rightHoldDone = false;
+    var browserRequest = 0;
+    var browserOptions = {};
+    var browserOverlayCurrent = null;
+    var browserOverlayStack = [];
+
+    function browserUsesOverlay() {
+        return !!(browserOptions.overlay && browserOptions.onSelect);
+    }
+
+    function renderBrowserOverlay(keepFocus) {
+        var current = browserOverlayCurrent;
+        if (!current) return;
+        var focused = keepFocus && document.querySelector('#menu-list .focused');
+        var focusId = (focused && focused._item && focused._item.id) || current.focusId;
+        var rows = current.entries.map(function (entry) {
+            if (entry.repaint) entry.repaint();
+            return {
+                id: entry.id,
+                label: entry.label + (entry.warning ? ' ⚠' : ''),
+                value: entry.value || '',
+                kind: entry.kind || (entry.chevron ? '' : 'action'),
+                current: !!(focusId && focusId === entry.id),
+                okLabel: entry.okLabel || (entry.chevron ? 'Open' : (current.mode === 'nav' ? 'Select' : 'Add')),
+                run: entry.run,
+                alt: entry.remove,
+                altLabel: entry.removeLabel
+            };
+        });
+        UI.menu(current.title, rows, { stayOpen: true, onBack: function () {
+            browserRequest++;
+            if (browserOverlayStack.length) {
+                browserOverlayCurrent = browserOverlayStack.pop();
+                renderBrowserOverlay(false);
+            } else {
+                browserOverlayCurrent = null;
+                if (browserOptions.onBack) browserOptions.onBack();
+            }
+        } });
+    }
+
+    // The Settings browser uses the full detail page; Add shortcut uses the same data and
+    // actions in the existing pop-up renderer, matching SomaFM and the other shortcut lists.
+    function openBrowserPick(title, entries, opts) {
+        if (!browserUsesOverlay()) { openMusicPick(title, entries, opts); return; }
+        if (!entries || !entries.length) { UI.toast('No entries available'); return; }
+        opts = opts || {};
+        if (opts.push && browserOverlayCurrent) {
+            var focused = document.querySelector('#menu-list .focused');
+            browserOverlayCurrent.focusId = focused && focused._item && focused._item.id;
+            browserOverlayStack.push(browserOverlayCurrent);
+        } else if (!opts.replace) browserOverlayStack = [];
+        browserOverlayCurrent = { title: title, entries: entries || [], mode: opts.mode || 'nav' };
+        renderBrowserOverlay(false);
+    }
 
     function clearHold() {
         clearTimeout(holdTimer);
@@ -89,10 +143,19 @@
         if (!list) return;
         list.innerHTML = '';
         pick.entries.forEach(function (e) {
+            if (e.repaint) e.repaint();
             var cls = 'setting-row';
             if (e.kind === 'action') cls += ' setting-row-action';
             var li = el('li', cls);
-            li.appendChild(el('span', 'setting-label', e.label));
+            var label = el('span', 'setting-label');
+            label.appendChild(el('span', 'music-pick-name', e.label));
+            if (e.warning) {
+                var warning = el('span', 'radio-warning', '\u26a0\ufe0e');
+                warning.setAttribute('role', 'img');
+                warning.setAttribute('aria-label', 'Last playback attempt failed; select to retry');
+                label.appendChild(warning);
+            }
+            li.appendChild(label);
             if (e.value) li.appendChild(el('span', 'setting-value', e.value));
             if (e.chevron) li.appendChild(el('span', 'setting-chevron', '\u203A'));
             li._item = e;
@@ -106,11 +169,15 @@
         if (opts.push && UI.current() === 'music-pick') {
             var f = document.querySelector('#music-pick .focused');
             var focusId = f && f._item && f._item.id != null ? String(f._item.id) : '';
+            var parentList = $('music-pick-list');
+            var focusIndex = parentList ? Array.prototype.indexOf.call(parentList.querySelectorAll('.setting-row'), f) : 0;
             pick.stack.push({
                 title: pick.title,
                 entries: pick.entries,
                 mode: pick.mode,
-                focusId: focusId
+                focusId: focusId,
+                focusIndex: Math.max(0, focusIndex),
+                scrollTop: parentList ? parentList.scrollTop : 0
             });
         } else if (!opts.replace) {
             pick.stack = [];
@@ -121,13 +188,18 @@
         if (UI.current() === 'music-pick') {
             paintPick();
             UI.refreshHints();
-            UI.refresh();
-            return;
+        } else {
+            UI.show('music-pick');
         }
-        UI.show('music-pick');
+        var list = $('music-pick-list');
+        var first = list && list.querySelector('.setting-row');
+        if (first) UI.focusOn(first);
+        else UI.refresh();
+        if (list) list.scrollTop = 0;
     }
 
     function popOrBack() {
+        browserRequest++;
         clearFocusPlay();
         if (pick.stack.length) {
             var prev = pick.stack.pop();
@@ -136,20 +208,20 @@
             pick.mode = prev.mode;
             paintPick();
             UI.refreshHints();
-            if (prev.focusId) {
-                var match = null;
-                var nodes = $('music-pick-list').querySelectorAll('.setting-row');
+            var list = $('music-pick-list');
+            var nodes = list.querySelectorAll('.setting-row');
+            var match = nodes[prev.focusIndex || 0];
+            if (prev.focusId && (!match || !match._item || String(match._item.id) !== prev.focusId)) {
                 for (var i = 0; i < nodes.length; i++) {
                     if (nodes[i]._item && String(nodes[i]._item.id) === prev.focusId) {
                         match = nodes[i];
                         break;
                     }
                 }
-                if (match) UI.focusOn(match);
-                else UI.refresh();
-            } else {
-                UI.refresh();
             }
+            if (match) UI.focusOn(match);
+            else UI.refresh();
+            list.scrollTop = prev.scrollTop || 0;
             return true;
         }
         return false;
@@ -183,7 +255,8 @@
             keys.push(back);
             return keys;
         }
-        return [['OK / ▶', 'Open'], ['◀', pick.stack.length ? 'Back' : 'Music'], back];
+        return [['OK / ▶', (item && item.okLabel) || 'Open'],
+            ['◀', item && item.remove ? (item.removeLabel || 'Remove') : (pick.stack.length ? 'Back' : 'Music')], back];
     }
 
     function register() {
@@ -194,6 +267,11 @@
             wrap: true,
             onShow: function () {
                 paintPick();
+            },
+            onLeave: function () {
+                browserRequest++;
+                clearFocusPlay();
+                clearHold();
             },
             rows: function () {
                 return UI.children($('music-pick-list')).filter(function (li) {
@@ -247,6 +325,12 @@
             },
             hints: pickHints
         });
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) return;
+            browserRequest++;
+            clearFocusPlay();
+            clearHold();
+        });
         document.addEventListener('keyup', function (e) {
             if (!(UI.isVisible && UI.isVisible('music-pick'))) return;
             if (e.keyCode !== KEY.RIGHT) return;
@@ -262,7 +346,8 @@
         if (window.Music) {
             Music.onUpdate(function () {
                 if (!(UI.isVisible && UI.isVisible('music-pick'))) return;
-                if (pick.mode !== 'play' && pick.mode !== 'playlist') return;
+                if (pick.mode !== 'play' && pick.mode !== 'playlist' &&
+                        !pick.entries.some(function (entry) { return !!entry.repaint; })) return;
                 SettingsCore.withFocusRestore($('music-pick-list'), function () {
                     pick.entries.forEach(function (e) {
                         if (e.repaint) e.repaint();
@@ -280,7 +365,7 @@
         if (!Array.isArray(list)) return [];
         var customIds = Music.customStations().map(function (st) { return st.id; });
         return list.filter(function (x) {
-            if (x.type === 'station') return Music.radioStations().some(function (st) { return st.id === x.id; });
+            if (x.type === 'station') return true; // Retired/unavailable stations remain removable, not silently replaced.
             if (x.type === 'custom') return customIds.indexOf(x.id) >= 0;
             if (x.type === 'playlist') return !!(x && x.id);
             return true;
@@ -308,7 +393,8 @@
 
     function stationEntry(st) {
         if (st.custom) return { type: 'custom', id: st.id, title: st.title, genre: 'Your list' };
-        return { type: 'station', id: st.id, title: st.title, genre: st.genre || '' };
+        return { type: 'station', id: st.id, title: st.title, genre: st.genre || '',
+            urls: st.urls ? st.urls.slice() : undefined };
     }
 
     function somaEntry(c) {
@@ -357,6 +443,8 @@
         function paint() {
             var saved = isFav(entry.type, entry.id);
             row.value = saved ? '★' : '☆';
+            var key = entry.type === 'soma' ? 'somafm:' + entry.id : entry.id;
+            row.warning = !!(opts.unavailable || (Music.radioFailed && Music.radioFailed(key)));
             row.favLabel = saved ? 'Unfavourite' : 'Favourite';
         }
         paint();
@@ -389,17 +477,156 @@
         current: function (c, p) { return p.radioId === 'somafm:' + c.id; }
     };
 
-    var RADIO_RECORD = {
-        name: 'Radio Record',
-        refresh: function () { return window.RadioRecord ? RadioRecord.refresh() : Promise.resolve([]); },
-        groups: function () { return window.RadioRecord && window.Music ? RadioRecord.groupByGenre(Music.radioStations()) : []; },
-        entry: function (st) { return stationEntry(st); },
-        title: function (st) { return st.title; },
-        current: function (st, p) { return p.radioId === st.id; }
-    };
+    function browserLoad(promise, done) {
+        var token = ++browserRequest;
+        var from = UI.current();
+        var menuVersion = from === 'menu' && UI.menuVersion ? UI.menuVersion() : null;
+        function active() {
+            return !document.hidden && token === browserRequest && UI.current() === from &&
+                (menuVersion === null || UI.menuVersion() === menuVersion);
+        }
+        UI.busy(promise).then(function (value) {
+            if (active()) done(value);
+        }).catch(function () {
+            if (active()) UI.toast('Radio Browser unavailable — retry or use Recently browsed');
+        });
+    }
+
+    function browserStationRows(stations) {
+        return stations.map(function (station) {
+            if (browserOptions.onSelect) {
+                var shortcut = { id: station.id, label: station.title, okLabel: 'Add shortcut',
+                    value: station.country + ' · ' + (station.codec || 'Radio'),
+                    run: function () { browserOptions.onSelect(station); } };
+                shortcut.repaint = function () { shortcut.warning = Music.radioFailed(station.id); };
+                shortcut.repaint();
+                return shortcut;
+            }
+            var row = playPickRow(stationEntry(station), station.title, {});
+            row.label += station.country ? (' · ' + station.country) : '';
+            return row;
+        });
+    }
+
+    function browserStations(query, title, offset, replace) {
+        browserLoad(RadioBrowser.search(query, offset), function (page) {
+            if (browserUsesOverlay() && !page.stations.length && !page.hasMore && !page.offset) {
+                UI.toast('No compatible stations found');
+                return;
+            }
+            var rows = browserStationRows(page.stations);
+            if (!rows.length) rows.push({ label: 'No compatible stations on this page', run: function () {} });
+            if (page.hasMore) rows.push({ id: 'more-stations', label: 'Next page…', chevron: true,
+                run: function () { browserStations(query, title, page.offset + RadioBrowser.PAGE_SIZE, true); } });
+            if (page.offset) rows.push({ id: 'previous-stations', label: 'Previous page…', chevron: true,
+                run: function () { browserStations(query, title, Math.max(0, page.offset - RadioBrowser.PAGE_SIZE), true); } });
+            openBrowserPick('Radio Browser · ' + title, rows, { mode: browserOptions.onSelect ? 'nav' : 'play',
+                push: !replace, replace: !!replace });
+        });
+    }
+
+    function repaintBrowserTags() {
+        if (browserUsesOverlay()) { renderBrowserOverlay(true); return; }
+        SettingsCore.withFocusRestore($('music-pick-list'), function () {
+            pick.entries.forEach(function (entry) { if (entry.repaint) entry.repaint(); });
+            paintPick();
+        });
+    }
+
+    function addBrowserTag(done) {
+        SettingsCore.rename('', function (tag) {
+            if (!RadioBrowser.addTag(tag)) {
+                UI.toast('Enter one tag, up to 80 characters, without commas');
+                return;
+            }
+            if (done) done();
+        }, { title: 'Add radio tag', maxLength: 80 });
+    }
+
+    function showBrowserTagStations() {
+        var tags = RadioBrowser.selectedTags();
+        var title = tags.length > 3 ? tags.length + ' selected tags' : 'Tags: ' + tags.join(' + ');
+        browserStations({ tags: tags }, tags.length ? title : 'Any tag', 0, false);
+    }
+
+    function tagActions() {
+        var show = { id: 'show-tag-stations', label: 'Show stations', chevron: true, run: showBrowserTagStations };
+        show.repaint = function () {
+            var tags = RadioBrowser.selectedTags();
+            show.value = tags.length ? tags.length + ' selected · match any' : 'Any tag';
+        };
+        show.repaint();
+        var any = { id: 'any-tag', label: 'Any tag', okLabel: 'Clear tags', run: function () { RadioBrowser.setTags([]); repaintBrowserTags(); } };
+        any.repaint = function () { any.value = RadioBrowser.selectedTags().length ? '' : '✓'; };
+        any.repaint();
+        return [show, any];
+    }
+
+    function browserTagList(push) {
+        var tags = RadioBrowser.PRESET_TAGS.concat(RadioBrowser.customTags(), RadioBrowser.selectedTags()).filter(function (tag, i, all) {
+            return all.indexOf(tag) === i;
+        });
+        var rows = tagActions().concat(tags.map(function (tag) {
+            var row = { id: 'tags:' + tag, label: cap(tag), okLabel: 'Toggle tag', run: function () {
+                RadioBrowser.toggleTag(tag);
+                repaintBrowserTags();
+            } };
+            row.repaint = function () { row.value = RadioBrowser.selectedTags().indexOf(tag) >= 0 ? '✓' : ''; };
+            if (RadioBrowser.customTags().indexOf(tag) >= 0) {
+                row.removeLabel = 'Remove tag';
+                row.remove = function () { RadioBrowser.removeCustomTag(tag); browserTagList(false); };
+            }
+            row.repaint();
+            return row;
+        }));
+        rows.push({ id: 'add-radio-tag', label: '＋ Add tag', okLabel: 'Add tag', run: function () {
+            addBrowserTag(function () { browserTagList(false); });
+        } });
+        openBrowserPick('Radio Browser · Tags', rows, { mode: 'nav', push: !!push, replace: !push });
+    }
+
+    function browserCategories(kind, offset, replace) {
+        browserLoad(RadioBrowser.categories(kind, offset), function (page) {
+            var countries = kind === 'countries';
+            var rows = page.entries.map(function (entry) {
+                var query = countries ? { country: entry.code } : { tag: entry.name };
+                return { id: (countries ? 'countries:' : 'genres:') + (countries ? entry.code : entry.name),
+                    label: cap(entry.name), value: String(entry.count), chevron: true,
+                    run: function () { browserStations(query, entry.name, 0, false); } };
+            });
+            if (page.hasMore) rows.push({ label: 'Next page…', chevron: true,
+                run: function () { browserCategories(kind, page.offset + RadioBrowser.PAGE_SIZE, true); } });
+            if (page.offset) rows.push({ label: 'Previous page…', chevron: true,
+                run: function () { browserCategories(kind, Math.max(0, page.offset - RadioBrowser.PAGE_SIZE), true); } });
+            openBrowserPick('Radio Browser · ' + (countries ? 'Countries' : 'Genres'), rows,
+                { mode: 'nav', push: !replace, replace: !!replace });
+        });
+    }
+
+    function pickRadioBrowser(opts) {
+        browserOptions = opts || {};
+        browserRequest++;
+        browserOverlayCurrent = null;
+        browserOverlayStack = [];
+        openBrowserPick('Radio Browser', [
+            { id: 'browser-popular', label: 'Popular', chevron: true, run: function () { browserStations({}, 'Popular', 0, false); } },
+            { id: 'browser-genres', label: 'Genres', chevron: true, run: function () { browserCategories('tags', 0, false); } },
+            { id: 'browser-countries', label: 'Countries', chevron: true, run: function () { browserCategories('countries', 0, false); } },
+            { id: 'browser-tags', label: 'Tags', chevron: true, run: function () { browserTagList(true); } },
+            { id: 'browser-search', label: 'Search', chevron: true, run: function () {
+                SettingsCore.rename('', function (name) { browserStations({ name: name }, name, 0, false); },
+                    { title: 'Search Radio Browser', maxLength: 80 });
+            } },
+            { id: 'browser-recent', label: 'Recently browsed', chevron: true, run: function () {
+                var rows = browserStationRows(RadioBrowser.current());
+                if (!rows.length) { UI.toast('Browse some stations first'); return; }
+                openBrowserPick('Radio Browser · Recently browsed', rows,
+                    { mode: browserOptions.onSelect ? 'nav' : 'play', push: true });
+            } }
+        ], { mode: 'nav' });
+    }
 
     function pickChannels(source, group) {
-        var p = Prefs.get().music;
         var entries = group.channels.map(function (c) {
             return playPickRow(source.entry(c), source.title(c), {});
         });
@@ -407,14 +634,6 @@
             mode: 'play',
             push: true
         });
-        // Focus the playing / current station when possible.
-        var want = null;
-        group.channels.forEach(function (c) {
-            if (!source.current(c, p)) return;
-            var ent = source.entry(c);
-            want = ent.type === 'custom' ? ent.id : (ent.type + ':' + ent.id);
-        });
-        focusPickId(want);
     }
 
     function focusPickId(want) {
@@ -449,8 +668,6 @@
     }
 
     function pickSomaGenre() { pickGenres(SOMAFM); }
-
-    function pickRadioRecord() { pickGenres(RADIO_RECORD); }
 
     // ---------- Playlists
 
@@ -601,7 +818,9 @@
             };
             return row;
         }
+        var unavailable = f.type === 'station' && !Music.radioStations().some(function (station) { return station.id === f.id; });
         return playPickRow(f, (f.genre ? cap(f.genre) + ' · ' : '') + f.title, {
+            unavailable: unavailable,
             removeLabel: 'Remove favourite',
             remove: function () {
                 toggleFav(f);
@@ -657,7 +876,6 @@
     function pickYourList(opts) {
         opts = opts || {};
         if (!window.Music) return;
-        var p = Prefs.get().music;
         var entries = [];
         Music.customStations().forEach(function (st) {
             entries.push(playPickRow(stationEntry(st), st.title, {
@@ -679,16 +897,13 @@
             mode: 'play',
             replace: !!opts.replace
         });
-        if (p.radioId && String(p.radioId).indexOf('custom:') === 0) {
-            focusPickId(p.radioId);
-        }
     }
 
     window.SettingsMusicPickers = {
         maskSecret: maskSecret,
         pickMusicPlaylist: pickMusicPlaylist,
         addYourListUrl: addYourListUrl,
-        pickRadioRecord: pickRadioRecord,
+        pickRadioBrowser: pickRadioBrowser,
         pickYourList: pickYourList,
         pickFavourites: pickFavourites,
         favs: favs,

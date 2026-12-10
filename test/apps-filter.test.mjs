@@ -41,6 +41,13 @@ test('system reverse-domain ids, hidden apps and noise stay out', () => {
     assert.equal(apps.isConsumer(app('org.example.updater-service', 'Updater Service')), false);
 });
 
+test('app items retain the installed version for icon/grid cache invalidation', () => {
+    const apps = appsApi();
+    const items = apps.allSorted([{ ...app('org.omegatube.app', 'OmegaTube'), version: '2.0', iconPath: '/icons/app.png' }], false);
+    assert.equal(items[0].version, '2.0');
+    assert.equal(items[0].iconPath, '/icons/app.png');
+});
+
 test('Samsung Home is listed under its brand name, and TV Settings only when built-ins are asked for', () => {
     const apps = appsApi();
     const installed = [app('com.samsung.tv.csfs', 'csfs'), app('org.omegatube.app', 'OmegaTube')];

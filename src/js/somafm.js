@@ -11,6 +11,55 @@
     var MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
     var channels = null;
+    var songCache = [];
+    var songPending = Object.create(null);
+    var SONG_TTL_MS = 30000;
+
+    function channelForStation(station) {
+        if (!station) return null;
+        var id = /^somafm:([a-z0-9_-]{1,60})$/i.exec(station.id || '');
+        if (id) return id[1].toLowerCase();
+        var urls = (station.urls || []).concat(station.url || []);
+        for (var i = 0; i < urls.length; i++) {
+            var match = /^https:\/\/ice\d*\.somafm\.com\/([a-z0-9_-]+?)-\d+-(?:mp3|aac)(?:\?.*)?$/i.exec(urls[i]);
+            if (match) return match[1].toLowerCase();
+        }
+        return null;
+    }
+
+    function parseNowPlaying(payload, channel) {
+        if (!payload || payload.id !== channel || !Array.isArray(payload.songs) || !payload.songs.length) return null;
+        var song = payload.songs[0];
+        function text(value) {
+            if (typeof value !== 'string') return '';
+            return value.slice(0, 400).split('').map(function (char) {
+                return char.charCodeAt(0) < 32 ? ' ' : char;
+            }).join('').replace(/\s+/g, ' ').trim().slice(0, 200);
+        }
+        var title = song && text(song.title);
+        if (!title) return null;
+        return { title: title, artist: text(song.artist), album: text(song.album) };
+    }
+
+    // Only the playing channel is requested. No additional stream/player or artwork downloads.
+    function nowPlaying(channel) {
+        if (!/^[a-z0-9_-]{1,60}$/.test(channel || '')) return Promise.resolve(null);
+        var hit = songCache.find(function (entry) { return entry.id === channel && Date.now() - entry.at < SONG_TTL_MS; });
+        if (hit) return Promise.resolve(hit.track);
+        if (songPending[channel]) return songPending[channel];
+        var url = window.__TIZEN_MOCK__ ? '/api/somafm-now-playing?channel=' + encodeURIComponent(channel)
+            : 'https://somafm.com/songs/' + encodeURIComponent(channel) + '.json';
+        songPending[channel] = window.Http.xhrGet(url, null, false, 5000).then(function (payload) {
+            return parseNowPlaying(payload, channel);
+        }, function () { return null; }).then(function (track) {
+            delete songPending[channel];
+            songCache = songCache.filter(function (entry) { return entry.id !== channel; });
+            songCache.push({ id: channel, at: Date.now(), track: track });
+            if (songCache.length > 8) songCache.shift();
+            return track;
+        });
+        return songPending[channel];
+    }
 
     function unwrap(s) {
         return String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/\s+/g, ' ').trim();
@@ -145,6 +194,9 @@
         current: current,
         isStale: isStale,
         refresh: refresh,
-        resolve: resolve
+        resolve: resolve,
+        channelForStation: channelForStation,
+        parseNowPlaying: parseNowPlaying,
+        nowPlaying: nowPlaying
     };
 })();

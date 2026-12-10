@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.9.13-rc.1 (prerelease; WGT version 0.9.13)
+
+### Radio and music
+- Replace Radio Record with Radio Browser: Popular, Genres, Countries, saved multi-select Tags, Search, and Recently browsed
+- Keep SomaFM, custom streams and favourites; retain old Radio Record records without silently mapping them to unrelated stations
+- Detect empty-catalogue mirrors during failover instead of accepting a broken directory as a successful zero-entry result
+- Show a small warning sign after a station-level playback failure; clear it after successful playback or expiry
+- Add SomaFM song/artist information while supported stations are playing, without opening a second audio stream
+- Enlarge Home's music controls and text
+
+### Screensaver and shortcut menus
+- Hold OK opens Pictures and Music submenus; directional keys change pictures/music immediately instead of opening hold menus
+- Add an on-demand Navidrome playlist browser using the same paged pop-up list as Add shortcut
+- Use pop-ups for Radio Browser shortcut browsing, fix the search dialog's layering, and expose saved radio favourites for pinning
+- Keep shortcut pickers open on empty lists, failures and successful adds; guard against late requests reopening menus
+- Keep Home clock/weather behind modal menus without changing their original transparency
+
+### Home
+- Hold Up opens Settings; remove the Settings gear and its invisible focus target
+- Refine clock/date, weather, music and resource layout; show CPU percentage, a RAM status dot and free storage beside resource icons
+- Retain the All apps grid and loaded icon elements between visits; invalidate on catalogue, app-version or tile-appearance changes
+- Include the previously merged independent screensaver clock, finite/fade-paused marquees, hidden-Home work gating and aggregate all-core CPU reading
+
+### Support diagnostics and builds
+- Include platform API inventory and render/environment probes in user-facing WGTs; run them only when selected in Lab
+- Keep state-changing screen-off experiments in a separate development-only module and strip local configuration from releases
+- Mark hyphenated version tags as prereleases without replacing the stable GitHub release; RC package metadata skips the competing rolling main release
+- The S90H Samsung screensaver interruption reported in #67 is still under investigation; this build supplies the missing diagnostics, not a confirmed fix
+
 ## 0.9.12
 
 ### Home

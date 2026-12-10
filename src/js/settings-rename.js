@@ -57,6 +57,7 @@
             hints: [['OK', 'Save'], ['Back', 'Cancel']],
             onShow: function () {
                 setTimeout(function () {
+                    if (UI.current() !== 'rename') return;
                     var input = $('rename-input');
                     input.focus();
                     input.setSelectionRange(input.value.length, input.value.length);

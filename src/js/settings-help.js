@@ -13,7 +13,7 @@
         {
             title: 'Home screen',
             body: [
-                'Home has a top bar for the clock, weather, music controls, and Settings. Below it are the ' +
+                'Home has a top bar for the clock, weather, and music controls. Hold ▲ on Home to open Settings; tap ▲ to navigate. Below are the ' +
                     'Apps row and an optional lower shelf.',
                 'Settings → Home & Appearance → Apps row hides or restores Apps. When hidden, Clock and Weather move down ' +
                     'while the lower shelf stays put. Shelf labels hides the shelf headings without moving either row.',
@@ -36,7 +36,7 @@
                 'Add a shortcut from the + tile on Home, or choose Settings → Home & Appearance → Quick picks → Add ' +
                     'shortcut. Pick a shortcut type, then choose the app, station, playlist, console, or ' +
                     'background action it should open.',
-                'Radio shortcuts can open a built-in station, a SomaFM channel, or one of your custom URLs. ' +
+                'Radio shortcuts can open a Radio Browser station, a SomaFM channel, or one of your custom URLs. ' +
                     '“Your list · all streams” steps through your custom URLs when you press Next.',
                 'Console shortcuts use a console already in Settings → Home & Appearance → Consoles, or let you add one ' +
                     'without leaving the picker.',
@@ -87,9 +87,15 @@
         {
             title: 'Music & Radio',
             body: [
-                'Settings → Music & Radio → Music offers online Radio (Radio Record, SomaFM, or your own stream URLs) or ' +
+                'Settings → Music & Radio → Music offers online Radio (Radio Browser, SomaFM, or your own stream URLs) or ' +
                     'your Navidrome / Subsonic library. Radio needs no server; a library can play random ' +
                     'tracks or a chosen playlist.',
+                'Radio Browser offers Popular, Genres, Countries, Tags, Search, and Recently browsed. Genres browses the full directory without changing saved tag selections. Inside Radio Browser, toggle tags in the list, then Show stations to mix matches from any selected tag. Any tag clears the filter; ＋ Add tag saves your own. Lists load 50 results at a time; ' +
+                    'only compatible HTTPS MP3/AAC streams are listed. Hold ▶ on a station to save a favourite.',
+                'A ⚠ beside a station marks a recent failed playback attempt. Select it to retry; successful playback clears ' +
+                    'the sign. No background stream checks are performed.',
+                'SomaFM can show the current song and artist on Home and the screen saver. Other stations keep their station ' +
+                    'name when song information is unavailable. Old Radio Record entries stay saved but cannot play.',
                 'On the Music page, go to Radio → Your list → Add custom stream URL. Use a ' +
                     'direct audio-stream address, not a web page, YouTube link, or playlist file.',
                 'The Home controls and radio Quick picks use the same Music settings. A Quick pick can start ' +
@@ -105,9 +111,10 @@
                 'Settings → Background & Screen saver → Screen saver controls when it starts, how often photos change, when the display ' +
                     'goes dark, and the photo drift and blur fill.',
                 'A quick key press acts immediately: ◀▶ changes the photo, ▲▼ changes the music, OK pauses ' +
-                    'or resumes music, and Back exits.',
-                'Hold ▶ to choose a photo source. Hold ▲ to choose a music source. Hold OK for the full ' +
-                    'menu, including keeping the current Live photo or turning photo rotation on or off.',
+                    'or resumes the slideshow and music together, and Back exits.',
+                'Hold OK to open Pictures, Music, and Close. Pictures contains source, rotation, keep, and exclude options; ' +
+                    'Music contains source/list choices, an on-demand Navidrome playlist browser, and favourite/unfavourite for the current radio station. ' +
+                    'Playlists use the same paged pop-up list as Add shortcut; Left or Back returns to Music. Holding an arrow no longer opens menus.',
                 'In a menu, use ▲▼ to move, OK or ▶ to select, and ◀ or Back to return. Menus close after ' +
                     'a short idle period.',
                 'After the screen fades to black or its hints fade away, the first key press wakes the text. ' +
@@ -122,7 +129,7 @@
                 'Show clock affects both Home and the screen saver. Home clock size and position affect ' +
                     'Home only. Position moves the clock block left, center, or right; the clock remains ' +
                     'centered inside its selected block.',
-                'Header plate turns the translucent background behind the Home header and Settings gear on ' +
+                'Header plate turns the translucent background behind the Home header on ' +
                     'or off. Tile size, one or two Home rows, focus style, app-name visibility, and Icon ' +
                     'background are also configurable. Compact tiles fit more apps and enable the second row.',
                 'Settings → Home & Appearance → Weather sets a place automatically or by search, and chooses °C or °F. Its ' +
@@ -138,11 +145,14 @@
         {
             title: 'System',
             body: [
-                'Turn on Home & Appearance → Top Home layout → Resource usage to show Total CPU, memory, and storage ' +
-                    'in one line at the top-right of Home. It is off by default. Total CPU covers all cores, with 100% meaning ' +
-                    'the whole TV is busy, not just one core or the launcher.',
+                'Turn on Home & Appearance → Top Home layout → Resource usage to show a compact icon stack at the right of the header ' +
+                    'on Home. CPU is the percentage across all cores; 100% means the whole TV is busy, not just one core or the launcher. ' +
+                    'Memory uses a green, yellow, or red dot for Normal, Warning, or Critical; grey means unavailable. Storage shows free space only.',
                 'Home reads total CPU through the app’s local service and memory/storage through Tizen, without polling Vetro. ' +
                     'N/A appears if total CPU cannot be read; it is not guessed from a single-core reading.',
+                'Advanced → Lab includes platform API inventory and render/environment probes in normal installs. They run only ' +
+                    'when selected; render benchmarks briefly display a test scene. Results appear in the Lab log. Review model/firmware ' +
+                    'details before sharing logs. Experimental power controls are not included in release builds.',
                 'Resource details uses Vetro when reachable and Tizen otherwise. Set Vetro’s custom port there if needed.',
                 'Settings → System → Resource details shows CPU, RAM, swap, ZRAM, storage, network and temperature. ' +
                     'Start live samples every 5 seconds; Stop live pauses. No Vetro polling occurs until started.'

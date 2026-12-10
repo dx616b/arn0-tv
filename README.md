@@ -50,22 +50,22 @@ Full Home / recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
   (Mix Mode Off = one source; On = multi-select roster)
 - **Photo shelf** — pin Live stills, temporary “Use now”, hide bundled wallpapers
 - **Weather** — current + week (Open-Meteo); auto-detect or search a city
-- **Music** — curated online **Radio** (no server), or Navidrome / Subsonic (random / playlist)
+- **Music** — **Radio Browser**, **SomaFM**, custom streams, or Navidrome / Subsonic (random / playlist)
 - **Screen saver** — pan / portrait zoom, captions, weather, music; remote legend for source / photo / track
 
 ## Navigate the launcher
 
 Use the TV remote; the on-screen hints show the available actions.
 
-- **Home:** arrows move focus; **OK** opens the focused tile. From the gear or Music controls, press **▲** to open Settings. Use **All apps** to browse installed apps.
+- **Home:** arrows move focus; **OK** opens the focused tile. Hold **▲** anywhere on Home to open Settings; tap it for normal navigation. Use **All apps** to browse installed apps.
 - **Quick picks:** hold **OK** to pick up a shortcut, use **◀/▶** to move it, then **OK** to place it or **Back** to cancel. Press **▼** to remove it; **▲** opens options for console shortcuts.
 - **Settings:** **OK/▶** opens a row; **◀/Back** returns.
 - **All apps:** **OK** launches an app; hold **OK** to add it to Home.
-- **Screen saver:** **◀/▶** changes the photo, **▲/▼** changes music, **OK** pauses or resumes, and **Back** exits. Hold **OK** for its menu, **▶** for photo sources, or **▲** for music sources.
+- **Screen saver:** **◀/▶** changes the photo, **▲/▼** changes music, **OK** pauses or resumes, and **Back** exits. Hold **OK** for **Pictures** and **Music** submenus. Directional keys act immediately; holding them no longer opens menus.
 
 ## Configure on the TV
 
-Open **Settings** with the gear on Home. It’s one scrollable list; **How Arn0+ works** is the first row.
+Open **Settings** by holding **▲** on Home. It’s one scrollable list; **How Arn0+ works** is the first row.
 
 | Group | Settings |
 | --- | --- |
@@ -77,14 +77,35 @@ Open **Settings** with the gear on Home. It’s one scrollable list; **How Arn0+
 
 Settings open directly from the list. **Top Home layout** reorders Clock and Weather and controls visibility for Clock, Weather, Music, and Resource usage. **Background** holds wallpaper and Live-source options.
 
+### Radio
+
+Music settings offer **Radio Browser** (popular stations, name search, countries, and multi-select genres & tags),
+**SomaFM**, and **Your list** for custom streams. Save favourites or pin stations to Quick picks.
+Radio Browser lists HTTPS MP3/AAC streams in pages of 50; **⚠** marks a recent local playback
+failure and clears after successful playback. Stations remain selectable for retry.
+
+SomaFM channels can show the current song and artist on Home and the screensaver. Other
+stations fall back to their station name when song information is unavailable. See
+[Radio](docs/radio.md) for compatibility, caching, and migration details.
+
 ### Quick picks and consoles
 
 Set **Lower shelf** to **Quick picks** in Settings, then choose **Quick picks → Add shortcut**. Pin apps, consoles, music, wallpaper, or system shortcuts. The shelf holds up to 23 entries. Hold **OK** to move one, press **▼** to remove it, or **▲** for console options.
+
+The shortcut picker stays open when a category is empty or fails to load, and after adding a shortcut, so you can continue choosing. **◀** returns to the parent menu; **Back** closes the picker. Empty USB lists show a message without dropping you back to Home.
 
 Manage consoles at **Settings → Home & Appearance → Consoles**; **OK** opens options and holding **OK** reorders. Guide: **Settings → How Arn0+ works**.
 
 Optional build-time seed: copy `src/js/config.local.example.js` → `src/js/config.local.js`
 (not committed). Most users can ignore this and use Settings on the TV.
+
+### Support diagnostics
+
+**Settings → Advanced → Lab** includes the API/platform inventory, rendering environment/CSS
+checks, and on-demand render benchmarks in normal release WGTs. Nothing runs automatically;
+benchmarks briefly draw a test scene and write their results to the Lab log. Run only the check
+requested for troubleshooting. Logs can include TV model, firmware, and browser details—review
+before sharing. The experimental screen-off action remains available only in preview/local builds.
 
 ## Develop
 
@@ -105,7 +126,9 @@ npm run check          # lint + unit tests (same as CI)
 `npm run devlog` on **Windows** (firewall allow Node on :8099). Override with
 `DEV_LOG_HOST` if needed. Arrow keys + Enter; Esc = Back.
 
-Every push to `main` rebuilds a rolling prerelease; tag `v*` publishes a versioned `.wgt`.
+Every push to `main` builds a WGT. Normal versions also update the rolling prerelease;
+RC versions wait for an explicit tag. Tags such as `v0.9.13-rc.1` publish an opt-in prerelease
+without replacing stable; normal `v*` tags publish stable versioned WGTs.
 
 ## Thanks
 

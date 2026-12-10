@@ -81,7 +81,10 @@
                 playing: false,
                 volume: musicSeed.volume || 'med',          // Music.VOLUMES key: low | med | high
                 source: musicSeed.source || 'random',       // 'radio' | 'random' | 'playlist'
-                radioId: musicSeed.radioId || 'rrdeep', // Music.STATIONS id, 'custom:<id>' (Your list) or 'somafm:<id>'
+                radioId: musicSeed.radioId || '', // 'rb:<uuid>', 'custom:<id>' or 'somafm:<id>'
+                browserSelected: null, // Last directory station with a validated stream snapshot
+                radioTags: [],        // Radio Browser: mix stations matching any selected tag
+                radioCustomTags: [],  // Saved custom tags shown only inside Radio Browser
                 radioCustomUrl: musicSeed.radioCustomUrl || '',
                 // Last ice host that played (e.g. https://ice2.somafm.com/) — tried first next time.
                 radioGoodHost: musicSeed.radioGoodHost || '',
