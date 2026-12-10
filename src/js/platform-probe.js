@@ -16,6 +16,9 @@
  * change that. The screen saver fades to black instead, and the TV's own Eco Solution ▸ Auto
  * Power Off is the real power-off.
  *
+ * Caveat: before 0.9.14 index.html did not load Samsung's webapis.js, so every "no webapis.*"
+ * finding above may only mean the script was not loaded. Re-run it on a build that loads it.
+ *
  * The same run shows what a missing privilege actually looks like, for contrast: `productinfo`
  * does exist and every one of its methods threw SecurityError. An absent API gives you nothing
  * to be refused by.

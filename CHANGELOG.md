@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Screensaver
+- Add **Keep TV screen saver away** (Settings → Screen saver, off by default) for Samsung OLED TVs whose own burn-in saver interrupts this one after about two minutes (#67). While this saver shows pictures it asks the TV to hold its saver off and plays a hidden, silent black clip; both stop when the saver closes, the app is hidden or the screen goes black. Each answer from the TV is written to the Lab log. See docs/oled-screensaver.md
+- Load Samsung's `webapis.js`, which the app never did, so Samsung's `webapis.*` APIs are available at all (no new privilege)
+
+### Live wallpaper
+- Log "no unseen photos left" instead of "skip bing: empty bing" and "plan fill stopped: all sources failed" when a source has shown everything it has (Bing only serves about 8 days). Nothing was broken: photos keep showing; "all sources failed" now means a real failure happened
+
 ## 0.9.14-rc.1 (prerelease; WGT version 0.9.14)
 
 ### Guided tour and Home
