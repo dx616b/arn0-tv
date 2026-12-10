@@ -17,7 +17,7 @@
         dark: 'Fades to black to rest the panel.',
         chromeHide: 'Hides caption, music and hints. A key brings the text back.',
         clock: 'Fade: fades out after the text. Keep showing: stays until the screen goes dark.',
-        screenOff: 'Needs Vetro. When the screen goes black, Vetro turns the panel off (Picture Off). Any remote key wakes it. Set it up and test it under Settings → System → Vetro.',
+        screenOff: 'Needs Vetro. When the screen goes black, Vetro turns the panel off (Picture Off). To turn it on again, press any button on the remote. Set it up and test it under Settings → System → Vetro.',
         keepAwake: 'For OLED TVs whose own saver interrupts this one. Active only while this saver shows pictures.',
         pan: 'Slow move across the photo so stills do not burn in. The clock drifts too.',
         panSpeed: 'How fast each drift pass runs.',

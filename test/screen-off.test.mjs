@@ -47,7 +47,7 @@ test('it only does anything when the setting is on', async () => {
     assert.equal(on.requests.length, 1);
     assert.equal(on.requests[0].method, 'POST');
     assert.equal(on.requests[0].url, 'http://127.0.0.1:8123/screen-off');
-    assert.deepEqual([...on.logs], ['Screen off via Vetro: ok, the rule ran']);
+    assert.deepEqual([...on.logs], ['Screen off via Vetro: ok, the rule ran; press any remote button to turn the screen on']);
 });
 
 test('the configured Vetro port is passed on', async () => {
@@ -195,10 +195,10 @@ test('the Vetro page shows the port and both tests, and each test reports in wor
     assert.deepEqual([...f.calls], ['check', 'check'], 'nothing sent before the confirmation');
     let menu = f.menus[f.menus.length - 1];
     assert.equal(menu.title, 'Turn the screen off?');
-    assert.match(menu.opts.detail, /stays off until you press a remote key/);
+    assert.match(menu.opts.detail, /To turn it on again, press any button on the remote/);
     assert.equal(menu.items[1].label, 'Cancel');
     menu.items[0].run();
-    assert.equal(f.status.textContent, 'Screen off: Vetro ran the rule');
+    assert.equal(f.status.textContent, 'Screen is off. Press any button on the remote to turn it on.');
     f.ctx.__off = 'no-rule';
     f.ctx.SettingsVetro.activate({ kind: 'screenoff' });
     f.menus[f.menus.length - 1].items[0].run();

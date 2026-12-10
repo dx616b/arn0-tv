@@ -18,7 +18,7 @@ runs exactly it, and a Remapper rule can be started with an **HTTP trigger**.
 2. In Arn0+, open **Settings → System → Vetro**. Leave the port on **Auto**, or set the port Vetro
    uses if it is not 9005, 8099 or 9000 (Resource details uses the same port). Press **Test
    connection**: it says where Vetro was found and whether its root agent is connected.
-3. Press **Test screen off** and confirm. The screen goes off and stays off until you press a remote key. If it says Vetro has no
+3. Press **Test screen off** and confirm. The screen goes off. **To turn it on again, press any button on the remote** (OK, an arrow or Back all work); nothing else is needed. If it says Vetro has no
    rule for it, create the rule from step 1.
 4. **Settings → Screen saver → Turn the screen off when it goes black (needs Vetro)** → **On**.
 
@@ -39,6 +39,13 @@ Every answer is written to the Lab log as `Screen off via Vetro: …`:
 | `Vetro did not answer in time` | Vetro's root agent is not answering (the request gives up after 5 s). Restarting Vetro and its root agent clears it |
 | `could not reach Vetro` / `Vetro was not found` | Vetro is not running, or on another port (set it under Settings → System → Vetro) |
 | `the Arn0+ background service is not running` | the packaged service did not start |
+
+## Turning the screen on again
+
+The app never turns the screen back on by itself, because that needs root as well. The TV does it: press
+**any button on the remote**. That is the same as Picture Off from a remote key. The press wakes the
+panel; whether it also wakes the saver or is used up by the TV depends on the TV, so a second press
+may be needed to bring the saver off the black screen.
 
 ## Limits
 

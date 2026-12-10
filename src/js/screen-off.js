@@ -127,7 +127,7 @@
         starting.then(function () {
             send(function (reason) {
                 busy = false;
-                DevLog.log('Screen off via Vetro: ' + (reason ? describe(reason) : 'ok, the rule ran'));
+                DevLog.log('Screen off via Vetro: ' + (reason ? describe(reason) : 'ok, the rule ran; press any remote button to turn the screen on'));
                 if (callback) callback(reason);
             });
         });
