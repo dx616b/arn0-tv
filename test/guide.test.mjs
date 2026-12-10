@@ -40,7 +40,7 @@ function setup({ stored = null } = {}) {
         UI: {
             KEY: { ENTER: 13 }, $: id => (id === 'stage' ? stage : card), el: fakeEl, toast: m => toasts.push(m),
             current: () => state.view, show: name => { state.view = name; },
-            menu: (title, options) => { state.menu = { title, options }; state.view = 'menu'; }
+            menu: (title, options, opts) => { state.menu = { title, options, opts }; state.view = 'menu'; }
         },
         Prefs: { get: () => prefs },
         Home: {
@@ -88,18 +88,48 @@ test('every step has a way to finish and ids are unique', () => {
     for (const s of Guide.steps) assert.ok(s.info || s.watch || s.done, s.id);
 });
 
-test('starts once for everyone, and resumes or stays off from saved progress', () => {
-    const first = setup();
-    first.Guide.maybeStart();
-    assert.equal(first.Guide.isActive(), true, 'no saved state: new and existing users alike');
-    assert.match(stepText(first), /Welcome to Arn0\+/);
+test('first launch asks instead of starting; yes starts the tour', () => {
+    const f = setup();
+    f.Guide.maybeStart();
+    assert.equal(f.Guide.isActive(), false, 'nothing changes before an answer');
+    assert.equal(f.state.menu.title, 'Take a quick tour?');
+    assert.deepEqual([...f.state.menu.options.map(o => o.label)], ['Start the tour', 'No thanks']);
+    assert.equal(f.store['arn0.guide.v1'], undefined, 'no state saved until answered');
+    f.state.view = 'home';
+    f.state.menu.options[0].run();
+    assert.equal(f.Guide.isActive(), true);
+    assert.match(stepText(f), /Welcome to Arn0\+/);
+});
+
+test('No thanks and Back both decline for good, with a pointer to the replay', () => {
+    for (const decline of [m => m.options[1].run(), m => m.opts.onCancel()]) {
+        const f = setup();
+        f.Guide.maybeStart();
+        decline(f.state.menu);
+        assert.equal(f.Guide.isActive(), false);
+        assert.deepEqual(JSON.parse(f.store['arn0.guide.v1']), { done: true });
+        assert.match(f.toasts[0], /How Arn0\+ works/);
+        const later = setup({ stored: JSON.parse(f.store['arn0.guide.v1']) });
+        later.Guide.maybeStart();
+        assert.equal(later.state.menu, undefined, 'never asked again');
+    }
+});
+
+test('the offer waits for Home, and finished or in-progress tours are not offered again', () => {
+    const away = setup();
+    away.state.view = 'settings';
+    away.Guide.maybeStart();
+    assert.equal(away.state.menu, undefined);
+    assert.equal(away.store['arn0.guide.v1'], undefined, 'asked again next launch');
 
     const done = setup({ stored: { done: true } });
     done.Guide.maybeStart();
-    assert.equal(done.Guide.isActive(), false, 'never shown again once finished or ended');
+    assert.equal(done.state.menu, undefined);
+    assert.equal(done.Guide.isActive(), false);
 
     const resume = setup({ stored: { step: 3 } });
     resume.Guide.maybeStart();
+    assert.equal(resume.state.menu, undefined, 'already said yes: no second question');
     assert.equal(resume.Guide.isActive(), true);
     assert.match(stepText(resume), /Step 4 of/);
 });

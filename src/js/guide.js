@@ -3,8 +3,8 @@
  * A step finishes when the matching thing really happens (a view opens, a tile is placed, a
  * pref changes), checked from key events and a slow poll, so no other module needs hooks.
  *
- * Shown once to everyone, on the first launch after it is installed or updated. Progress is
- * kept in its own key so an interrupted tour resumes. Replay from Settings → How Arn0+ works.
+ * Offered once to everyone, on the first launch after it is installed or updated; it begins
+ * only after a yes. Progress is kept in its own key so an interrupted tour resumes. Replay from Settings → How Arn0+ works.
  * Hold Back for skip / end options.
  */
 (function () {
@@ -465,11 +465,29 @@
         pollTimer = setInterval(check, POLL_MS);
     }
 
+    function decline() {
+        persist({ done: true });
+        UI.toast('You can start the tour any time from Settings → How Arn0+ works.');
+    }
+
+    // Nobody's setup is changed without asking: the tour begins only after a yes. Back counts as no.
+    function offer() {
+        if (view() !== 'home' || (window.Home && Home.tvMode && Home.tvMode())) return;
+        UI.menu('Take a quick tour?', [
+            { label: 'Start the tour', kind: 'action', current: true, run: function () { start(0); } },
+            { label: 'No thanks', kind: 'action', run: decline }
+        ], {
+            detail: 'A short walk through the launcher where you try each feature. ' +
+                'Hold Back at any time to skip or end it.',
+            onCancel: decline
+        });
+    }
+
     function maybeStart() {
         var saved = read();
         if (saved && saved.done) return;
         if (saved && typeof saved.step === 'number') { start(saved.step); return; }
-        start(0);
+        offer();
     }
 
     function init() {

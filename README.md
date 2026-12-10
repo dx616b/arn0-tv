@@ -65,7 +65,7 @@ Use the TV remote; the on-screen hints show the available actions.
 
 ### Guided tour
 
-The first launch after installing or updating shows a short interactive tour once: you move around, hold **▲** for Settings, change a setting, rearrange a tile, add an app and a Quick pick, pick music and a background, and preview the screen saver. Each step completes when you actually do it. Hold **Back** for a second at any point to skip a step or end the tour. Replay it from **Settings → How Arn0+ works → Start guided tour**. Steps change real settings, since you make the changes yourself (for example, choosing Quick picks as the lower shelf), and nothing is undone afterwards. When a step starts from Home and you are still somewhere else, the tour first asks you to go back.
+The first launch after installing or updating asks "Take a quick tour?" once. If you say yes, a short interactive tour follows: you move around, hold **▲** for Settings, change a setting, rearrange a tile, add an app and a Quick pick, pick music and a background, and preview the screen saver. Each step completes when you actually do it. Hold **Back** for a second at any point to skip a step or end the tour. Replay it from **Settings → How Arn0+ works → Start guided tour**. Steps change real settings, since you make the changes yourself (for example, choosing Quick picks as the lower shelf), and nothing is undone afterwards. When a step starts from Home and you are still somewhere else, the tour first asks you to go back.
 
 ## Configure on the TV
 

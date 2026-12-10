@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Guided tour and Home
-- Add a guided tour, shown once on first launch to new and existing users alike: users try each feature for real (Settings, rearranging, All apps, Quick picks, the top row, music, background, screen saver). Each step finishes on a real action, asks you to go back to Home when the next step starts there, and the card moves away from the highlighted tile
+- Add a guided tour, offered once on first launch to new and existing users alike (nothing starts or changes until they say yes): users try each feature for real (Settings, rearranging, All apps, Quick picks, the top row, music, background, screen saver). Each step finishes on a real action, asks you to go back to Home when the next step starts there, and the card moves away from the highlighted tile
 - Hold Back during the tour for skip / end options, so it needs only the arrows, OK and Back; replay it from Settings → How Arn0+ works
 - Show a small ring in the bottom-right corner that fills while a key is held toward a hold action (hold ▲, hold OK, hold ▶, and the tour's hold Back)
 
