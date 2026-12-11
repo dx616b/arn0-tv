@@ -59,8 +59,11 @@ decoder.
 
 ## Risks
 
-- **Unverified on this app.** It rests on Samsung's own wording and on two other apps' reports.
-  Nobody has run it on an S90H yet, which is why it is opt-in.
+- **Confirmed on one setup, not across OLED models.** The reporter for [#67](https://github.com/dx616b/arn0-tv/issues/67)
+  confirmed on a 2026 Samsung S90H using Arn0+ 0.9.14 RC2: with Arn0+'s saver set to a custom
+  one-minute start and 75-second photo changes, Samsung's saver did not take over during an
+  approximately 11-minute test. The Lab log showed the TV saver-off call and the clip playing.
+  Other models and firmware are still unverified, so the option remains off by default.
 - **It works around a burn-in protection on purpose,** hence off by default. It also keeps the TV's
   own saver away on Home and other screens while Arn0+ is open.
 - **Music.** The clip is a second media element next to the radio `<audio>`. Starting it while a radio
@@ -72,10 +75,9 @@ decoder.
 - **Store review.** A Samsung certification reviewer might see this as circumventing a platform
   protection. It does not matter for Apps2Samsung sideloading; reconsider before any store listing.
 
-## Not done: the companion service and Vetro
+## Separate Vetro feature
 
-The Node service (`src/service/`) is headless and not root, so it cannot play a clip. Vetro (root)
-can reset the TV's idle timer for keys it swallows, but exposes no endpoint for it; its
-`POST /control` only sends a key (which this app would also receive) and `POST /exec` runs root
-commands, which an unrelated launcher should not call. A Vetro-assisted keep-awake is left as a
-later experiment if the clip does not work on an OLED.
+The OLED keep-away workaround above does **not** need Vetro or root: it uses Samsung's app API and
+a hidden video. The separate **Turn the screen off when it goes black** option does require Vetro's
+root agent and the Arn0+ Shard; that Shard runs Samsung Picture Off only when explicitly enabled.
+See [the Vetro screen-off setup](screen-off.md).
