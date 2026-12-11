@@ -176,6 +176,43 @@ test('a solo Screen Saver provider survives sync even when it is off in the Mix 
     assert.equal(reopened.LiveWallpaper.provider(), 'wallhaven', 'startup sync must not reset the saved solo provider');
 });
 
+test('solo providers that need setup stay selected so their settings can be configured', function () {
+    ['unsplash', 'immich'].forEach(function (provider) {
+        var ctx = createLauncherSandbox({
+            prefs: {
+                wallpaper: {
+                    mode: 'live',
+                    liveProvider: 'bing',
+                    mixEnabled: {
+                        bing: true, nasa: true, wikimedia: true, wallhaven: false,
+                        unsplash: true, immich: true, photos: false
+                    },
+                    livePool: 'small', interval: '15m', random: true
+                }
+            }
+        });
+        assert.equal(ctx.LiveWallpaper.setSoloProvider(provider), provider);
+        assert.equal(ctx.LiveWallpaper.needsSetup(), true, 'the selected provider needs its own credentials');
+        assert.equal(ctx.LiveWallpaper.syncLiveProvider(), false, 'sync must not replace it with an enabled fallback');
+        assert.equal(ctx.LiveWallpaper.provider(), provider);
+
+        var reopened = createLauncherSandbox({
+            prefs: {
+                wallpaper: {
+                    mode: 'live', liveProvider: provider,
+                    mixEnabled: {
+                        bing: true, nasa: true, wikimedia: true, wallhaven: false,
+                        unsplash: true, immich: true, photos: false
+                    },
+                    livePool: 'small', interval: '15m', random: true
+                }
+            }
+        });
+        assert.equal(reopened.LiveWallpaper.provider(), provider, 'startup must preserve the choice to configure');
+        assert.equal(reopened.LiveWallpaper.needsSetup(), true);
+    });
+});
+
 test('sync does not force Mix from chip count when Mix is Off', function () {
     var ctx = createLauncherSandbox({
         prefs: {
