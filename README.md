@@ -51,7 +51,7 @@ Full Home / recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
 - **Photo shelf** — pin Live stills, temporary “Use now”, hide bundled wallpapers
 - **Weather** — current + week (Open-Meteo); auto-detect or search a city
 - **Music** — **Radio Browser**, **SomaFM**, custom streams, or Navidrome / Subsonic (random / playlist)
-- **Screen saver** — pan / portrait zoom, captions, weather, music; a clock that drifts with the pictures (fade it or keep it showing); remote legend for source / photo / track; an opt-in setting to keep Samsung's OLED screen saver away ([details](docs/oled-screensaver.md))
+- **Screen saver** — pan / portrait zoom, captions, weather, music, and a drifting clock; browse radio stations from its Music menu. The opt-in **Keep TV screen saver away** OLED workaround was confirmed on one Samsung S90H ([details](docs/oled-screensaver.md)); optional Vetro/root integrations are in development and are not exposed in 0.9.14
 
 ## Navigate the launcher
 
@@ -80,6 +80,8 @@ Open **Settings** by holding **▲** on Home. It’s one scrollable list; **How 
 | **Advanced** | Refresh app list, Lab, reset settings |
 
 Settings open directly from the list. **Top Home layout** reorders Clock and Weather and controls visibility for Clock, Weather, Music, and Resource usage. **Background** holds wallpaper and Live-source options.
+
+Vetro is optional for remapping the TV's Home button. Arn0+ and the OLED workaround do not need Vetro or root. Optional features using Vetro's root agent are being developed, but are not exposed in 0.9.14.
 
 ### Radio
 
