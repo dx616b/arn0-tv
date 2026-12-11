@@ -26,7 +26,7 @@ function setup(status = 'NORMAL', available = 2 * GB, capacity = 4 * GB) {
         el(tag, cls, text = '') { const value = node(); value.className = cls; value.textContent = text; return value; },
         SystemInfo: { pct: value => Math.round(value * 100) + '%', bytes: value => value / GB + ' GB' }
     });
-    for (const name of ['sysLevelClass', 'setSysItem', 'renderSystemStats']) vm.runInContext(functionSource(name), ctx);
+    for (const name of ['sysLevelClass', 'storageFreeLabel', 'setSysItem', 'renderSystemStats']) vm.runInContext(functionSource(name), ctx);
     ctx.renderSystemStats({ cpu: { ok: true, value: { load: 0.25 } },
         memory: { ok: true, value: { status } },
         storage: { ok: true, value: { units: [{ capacity, availableCapacity: available }] } } });
@@ -41,6 +41,12 @@ test('Home resources show icons with CPU percent and free storage, without visib
     assert.equal(nodes['home-sys-storage'].attrs['aria-label'], 'Storage free: 2 GB');
     assert.equal(nodes['home-sys-cpu'].children[0].attrs['aria-hidden'], 'true');
     assert.match(nodes['home-sys-cpu'].children[0].innerHTML, /<svg/);
+});
+
+test('Home free storage always uses GB, including less than one GB', () => {
+    assert.equal(setup('NORMAL', 400 * 1024 ** 2).nodes['home-sys-storage'].textContent, '0.4 GB');
+    assert.equal(setup('NORMAL', 3.7 * GB).nodes['home-sys-storage'].textContent, '3.7 GB');
+    assert.equal(setup('NORMAL', 16.2 * GB, 32 * GB).nodes['home-sys-storage'].textContent, '16 GB');
 });
 
 test('resource rows use a simple icon/value table without forced number or unit columns', () => {

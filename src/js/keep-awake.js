@@ -9,8 +9,8 @@
  * full-screen video. So both are used together, and every answer from the TV is logged so a Lab
  * log shows which part worked. See docs/oled-screensaver.md.
  *
- * Only while Arn0's saver runs: Home and every other screen keep the TV's burn-in protection,
- * and the black screen after "Go dark after" releases it so the TV can rest.
+ * It runs whenever the option is on and Arn0+ is in front, including Home, so the TV's own saver
+ * cannot interrupt before ours starts, and the clip never starts or stops while music plays.
  */
 (function () {
     'use strict';
@@ -21,7 +21,6 @@
 
     var log = DevLog.log;
     var active = false;
-    var resumeWhenVisible = false;
     var video = null;
 
     function enabled() {
@@ -92,6 +91,8 @@
         if (played && typeof played.then === 'function') {
             played.then(function () {
                 log('Keep awake: clip playing');
+                // Starting a second media element makes the TV drop a playing radio stream.
+                if (window.Music && Music.restartStream) Music.restartStream('keep-awake clip started');
             }, function (e) {
                 log('Keep awake: clip would not play: ' + codeOf(e));
             });
@@ -106,40 +107,39 @@
         try { video.load(); } catch (e) { /* nothing to unload */ }
     }
 
-    function start() {
-        if (active || !enabled() || document.hidden) return;
-        active = true;
-        log('Keep awake: on while the screen saver runs');
-        setTvSaver(true);
-        startClip();
-    }
-
-    function stop() {
-        if (!active) return;
-        active = false;
-        stopClip();
-        setTvSaver(false);
-        log('Keep awake: off');
-    }
-
-    document.addEventListener('visibilitychange', function () {
-        if (document.hidden) {
-            if (active) {
-                resumeWhenVisible = true;
-                stop();
-            }
-            return;
+    // The clip runs for as long as the option is on and the app is in front, on Home and in the saver
+    // alike. Starting it when the saver opens made the TV drop a playing radio stream for a moment, and
+    // it also let the TV's own saver interrupt Home before ours had started.
+    function sync() {
+        var wanted = enabled() && !document.hidden;
+        if (wanted === active) return;
+        active = wanted;
+        if (active) {
+            log('Keep awake: on while Arn0+ is open');
+            setTvSaver(true);
+            startClip();
+        } else {
+            stopClip();
+            setTvSaver(false);
+            log('Keep awake: off');
         }
-        if (resumeWhenVisible) {
-            resumeWhenVisible = false;
-            if (window.Screensaver && Screensaver.isOpen()) start();
+    }
+
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pagehide', function () {
+        if (active) {
+            active = false;
+            stopClip();
+            setTvSaver(false);
         }
     });
-    window.addEventListener('pagehide', stop);
+    window.addEventListener('load', sync);
 
     window.KeepAwake = {
-        start: start,
-        stop: stop,
+        sync: sync,
+        // The saver used to start and stop the clip; it now just keeps it in step with the option.
+        start: sync,
+        stop: sync,
         isActive: function () { return active; }
     };
 })();

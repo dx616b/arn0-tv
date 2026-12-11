@@ -108,14 +108,12 @@ test('the Lab row tests it without waiting for the saver', async () => {
     assert.equal(f.requests.length, 1, 'works even when the setting is off, because the user asked for the test');
 });
 
-test('it is wired in: script order, preference, setting row, saver hook and Lab row', () => {
+test('it is wired in: script order, preference, saver hook and Lab row; the setting is hidden pre-catalog', () => {
     const scripts = [...read('src/index.html').matchAll(/<script src="(js\/[^"]+)"/g)].map(m => m[1]);
     assert.ok(scripts.indexOf('js/screen-off.js') > scripts.indexOf('js/devlog.js'));
     assert.ok(scripts.indexOf('js/screen-off.js') < scripts.indexOf('js/screensaver.js'));
     assert.match(read('src/js/prefs.js'), /screenOff: false/);
-    assert.match(read('src/js/settings-screensaver.js'),
-        /title: 'Turn the screen off when it goes black \(needs Vetro\)', key: 'screenOff', options: \[\[false, 'Off'\], \[true, 'On'\]\]/);
-    assert.match(read('src/js/settings-screensaver.js'), /screenOff: 'Needs Vetro\./);
+    assert.doesNotMatch(read('src/js/settings-screensaver.js'), /Turn the screen off when it goes black|screenOff: 'Needs Vetro/);
     assert.match(read('src/js/screensaver.js'), /DevLog\.log\('Screen saver dark after ' \+ darkAfter\(\)\.label\);[\s\S]*?if \(window\.ScreenOff\) \{\s*ScreenOff\.onDark\(function \(reason\) \{/);
     assert.match(read('src/js/home.js'), /if \(window\.ScreenOff\) actions = actions\.concat\(ScreenOff\.actions\(\)\);/);
 });
@@ -181,7 +179,8 @@ function vetroPage({ port = 0 } = {}) {
 test('the Vetro page shows the port and both tests, and each test reports in words', () => {
     const f = vetroPage();
     f.ctx.SettingsVetro.render();
-    const chips = f.body.children.flatMap(block => block.children.flatMap(c => (c.children || [c])));
+    const chips = f.body.children.filter(block => block.children).flatMap(block => block.children.flatMap(c => (c.children || [c])));
+    assert.equal(f.body.children[0].note, 'Needs the Arn0+ Shard in Vetro.', 'the requirement is the first line of the page');
     const kinds = chips.filter(c => c.item).map(c => c.item.kind);
     assert.deepEqual(kinds, ['port', 'check', 'screenoff']);
     assert.equal(f.ctx.SettingsVetro.summary(), 'Auto');
@@ -227,11 +226,15 @@ test('the port is saved in the shared preference, Auto clears it, and a bad port
     assert.equal(f.prefs.appearance.vetroPort, 9100);
 });
 
-test('the page is reachable from System, Resource details no longer has a port row, and it is registered', () => {
+test('Vetro pages remain registered but Resource details and Vetro links are hidden from System', () => {
     assert.match(read('src/index.html'), /<section id="vetro-settings"[\s\S]*?id="vetro-body"/);
     assert.match(read('src/index.html'), /<script src="js\/settings-vetro\.js"><\/script>/);
     assert.match(read('src/js/settings.js'), /registerChipPage\('vetro-settings', \{[\s\S]*?SettingsVetro\.render[\s\S]*?SettingsVetro\.activate/);
-    assert.match(read('src/js/settings-advanced.js'), /label: 'Vetro',[\s\S]*?UI\.show\('vetro-settings'\)/);
+    const ctx = vm.createContext({ window: {}, Prefs: { get: () => ({ sound: { enabled: false } }) } });
+    vm.runInContext(read('src/js/settings-advanced.js'), ctx);
+    const labels = Array.from(ctx.window.SettingsAdvanced.systemEntries(), entry => entry.label);
+    assert.deepEqual(labels, ['Navigation sound']);
+    assert.doesNotMatch(labels.join(' '), /Resource details|Vetro/);
     assert.doesNotMatch(read('src/index.html'), /system-info-port/);
     assert.doesNotMatch(read('src/js/settings-system.js'), /saveVetroPort|editVetroPort|resource-port|portRow|renderPort/);
     assert.match(read('src/js/settings-system.js'), /rows: function \(\) \{ return \[\[refreshRow\]\]; \}/);

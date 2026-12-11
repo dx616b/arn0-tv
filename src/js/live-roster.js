@@ -231,8 +231,8 @@
     }
 
     /*
-     * Soft coerce only: empty roster → Bing; invalid solo → first enabled.
-     * Does not force Mix from chip count — Mix On/Off is an explicit Settings toggle.
+     * Soft-coerce only unavailable providers. A solo provider selected from the screen saver is
+     * independent of the Settings Mix roster; do not silently replace it just because Mix excludes it.
      */
     function syncLiveProvider() {
         var p = window.Prefs && Prefs.get().wallpaper;
@@ -246,11 +246,12 @@
         if (!on.length) {
             p.mixEnabled.bing = true;
             if (prev === 'mix') p.liveProvider = 'mix';
+            else if (SOURCE_NAMES.indexOf(prev) >= 0 && sourceConfigured(prev)) p.liveProvider = prev;
             else p.liveProvider = 'bing';
         } else if (prev === 'mix') {
             // Mix On: keep mix even with one source.
             p.liveProvider = 'mix';
-        } else if (SOURCE_NAMES.indexOf(prev) < 0 || on.indexOf(prev) < 0) {
+        } else if (SOURCE_NAMES.indexOf(prev) < 0 || !sourceConfigured(prev)) {
             p.liveProvider = on[0];
         }
         var next = p.liveProvider || 'bing';

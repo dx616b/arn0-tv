@@ -136,6 +136,46 @@ test('SS selectLiveProvider changes focus only; Settings Mix roster stays', func
     assert.equal(keys(ctx.LiveWallpaper.readyMixKeys().slice().sort()), 'bing,nasa');
 });
 
+test('a solo Screen Saver provider survives sync even when it is off in the Mix roster', function () {
+    var ctx = createLauncherSandbox({
+        prefs: {
+            wallpaper: {
+                mode: 'live',
+                liveProvider: 'bing',
+                mixEnabled: {
+                    bing: true, nasa: true, wikimedia: false, wallhaven: false,
+                    unsplash: false, immich: false, photos: false
+                },
+                liveMultiSelect: true,
+                livePool: 'small',
+                interval: '15m',
+                random: true
+            }
+        }
+    });
+    assert.ok(keys(ctx.LiveWallpaper.switchableProviders()).indexOf('wallhaven') >= 0);
+    assert.equal(ctx.LiveWallpaper.selectLiveProvider('wallhaven'), 'wallhaven');
+    assert.equal(ctx.LiveWallpaper.provider(), 'wallhaven');
+    assert.equal(ctx.LiveWallpaper.mixSourceOn('wallhaven'), false, 'Screen Saver does not edit Mix settings');
+    assert.equal(ctx.LiveWallpaper.syncLiveProvider(), false);
+    assert.equal(ctx.LiveWallpaper.provider(), 'wallhaven', 'sync preserves a configured solo provider');
+    assert.equal(keys(ctx.LiveWallpaper.enabledSourceKeys().slice().sort()), 'bing,nasa');
+
+    const reopened = createLauncherSandbox({
+        prefs: {
+            wallpaper: {
+                mode: 'live', liveProvider: 'wallhaven', liveMultiSelect: true,
+                mixEnabled: {
+                    bing: true, nasa: true, wikimedia: false, wallhaven: false,
+                    unsplash: false, immich: false, photos: false
+                },
+                livePool: 'small', interval: '15m', random: true
+            }
+        }
+    });
+    assert.equal(reopened.LiveWallpaper.provider(), 'wallhaven', 'startup sync must not reset the saved solo provider');
+});
+
 test('sync does not force Mix from chip count when Mix is Off', function () {
     var ctx = createLauncherSandbox({
         prefs: {

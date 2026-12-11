@@ -121,6 +121,9 @@
         var inSettings = !!document.querySelector('#settings:not(.hidden), .settings-detail:not(.hidden)');
         var onHome = home && !home.classList.contains('hidden');
         var show = inSettings || (onHome && header.clock && header.clock.visible === false);
+        // The saver draws its own clock. The page it fades in over stays mounted for a moment, and a
+        // refresh in that moment used to show this clock, which then stayed on top, frozen.
+        if (current === 'screensaver') show = false;
         corner.classList.toggle('hidden', !show);
         document.getElementById('stage').classList.toggle('corner-clock-in-settings', inSettings);
         if (show) {
@@ -168,7 +171,7 @@
         Object.keys(views).forEach(function (n) {
             var v = views[n];
             if (!v.el) return;
-            var visible = n === name || (def.overlay && n === def.from);
+            var visible = n === name || (def.overlay && n === def.from) || n === opts.keepVisible;
             v.el.classList.toggle('hidden', !visible);
         });
         if (def.onShow) def.onShow(opts);

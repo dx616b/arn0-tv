@@ -25,6 +25,8 @@ function setup(result = [], configured = true) {
         backRow: () => ({ label: 'Back' }),
         renderPlaylistPopup: () => { ctx.entered = true; ctx.rows = ctx.playlistRows(); } });
     ctx.window = ctx;
+    ctx.openStationPicker = () => {};
+    ctx.openNextMenu = () => {};
     for (const name of ['musicRows', 'playlistRows', 'openPlaylistMenu']) vm.runInContext(fn(name), ctx);
     return { ctx, music, toasts, selected, requests: () => requests };
 }

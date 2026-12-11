@@ -367,6 +367,19 @@
         onAudioError(radioUrlNow);
     }
 
+    // Another media element starting (the screen saver's keep-awake clip) makes the TV drop the radio
+    // stream for a moment. Restart it now instead of waiting for the stall watchdog's 14 s.
+    function restartStream(reason) {
+        if (healing || !wantPlaying() || !isRadio()) return false;
+        var st = findStation(prefs().radioId);
+        var urls = urlsFor(st);
+        if (!st || !urls.length) return false;
+        DevLog.log('Music: restarting the stream (' + reason + ')');
+        lastProgressAt = Date.now();
+        playRadioUrl(st, urls[Math.min(radioMirror, urls.length - 1)], false, radioPlayGen);
+        return true;
+    }
+
     function resetRadioMetadata() {
         radioMetadataPending = null;
         radioMetadataNextAt = 0;
@@ -1560,6 +1573,7 @@
         fillMarquee: fillMarquee,
         barVisible: barVisible,
         kick: kick,
+        restartStream: restartStream,
         onUpdate: function (fn) { listeners.push(fn); }
     };
 })();

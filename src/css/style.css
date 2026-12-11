@@ -353,10 +353,13 @@ html #home.home-apps-hidden {
     transition: background 40ms linear, box-shadow 40ms linear;
 }
 
-/* Only the clock moves to top-align with the weather block (the tallest zone, so it already
-   sits at the row's top) — music stays centered on the row as before. */
+#home .home-weather {
+    transform: translateY(-8px);
+}
+
+/* Center the complete time/date stack against weather at every size; music stays centered too. */
 .clock-main {
-    align-self: flex-start;
+    align-self: center;
 }
 
 
@@ -424,12 +427,11 @@ html #home.home-apps-hidden {
 
 #home.header-pair .clock-main,
 #home.header-pair .home-weather { align-items: center; }
-/* Optical balance: the clock is narrower than the forecast, so bring its text toward the divider. */
-#home.header-pair .clock-main > * { transform: translateX(24px); }
-#home.header-pair .clock-main.header-separator > * { transform: translateX(-24px); }
-/* Give the wider forecast a little more breathing room beside the divider. */
-#home.header-pair .home-weather > * { transform: translateX(-24px); }
-#home.header-pair .home-weather.header-separator > * { transform: translateX(24px); }
+/* Keep the time/date stack centered in its own zone at every clock size. */
+#home.header-pair .clock-main > *,
+#home.header-pair .home-weather > * {
+    transform: translateX(var(--home-zone-content-shift-x, 0px));
+}
 #home.header-pair #time,
 #home.header-pair .home-wx-detail { text-align: center; }
 #home.header-pair .home-wx-week {
@@ -636,7 +638,7 @@ html.tiles-compact #home .music-bar {
 
 .home-wx-detail {
     width: 100%;
-    margin-top: 10px;
+    margin-top: 20px;
     font-size: 24px;
     font-weight: 500;
     line-height: 1.2;
@@ -648,7 +650,7 @@ html.tiles-compact #home .music-bar {
     display: flex;
     justify-content: flex-start;
     width: calc(100% + 48px);
-    margin: 14px -24px 0;
+    margin: 18px -24px 0;
     gap: 14px;
 }
 
@@ -718,7 +720,7 @@ html.tiles-compact #home .music-bar {
 #inputs-section { top: 720px; }
 
 .shelf h2 {
-    margin-bottom: 26px;
+    margin-bottom: 12px;
     font-size: 22px;
     font-weight: 700;
     letter-spacing: 0.2em;
@@ -3204,7 +3206,7 @@ html.preview, html.preview body {
  * Screen saver.
  *
  * Only `transform` and `opacity` are animated, both on elements with their own layer, so the
- * drift and the crossfade should be composited rather than repainted. That follows the rule at
+ * drift and photo-to-photo crossfades should be composited rather than repainted. That follows the rule at
  * the top of this file but is not separately measured: the Lab probe times rAF intervals while
  * JavaScript mutates the stage, and these transitions are set once and then run without the
  * main thread, which that probe would report as a clean 60 fps whether or not the panel keeps
@@ -3238,8 +3240,8 @@ html.preview, html.preview body {
     --ss-floor: 48px;
 }
 
-/* While the saver fades in or out over Home it sits above Home's own stacking levels (clock,
-   weather), so one surface fading covers all of Home instead of fading Home as well. */
+/* During a Home/saver handoff the saver sits above Home's own stacking levels (clock, weather),
+   so the fully rendered saver can replace Home in one cut. */
 #screensaver.ss-fading {
     z-index: 20;
     will-change: opacity;
