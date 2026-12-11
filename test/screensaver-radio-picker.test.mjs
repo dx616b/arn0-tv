@@ -89,12 +89,12 @@ test('choosing a station plays it, and turns music on if it was off', () => {
     assert.deepEqual(f.calls.filter(c => /play|save/.test(c)), ['save', 'play rrdeep']);
 });
 
-test('without Music in the Home header it explains and opens nothing', () => {
+test('the saver station picker works even when Music is hidden from the Home header', () => {
     const f = saverSetup({ headerVisible: false });
-    f.ctx.openStationPicker();
-    assert.equal(f.ctx.opts, undefined);
-    assert.match(f.toasts[0], /Top Home layout/);
-    assert.equal(f.box.style.display, '', 'the saver menu stays');
+    f.ctx.openStationPicker('browser');
+    assert.equal(f.ctx.opts.start, 'browser');
+    assert.deepEqual(f.toasts, []);
+    assert.equal(f.box.style.display, 'none');
 });
 
 function picker(extra) {

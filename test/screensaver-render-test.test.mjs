@@ -181,7 +181,7 @@ test('a canvas that cannot be made is not a failure: the saver falls back to the
 test('canvas mode is fixed when the saver opens, the draw is guarded, and a slow draw falls back to the plain picture', () => {
     assert.match(source, /canvasMode = on\.indexOf\('canvas-off'\) < 0;/);
     assert.match(source, /try \{\s*drawPhoto\(back, img, ow, oh, contain\);\s*viaCanvas = true;\s*\} catch \(e\) \{\s*releaseCanvas\(back\);\s*back\.classList\.remove\('ss-canvas'\);\s*canvasFallback\(/);
-    assert.match(source, /if \(!viaCanvas\) \{\s*if \(imgEl\) imgEl\.src = url;/);
+    assert.match(source, /if \(!viaCanvas\) \{\s*if \(imgEl\) \{\s*layerWaits\.push\(function \(done\) \{ waitForLayerImage\(imgEl, url, null, done\); \}\);/);
     assert.match(source, /if \(took > SLOW_DRAW_MS\) canvasFallback\('slow \(' \+ took \+ ' ms\)'\);/);
     assert.match(source, /Screen saver canvas: ' \+ drawn\.width/);
 });

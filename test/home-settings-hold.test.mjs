@@ -45,10 +45,10 @@ function setup() {
         fire() { const queued = [...timers.values()]; timers.clear(); queued.forEach(fn => fn()); } };
 }
 
-test('short Up navigates exactly once on release instead of opening Settings', () => {
+test('short Up moves once on release and does not open Settings', () => {
     const f = setup();
     assert.equal(f.key('keydown').prevented, true);
-    assert.equal(f.moves.length, 0);
+    assert.deepEqual(f.moves, [], 'do not move while it may become a hold');
     f.key('keyup');
     assert.deepEqual(f.moves, [[-1, 0]]);
     f.fire();
@@ -62,9 +62,10 @@ test('hold Up opens Settings once and suppresses repeats until the physical key 
     assert.equal(f.timers.size, 1);
     f.fire();
     assert.deepEqual(f.opened, ['settings']);
+    assert.deepEqual(f.moves, [], 'a held Up opens Settings without moving Home focus');
     assert.equal(f.key('keydown', 38, true).stopped, true);
     f.key('keyup');
-    assert.deepEqual(f.moves, []);
+    assert.deepEqual(f.moves, [], 'hold repeats and release do not move focus');
     assert.equal(f.key('keydown').prevented, false, 'ordinary Settings navigation is unaffected after release');
 });
 
@@ -74,7 +75,7 @@ test('leaving Home, another key, blur and backgrounding cancel pending Settings 
         const f = setup();
         f.key('keydown'); cancel(f); f.fire(); f.key('keyup');
         assert.deepEqual(f.opened, []);
-        assert.deepEqual(f.moves, []);
+        assert.deepEqual(f.moves, [], 'canceled holds do not become short Up taps');
     }
 });
 

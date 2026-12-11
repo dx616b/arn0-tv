@@ -2606,6 +2606,65 @@
         }
     }
 
+    function headerContentBounds(node) {
+        if (!node) return null;
+        var bounds = null;
+        var range = document.createRange();
+        function include(rect) {
+            if (!rect.width || !rect.height) return;
+            if (!bounds) {
+                bounds = { left: rect.left, right: rect.right };
+                return;
+            }
+            bounds.left = Math.min(bounds.left, rect.left);
+            bounds.right = Math.max(bounds.right, rect.right);
+        }
+        function measure(child) {
+            if (child.nodeType === 3) {
+                if (!child.textContent.trim()) return;
+                range.selectNodeContents(child);
+                include(range.getBoundingClientRect());
+            } else if (child.nodeType === 1) {
+                if (!child.getClientRects().length || getComputedStyle(child).visibility === 'hidden') return;
+                if (child.localName === 'svg') include(child.getBoundingClientRect());
+                else Array.prototype.forEach.call(child.childNodes, measure);
+            }
+        }
+        measure(node);
+        return bounds;
+    }
+
+    function symmetricHeaderShift(leftGap, rightGap) {
+        return (leftGap - rightGap) / 2;
+    }
+
+    // Shift each zone's visible content until its inner edge is equally far from the divider.
+    // Measure rendered text/icons so clock size, locale, and forecast content need no fixed offsets.
+    function fitHeaderPair() {
+        var home = $('home');
+        var clock = home && home.querySelector('.clock');
+        if (!home || !clock) return;
+        var zones = [home.querySelector('.clock-main'), $('home-weather')].filter(function (node) {
+            return node && node.getClientRects().length;
+        });
+        zones.forEach(function (node) { node.style.setProperty('--home-zone-content-shift-x', '0px'); });
+        if (!home.classList.contains('header-pair') || zones.length !== 2 || !clock.offsetWidth) return;
+        zones.sort(function (a, b) {
+            return (parseInt(a.style.order, 10) || 0) - (parseInt(b.style.order, 10) || 0);
+        });
+        var scale = clock.getBoundingClientRect().width / clock.offsetWidth;
+        if (!scale) return;
+        var gap = parseFloat(getComputedStyle(clock).columnGap || getComputedStyle(clock).gap);
+        if (!isFinite(gap)) gap = 36;
+        var lineX = zones[1].getBoundingClientRect().left - gap * scale / 2;
+        var left = headerContentBounds(zones[0]);
+        var right = headerContentBounds(zones[1]);
+        if (!left || !right) return;
+        var shift = symmetricHeaderShift(lineX - left.right, right.left - lineX) / scale;
+        // Move only the visible contents, not the zones: the divider is attached to the second zone.
+        zones.forEach(function (node) { node.style.setProperty('--home-zone-content-shift-x', shift + 'px'); });
+    }
+
     // Resources keep their screen-edge position and follow the header vertically.
     // Reuse its measurement; never resize or move the player.
     function positionHomeResources(home, bounds, scaleY) {
@@ -2690,6 +2749,7 @@
             if (!home.classList.contains('clock-hidden')) {
                 Appearance.renderClock($('home-clock'), d);
                 fitHeaderClock();
+                fitHeaderPair();
             }
             updateHeaderPlate();
         }
@@ -2737,6 +2797,7 @@
         updateHeaderSeparators();
         fitWeatherDetail();
         fitWeekTemps();
+        fitHeaderPair();
         updateHeaderPlate();
     }
 
@@ -2760,6 +2821,7 @@
         visible.slice(1).forEach(function (node) { node.classList.add('header-separator'); });
         home.classList.toggle('header-pair', visible.length === 2);
         fitHeaderClock();
+        fitHeaderPair();
         updateHeaderPlate();
     }
 
@@ -2826,6 +2888,14 @@
         return '';
     }
 
+    function storageFreeLabel(bytes) {
+        if (typeof bytes !== 'number' || !isFinite(bytes) || bytes < 0) return 'n/a';
+        if (bytes === 0) return '0 GB';
+        var gb = bytes / (1024 * 1024 * 1024);
+        var rounded = gb < 10 ? Math.round(gb * 10) / 10 : Math.round(gb);
+        return (rounded < 10 && rounded % 1 ? rounded.toFixed(1) : String(rounded)) + ' GB';
+    }
+
     var SYS_ICONS = {
         CPU: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6"/>' +
             '<path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3"/>',
@@ -2877,7 +2947,7 @@
         var freeMB = usable ? unit.availableCapacity / (1024 * 1024) : null;
         var storageLevel = freeMB == null ? null : (freeMB <= 100 ? 1 : (freeMB <= 500 ? 0.7 : 0));
         setSysItem($('home-sys-storage'), storageLevel, 'Storage',
-            usable ? SystemInfo.bytes(unit.availableCapacity) : 'n/a');
+            usable ? storageFreeLabel(unit.availableCapacity) : 'n/a');
 
 
         // Once, not every tick: tells us from a real device whether this TV's sandboxed
@@ -3293,6 +3363,7 @@
             fitHeaderClock();
             fitWeatherDetail();
             fitWeekTemps();
+            fitHeaderPair();
             updateHeaderPlate();
             UI.updateCornerClock();
         }

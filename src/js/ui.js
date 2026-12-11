@@ -171,7 +171,7 @@
         Object.keys(views).forEach(function (n) {
             var v = views[n];
             if (!v.el) return;
-            var visible = n === name || (def.overlay && n === def.from);
+            var visible = n === name || (def.overlay && n === def.from) || n === opts.keepVisible;
             v.el.classList.toggle('hidden', !visible);
         });
         if (def.onShow) def.onShow(opts);

@@ -65,6 +65,32 @@ test('hidden applications do not open directory results or show network-error to
     assert.deepEqual(toasts, []);
 });
 
+test('view transitions can keep the outgoing screen mounted for a crossfade', () => {
+    const uiSource = readFileSync(new URL('../src/js/ui.js', import.meta.url), 'utf8');
+    const start = uiSource.indexOf('    function show(');
+    const end = uiSource.indexOf('\n    }', start) + '\n    }'.length;
+    function view() {
+        const classes = new Set(['hidden']);
+        return {
+            el: { classList: {
+                toggle(name, on) { if (on) classes.add(name); else classes.delete(name); },
+                contains: name => classes.has(name)
+            } }
+        };
+    }
+    const views = { home: view(), screensaver: view(), settings: view() };
+    const ctx = vm.createContext({ views, current: 'home', updateCornerClock() {}, renderHints() {}, refresh() {} });
+    vm.runInContext(uiSource.slice(start, end), ctx);
+    ctx.show('screensaver', { keepVisible: 'home' });
+    assert.equal(views.home.el.classList.contains('hidden'), false);
+    assert.equal(views.screensaver.el.classList.contains('hidden'), false);
+    assert.equal(views.settings.el.classList.contains('hidden'), true);
+    ctx.show('home', { back: true, keepVisible: 'screensaver' });
+    assert.equal(views.home.el.classList.contains('hidden'), false);
+    assert.equal(views.screensaver.el.classList.contains('hidden'), false);
+    assert.equal(views.settings.el.classList.contains('hidden'), true);
+});
+
 test('Show stations snapshots all selected tags without changing them or using name search', () => {
     const queries = [];
     const ctx = vm.createContext({
