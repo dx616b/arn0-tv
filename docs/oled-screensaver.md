@@ -70,14 +70,13 @@ decoder.
   stream plays makes the TV drop the stream (measured), so it starts at launch, before music, and if
   it ever starts while music plays the radio stream is restarted at once.
 - **Auto Power Off.** A TV might count the playing clip as activity, so it may never power off on its
-  own while Arn0+ is open. Not measured yet; **Turn the screen off when it goes black** (Vetro) is the
-  way to really switch the panel off.
+  own while Arn0+ is open. Not measured yet. A separate Vetro/root panel-off feature is in development;
+  it is not exposed in the public 0.9.14 UI.
 - **Store review.** A Samsung certification reviewer might see this as circumventing a platform
   protection. It does not matter for Apps2Samsung sideloading; reconsider before any store listing.
 
-## Separate Vetro feature
+## Vetro features (in development)
 
 The OLED keep-away workaround above does **not** need Vetro or root: it uses Samsung's app API and
-a hidden video. The separate **Turn the screen off when it goes black** option does require Vetro's
-root agent and the Arn0+ Shard; that Shard runs Samsung Picture Off only when explicitly enabled.
-See [the Vetro screen-off setup](screen-off.md).
+a hidden video. Optional features using Vetro's root agent are being developed, but are not exposed
+in the public 0.9.14 UI. The [screen-off notes](screen-off.md) describe one such development feature.

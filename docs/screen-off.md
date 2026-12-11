@@ -1,4 +1,6 @@
-# Really turning the screen off (needs Vetro and its Shard)
+# Experimental: turning the screen off (needs Vetro and its Shard)
+
+> **Development status:** This Vetro/root integration is not exposed in the public 0.9.14 UI. The setup below is for preview/development builds.
 
 After **Go dark after** the screen saver draws a black screen. The panel is still on, so an OLED
 still draws power. A web app cannot switch it off: `tizen.power` does not exist, and
@@ -12,15 +14,15 @@ runs exactly that one fixed command when Arn0+ asks.
 
 ## Set it up
 
-1. Install the Shard in Vetro: **Shards → Install from file** → `arn0-0.1.1.vplugin`
-   (from the Arn0+ release; or build it with `npm run pack:shard`). Then switch it **on**.
-   An unsigned file needs Vetro's **Developer mode** to be on.
+1. Build the Shard with `npm run pack:shard`, then install the generated `arn0-0.1.1.vplugin`
+   in Vetro using **Shards → Install from file** and switch it **on**. An unsigned file needs
+   Vetro's **Developer mode** to be on.
 2. In Arn0+ open **Settings → System → Vetro**. Leave the port on **Auto**, or set the port Vetro uses
    if it is not 9005, 8099 or 9000 (Resource details uses the same port). Press **Test connection**:
    it says where Vetro was found, whether its root agent is connected and whether the Shard is ready.
 3. Press **Test screen off** and confirm. The screen goes off. **To turn it on again, press any button
    on the remote** (OK, an arrow or Back all work); nothing else is needed.
-4. **Settings → Screen saver → Turn the screen off when it goes black (needs Vetro)** → **On**.
+4. In a preview/development build where the control is exposed, set **Settings → Screen saver → Turn the screen off when it goes black (needs Vetro)** → **On**.
 
 ## What it sends
 

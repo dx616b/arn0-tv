@@ -51,7 +51,7 @@ Full Home / recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
 - **Photo shelf** — pin Live stills, temporary “Use now”, hide bundled wallpapers
 - **Weather** — current + week (Open-Meteo); auto-detect or search a city
 - **Music** — **Radio Browser**, **SomaFM**, custom streams, or Navidrome / Subsonic (random / playlist)
-- **Screen saver** — pan / portrait zoom, captions, weather, music, and a drifting clock; browse radio stations from its Music menu. Two separate options: **Keep TV screen saver away** is an off-by-default OLED workaround, confirmed on one Samsung S90H; **Turn the screen off when it goes black** is off by default and requires Vetro's root agent and Arn0+ Shard ([OLED details](docs/oled-screensaver.md), [Vetro setup](docs/screen-off.md))
+- **Screen saver** — pan / portrait zoom, captions, weather, music, and a drifting clock; browse radio stations from its Music menu. The opt-in **Keep TV screen saver away** OLED workaround was confirmed on one Samsung S90H ([details](docs/oled-screensaver.md)); optional Vetro/root integrations are in development and are not exposed in 0.9.14
 
 ## Navigate the launcher
 
@@ -76,12 +76,12 @@ Open **Settings** by holding **▲** on Home. It’s one scrollable list; **How 
 | **Home & Appearance** | Top Home layout, Apps row, shelf labels, lower shelf, Quick picks, Consoles, Clock, Weather, Appearance |
 | **Background & Screen saver** | Background, Screen saver, saved pins; Restore bundled photos and Excluded Live photos when available |
 | **Music & Radio** | Music settings: Radio, custom streams, Navidrome / Subsonic, playback, volume |
-| **System** | Navigation sound, TV Settings, Samsung Home, optional Vetro screen-off controls |
+| **System** | Navigation sound, TV Settings, Samsung Home |
 | **Advanced** | Refresh app list, Lab, reset settings |
 
 Settings open directly from the list. **Top Home layout** reorders Clock and Weather and controls visibility for Clock, Weather, Music, and Resource usage. **Background** holds wallpaper and Live-source options.
 
-Vetro is not needed to run Arn0+ or enable the OLED saver workaround; it can optionally remap the TV's Home button. The separate panel-off-at-black option specifically needs Vetro's root agent and the Arn0+ Shard.
+Vetro is optional for remapping the TV's Home button. Arn0+ and the OLED workaround do not need Vetro or root. Optional features using Vetro's root agent are being developed, but are not exposed in 0.9.14.
 
 ### Radio
 
