@@ -98,6 +98,12 @@
         return freeSourceKeys().indexOf(key) >= 0;
     }
 
+    // Keep a selected provider that needs setup so its own settings can be shown in One source mode.
+    function sourceNeedsSetup(key) {
+        var meta = PROVIDERS.find(function (item) { return item.key === key; });
+        return !!(meta && meta.needsKey && !sourceConfigured(key));
+    }
+
     // Sources the user has toggled on (Settings multi-select) — Mix roster.
     function enabledSourceKeys() {
         return SOURCE_NAMES.filter(mixSourceOn);
@@ -231,8 +237,8 @@
     }
 
     /*
-     * Soft-coerce only unavailable providers. A solo provider selected from the screen saver is
-     * independent of the Settings Mix roster; do not silently replace it just because Mix excludes it.
+     * Soft-coerce unavailable providers, but preserve providers that need setup so Settings can
+     * show their controls. A solo choice is independent of the Settings Mix roster.
      */
     function syncLiveProvider() {
         var p = window.Prefs && Prefs.get().wallpaper;
@@ -246,13 +252,15 @@
         if (!on.length) {
             p.mixEnabled.bing = true;
             if (prev === 'mix') p.liveProvider = 'mix';
-            else if (SOURCE_NAMES.indexOf(prev) >= 0 && sourceConfigured(prev)) p.liveProvider = prev;
+            else if (SOURCE_NAMES.indexOf(prev) >= 0 &&
+                    (sourceConfigured(prev) || sourceNeedsSetup(prev))) p.liveProvider = prev;
             else p.liveProvider = 'bing';
         } else if (prev === 'mix') {
             // Mix On: keep mix even with one source.
             p.liveProvider = 'mix';
-        } else if (SOURCE_NAMES.indexOf(prev) < 0 || !sourceConfigured(prev)) {
-            p.liveProvider = on[0];
+        } else if (SOURCE_NAMES.indexOf(prev) < 0 ||
+                (!sourceConfigured(prev) && !sourceNeedsSetup(prev))) {
+            p.liveProvider = on[0] || 'bing';
         }
         var next = p.liveProvider || 'bing';
         if (next !== prev) Prefs.save();
