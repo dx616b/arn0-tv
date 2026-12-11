@@ -17,7 +17,8 @@ test('stay-open actions run without dismissing the menu; ordinary menu actions s
     let ran = 0;
     const shown = [];
     const ctx = vm.createContext({ $: () => ({}), register: (name, def) => { menu = def; },
-        views: { menu: { from: 'home' } }, document: { addEventListener() {} }, onKey() {},
+        views: { menu: { from: 'home' } }, document: { hidden: false, addEventListener() {} }, window: { addEventListener() {} },
+        navigationRepeat: { stop() {}, keyup() {} }, onKey() {}, onKeyUp() {},
         show: (...args) => shown.push(args) });
     vm.runInContext(fn(uiSource, 'init'), ctx);
     ctx.init();
@@ -34,7 +35,8 @@ test('shared playlist pop-ups can return to their screensaver parent on Back', (
     let returned = 0;
     const shown = [];
     const ctx = vm.createContext({ $: () => ({}), register: (name, def) => { menu = def; },
-        views: { menu: { from: 'screensaver' } }, document: { addEventListener() {} }, onKey() {},
+        views: { menu: { from: 'screensaver' } }, document: { hidden: false, addEventListener() {} }, window: { addEventListener() {} },
+        navigationRepeat: { stop() {}, keyup() {} }, onKey() {}, onKeyUp() {},
         menuBack: null, menuCancel: () => returned++, show: name => shown.push(name) });
     vm.runInContext(fn(uiSource, 'init'), ctx);
     ctx.init();

@@ -60,6 +60,18 @@ test('legU is linear across a leg and clamps outside it', function () {
     assert.equal(PM.legU(leg, 9000), 1);
 });
 
+test('a frozen leg retimes its remaining duration when Drift speed changes', function () {
+    var slower = PM.retimeLeg(10000, 12000, 1, 1.25);
+    assert.equal(slower.flipMs, 12500);
+    assert.equal(slower.animMs, 15000);
+    var normal = PM.retimeLeg(17000, 17000, 1.7, 1.25);
+    assert.equal(normal.flipMs, 12500);
+    assert.equal(normal.animMs, 12500);
+    var unchanged = PM.retimeLeg(10000, 12000, 1.25, 1.25);
+    assert.equal(unchanged.flipMs, 10000);
+    assert.equal(unchanged.animMs, 12000);
+});
+
 test('freezing mid-leg and continuing with the remaining time reaches the same endpoint', function () {
     // Resume should land exactly where an uninterrupted leg would have ended.
     const leg = { from: 1, to: -1, start: 0, dur: 10000 };

@@ -436,19 +436,29 @@
     }
 
     var keyHook = null;   // e.g. HDMI shown inside the launcher swallows keys
+    var navigationRepeat = window.NavigationRepeat.create(function (key) {
+        return dispatchKey(key, null);
+    }, function () { return current; }, function () { return document.hidden; });
 
-    function onKey(e) {
-        var k = e.keyCode;
+    function preventKey(e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    }
+
+    function isNavigationKey(key) {
+        return key === KEY.UP || key === KEY.DOWN || key === KEY.LEFT || key === KEY.RIGHT;
+    }
+
+    function dispatchKey(k, e) {
         if (keyHook && keyHook(k)) {
-            e.preventDefault();
-            return;
+            preventKey(e);
+            return false;
         }
-        var def = views[current];
+        var def = views[current] || {};
         var handled = def.onKey ? def.onKey(k) : false;
-        if (handled === 'pass') return;
+        if (handled === 'pass') return false;
         if (handled) {
-            e.preventDefault();
-            return;
+            preventKey(e);
+            return true;
         }
         switch (k) {
             case KEY.UP: move(-1, 0); break;
@@ -461,7 +471,29 @@
                 break;
             case KEY.BACK: case KEY.ESC: case KEY.BACKSPACE: back(); break;
         }
-        e.preventDefault();
+        preventKey(e);
+        return true;
+    }
+
+    function onKey(e) {
+        var k = e.keyCode;
+        if (!isNavigationKey(k)) {
+            navigationRepeat.stop();
+            dispatchKey(k, e);
+            return;
+        }
+        // Ignore the TV/browser repeat stream and drive held navigation at one app-wide cadence.
+        if (e.repeat || navigationRepeat.isActive(k)) {
+            preventKey(e);
+            return;
+        }
+        navigationRepeat.stop();
+        var viewAtDown = current;
+        if (dispatchKey(k, e) && current === viewAtDown) navigationRepeat.start(k, viewAtDown);
+    }
+
+    function onKeyUp(e) {
+        navigationRepeat.keyup(e.keyCode);
     }
 
     var toastTimer = null;
@@ -710,6 +742,11 @@
             }
         });
         document.addEventListener('keydown', onKey);
+        document.addEventListener('keyup', onKeyUp);
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) navigationRepeat.stop();
+        });
+        window.addEventListener('blur', navigationRepeat.stop);
     }
 
     window.UI = {
