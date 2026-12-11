@@ -14,6 +14,7 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, op
     const launches = [];
     const events = [];
     let connectionFailures = options.connectionFailures || 0;
+    let httpFailures = options.httpFailures || 0;
     let warmups = options.warmups || 0;
     function FakeXHR() {
         this.status = 0;
@@ -34,6 +35,12 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, op
         }
         if (options.requestTimeout) {
             this.ontimeout();
+            return;
+        }
+        if (httpFailures-- > 0) {
+            this.status = 404;
+            this.responseText = JSON.stringify({ ok: false });
+            this.onload();
             return;
         }
         if (vetroPayload === null || connectionFailures-- > 0) {
@@ -335,6 +342,27 @@ test('Home starts its own lightweight CPU service when it is not already reachab
     assert.equal(snap.cpu.value.load, 0.25);
     assert.deepEqual(launches, ['Arn0Lnchr5.svc']);
     assert.ok(requests.every(request => request.url === 'http://127.0.0.1:8123/cpu'));
+});
+
+test('Home retries with the packaged service after an old upgrade-time service returns 404 for /cpu', async () => {
+    const { SystemInfo, requests, launches } = loadSystemInfo({
+        ok: true, source: 'all-cores', load: 0.375, coreCount: 4
+    }, 'NORMAL', 0, { appId: 'Arn0Lnchr0.Launcher', httpFailures: 1 });
+    const snap = await SystemInfo.snapshot({ includeCpuTotal: true });
+    assert.equal(snap.cpu.value.load, 0.375);
+    assert.deepEqual(launches, ['Arn0Lnchr0.svc']);
+    assert.equal(requests.length, 2, 'retry /cpu after asking Tizen to launch the current packaged service');
+});
+
+test('Home reports when relaunching cannot replace a stale service after an update', async () => {
+    const { SystemInfo, requests, launches, logs } = loadSystemInfo({
+        ok: true, source: 'all-cores', load: 0.375, coreCount: 4
+    }, 'NORMAL', 0, { appId: 'Arn0Lnchr0.Launcher', httpFailures: 2 });
+    const snap = await SystemInfo.snapshot({ includeCpuTotal: true });
+    assert.equal(snap.cpu.error, 'cpu-service-stale');
+    assert.equal(launches.length, 1, 'recovery launch is throttled');
+    assert.equal(requests.length, 2);
+    assert.match(logs[0], /Home CPU: old resource service still running after update/);
 });
 
 test('Home CPU never disguises unavailable or invalid aggregate readings as Tizen CPU load', async () => {
