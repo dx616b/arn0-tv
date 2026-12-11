@@ -839,6 +839,11 @@
         else setTimeout(fn, 40);
     }
 
+    function pollHomeWallpaper() {
+        if (window.Screensaver && Screensaver.isOpen()) return;
+        if (!document.hidden && due()) next();
+    }
+
     function start() {
         apply();
         // Only the pin currently on Home — full shelf waits for Background settings.
@@ -874,13 +879,10 @@
             }
             setTimeout(preloadAhead, 1400);
         });
-        // The screen saver owns the photo cycle while open; do not rotate Home underneath
-        // (wasted decode). close() syncs the shown key then applies Home.
-        setInterval(function () {
-            if (window.Screensaver && Screensaver.isOpen()) return;
-            if (!document.hidden && due()) next();
-            if (!document.hidden && isLive()) ensureLive(false);
-        }, 5 * 1000);
+        // Keep only the inexpensive interval check for scheduled photo changes. Live queues are
+        // primed on startup/return and topped up when photos are consumed; polling them while Home
+        // sits idle repeatedly warms sources and serializes the cache.
+        setInterval(pollHomeWallpaper, 5 * 1000);
     }
 
     window.Wallpaper = {

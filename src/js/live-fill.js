@@ -300,6 +300,9 @@
         var q = sourceQueue(name);
         var cap = typeof limit === 'number' && limit > 0 ? limit : effectiveAhead();
         if (name === 'bing') cap = Math.min(cap, BING_WINDOW);
+        // Home checks Live wallpaper periodically; don't start a fill or cache write when this
+        // source already has its target number of fresh photos.
+        if (!limit && !q.filling && freshInQueue(q) >= cap) return Promise.resolve();
         if (q.filling) {
             // Picker must not wait for a full Live ahead fill — resolve once we
             // already have enough catalogued, otherwise continue after the current fill.
@@ -311,6 +314,7 @@
             });
         }
 
+        var fetched = false;
         q.filling = Promise.resolve().then(function () {
             var guard = 0;
             var dirty = false;
@@ -326,6 +330,9 @@
                 if (reached()) return;
                 if (guard++ > 80) return;
                 return pullFresh(name).then(function (res) {
+                    // A successful pull may advance a provider cursor even when every entry is a
+                    // duplicate, so persist after pulls, but not after a full-queue no-op.
+                    fetched = true;
                     var batch = res.entries || [];
                     var added = 0;
                     var cataloged = 0;
@@ -404,7 +411,7 @@
             });
         }).then(function () {
             q.filling = null;
-            saveCache(provider());
+            if (fetched) saveCache(provider());
         }, function (err) {
             q.filling = null;
             // Keep whatever is already queued when the provider fails.

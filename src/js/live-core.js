@@ -53,7 +53,7 @@
     var MIX_AHEAD_BOOT = 1;
     var MIX_AHEAD_FULL = 2;
     var MIX_PLAN_BOOT = 2;
-    var MIX_PLAN_FULL = 4;
+    var MIX_PLAN_FULL = 2;
     var MIX_GROW_MS = 8000;
 
     var WALLHAVEN_CATEGORIES = [

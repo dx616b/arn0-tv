@@ -44,6 +44,26 @@ test('effective look-ahead follows the pool size for solo sources', function () 
     assert.equal(ctx.LiveWallpaper.effectiveAhead(), ctx.LiveWallpaper.LIVE_POOLS.small.ahead);
 });
 
+test('a full source queue skips refill setup and does not rewrite the live cache', async function () {
+    var ctx = soloBing();
+    var cap = ctx.LiveWallpaper.effectiveAhead();
+    ctx.LivePool.sourceQueue('bing').buf = Array.from({ length: cap }, function (_, index) {
+        return planEntry('queued-' + index, 'bing');
+    });
+    var cacheWrites = 0;
+    var setItem = ctx.localStorage.setItem;
+    ctx.localStorage.setItem = function (key, value) {
+        if (key === ctx.LiveCore.CACHE_KEY) cacheWrites++;
+        return setItem.call(ctx.localStorage, key, value);
+    };
+
+    await ctx.LiveQueue.fillSourceQueue('bing');
+    await new Promise(function (resolve) { setTimeout(resolve, 450); });
+
+    assert.equal(ctx.LivePool.sourceQueue('bing').buf.length, cap);
+    assert.equal(cacheWrites, 0);
+});
+
 test('a shown pick is normalized and added to the picker catalogue', async function () {
     var ctx = soloBing();
     var L = ctx.LiveWallpaper;
