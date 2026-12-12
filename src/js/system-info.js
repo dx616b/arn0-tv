@@ -381,30 +381,6 @@
         return (e.name || 'Error') + ': ' + (e.message || String(e));
     }
 
-    // Lab-only: ask the device directly whether CPU/MEMORY/STORAGE are actually implemented here,
-    // and what they return — same "ask the device" approach as platform-probe.js, since whether
-    // a documented aspect is really there varies by firmware and cannot be assumed from the spec.
-    function probe() {
-        DevLog.log('--- systeminfo probe start ---');
-        if (!window.tizen || !tizen.systeminfo) {
-            DevLog.log('  tizen.systeminfo is absent (browser preview, or the TV denied it)');
-            DevLog.log('--- systeminfo probe end ---');
-            return;
-        }
-        ['CPU', 'MEMORY', 'STORAGE'].forEach(function (aspect) {
-            try {
-                tizen.systeminfo.getPropertyValue(aspect, function (value) {
-                    DevLog.log('  ' + aspect + ' -> ' + JSON.stringify(value));
-                }, function (e) {
-                    DevLog.log('  ' + aspect + ' threw ' + errText(e));
-                });
-            } catch (e) {
-                DevLog.log('  ' + aspect + ' call itself threw ' + errText(e));
-            }
-        });
-        DevLog.log('--- systeminfo probe end (async results above may lag this line) ---');
-    }
-
     function requestCompanionSystemStats(retries) {
         return new Promise(function (resolve) {
             var xhr;
@@ -489,10 +465,7 @@
         localSystemStats: localSystemStats,
         startService: startResourceBridge,
         actions: function () {
-            return [
-                { label: 'System info probe: CPU / Memory / Storage', run: probe },
-                { label: 'Home companion stats probe', run: probeHomeCompanion }
-            ];
+            return [{ label: 'Home companion stats probe', run: probeHomeCompanion }];
         }
     };
 })();

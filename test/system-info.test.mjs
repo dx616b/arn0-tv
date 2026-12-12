@@ -327,8 +327,8 @@ test('Lab Home companion stats probe reports CPU, RAM and storage from the local
         memory: { ok: true, value: { totalBytes: 4096, availableBytes: 2048, status: 'NORMAL' } },
         storage: { ok: true, value: { totalBytes: 16384, availableBytes: 8192, usedPercent: 50, mount: '/opt' } }
     });
-    const action = SystemInfo.actions().find(item => item.label === 'Home companion stats probe');
-    assert.ok(action);
+    assert.deepEqual(Array.from(SystemInfo.actions(), item => item.label), ['Home companion stats probe']);
+    const action = SystemInfo.actions()[0];
     await action.run();
     assert.deepEqual(requests.map(request => request.url), ['http://127.0.0.1:8123/cpu']);
     assert.ok(logs.includes('  CPU -> load=0.375, cores=4'));
@@ -344,7 +344,7 @@ test('Lab companion stats probe reports a failed /cpu request', async () => {
     assert.ok(logs.includes('  RAM unavailable from companion'));
     assert.ok(logs.includes('  Storage unavailable from companion'));
 });
-test('Lab keeps only companion, system-info and platform support probes', () => {
+test('Lab keeps only companion and platform support probes', () => {
     const start = homeSource.indexOf('function renderLab()');
     const end = homeSource.indexOf('function paintLabLog()', start);
     const lab = homeSource.slice(start, end);
