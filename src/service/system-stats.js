@@ -13,6 +13,7 @@ var CPU_FREQ_FALLBACK_PATH = '/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_cu
 var THERMAL_PATH = '/sys/class/thermal';
 var SOC_PATH = '/sys/devices/platform/soc';
 var THERMAL_DEVICE_RE = /thermal$/;
+var MAX_PROCESS_SCAN = 512;
 
 function finite(value) {
     return typeof value === 'number' && isFinite(value) && value >= 0;
@@ -90,6 +91,14 @@ function parseCpuCores(text) {
     }).filter(Boolean).slice(0, 128);
 }
 
+function parseAggregateCpu(text) {
+    var match = /^cpu\s+([^\n]+)/m.exec(String(text || ''));
+    if (!match) return null;
+    var counters = match[1].trim().split(/\s+/).slice(0, 8).map(Number);
+    if (counters.length < 4 || !counters.every(finite)) return null;
+    return counters.reduce(function (sum, value) { return sum + value; }, 0);
+}
+
 function parseNetwork(text) {
     return String(text || '').split(/\r?\n/).slice(2).map(function (line) {
         var split = line.indexOf(':');
@@ -124,11 +133,13 @@ function parseProcessStat(text) {
     if (fields.length < 12) return null;
     var userTicks = Number(fields[10]);
     var systemTicks = Number(fields[11]);
-    if (!finite(userTicks) || !finite(systemTicks)) return null;
+    var startTicks = Number(fields[18]);
+    if (!finite(userTicks) || !finite(systemTicks) || !finite(startTicks)) return null;
     return {
         name: match[2].replace(/[^A-Za-z0-9_. -]/g, '?').slice(0, 32),
         state: match[3],
-        cpuTicks: userTicks + systemTicks
+        cpuTicks: userTicks + systemTicks,
+        startTicks: startTicks
     };
 }
 
@@ -193,6 +204,7 @@ function readThermal(fsModule) {
 function createReader(fsModule, storagePath) {
     fsModule = fsModule || fs;
     storagePath = storagePath || STORAGE_PATH;
+    var previousProcessProbe = null;
 
     function readStorage(callback) {
         var done = false;
@@ -262,34 +274,65 @@ function createReader(fsModule, storagePath) {
         try { if (typeof process.getuid === 'function') uid = process.getuid(); } catch (e) { uid = null; }
         var pids = names.filter(function (name) { return /^\d+$/.test(name) && Number(name) !== selfPid; })
             .sort(function (a, b) { return Number(b) - Number(a); });
-        var checked = pids.slice(0, 256);
+        var checked = pids.slice(0, MAX_PROCESS_SCAN);
         var readableCpu = 0;
         var readableMemory = 0;
-        var topByRss = [];
+        var currentProcesses = {};
+        var totalCpuTicks = parseAggregateCpu(readText(fsModule, STAT_PATH));
+        var totalCpuDelta = previousProcessProbe && totalCpuTicks != null
+            ? totalCpuTicks - previousProcessProbe.totalCpuTicks : null;
         checked.forEach(function (pid) {
             var stat = parseProcessStat(readText(fsModule, '/proc/' + pid + '/stat'));
             if (!stat) return;
             readableCpu++;
             var rssBytes = parseProcessRss(readText(fsModule, '/proc/' + pid + '/status'));
-            if (rssBytes == null) return;
-            readableMemory++;
-            topByRss.push({ name: stat.name, rssBytes: rssBytes });
+            if (rssBytes != null) readableMemory++;
+            var previous = previousProcessProbe && previousProcessProbe.processes[pid];
+            var delta = previous && stat.startTicks === previous.startTicks
+                ? stat.cpuTicks - previous.cpuTicks : null;
+            currentProcesses[pid] = {
+                name: stat.name,
+                cpuTicks: stat.cpuTicks,
+                startTicks: stat.startTicks,
+                rssBytes: rssBytes,
+                cpuPercent: delta != null && delta >= 0 && totalCpuDelta > 0
+                    ? Math.max(0, Math.min(100, delta * 100 / totalCpuDelta)) : null
+            };
         });
-        topByRss.sort(function (a, b) { return b.rssBytes - a.rssBytes; });
-        var selfStat = selfPid == null ? null : parseProcessStat(readText(fsModule, '/proc/self/stat'));
-        var selfRss = parseProcessRss(readText(fsModule, '/proc/self/status'));
+        var readableProcesses = Object.keys(currentProcesses).map(function (pid) {
+            var entry = currentProcesses[pid];
+            return { pid: pid, name: entry.name, rssBytes: entry.rssBytes, cpuPercent: entry.cpuPercent };
+        });
+        var topByRss = readableProcesses.filter(function (entry) { return entry.rssBytes != null; })
+            .sort(function (a, b) { return b.rssBytes - a.rssBytes; })
+            .slice(0, 5).map(function (entry) {
+                return { name: entry.name, rssBytes: entry.rssBytes, cpuPercent: entry.cpuPercent };
+            });
+        var topByCpu = readableProcesses.filter(function (entry) { return entry.cpuPercent != null; })
+            .sort(function (a, b) { return b.cpuPercent - a.cpuPercent; })
+            .slice(0, 5).map(function (entry) {
+                return { name: entry.name, rssBytes: entry.rssBytes, cpuPercent: entry.cpuPercent };
+            });
+        previousProcessProbe = { totalCpuTicks: totalCpuTicks, processes: currentProcesses };
+        var selfPath = selfPid == null ? null : '/proc/' + selfPid;
+        var selfStat = selfPath ? parseProcessStat(readText(fsModule, selfPath + '/stat')) : null;
+        var selfRss = selfPath ? parseProcessRss(readText(fsModule, selfPath + '/status')) : null;
+        var memory = readMemory();
         return {
             ok: true,
             value: {
                 serviceUid: uid,
+                totalMemoryBytes: memory ? memory.totalBytes : null,
                 selfCpuCountersReadable: !!selfStat,
                 selfMemoryReadable: selfRss != null,
                 otherProcessesVisible: pids.length,
                 checkedOtherProcesses: checked.length,
                 otherCpuCountersReadable: readableCpu,
                 otherMemoryReadable: readableMemory,
+                cpuIntervalAvailable: totalCpuDelta != null && totalCpuDelta > 0,
                 scanLimited: pids.length > checked.length,
-                topByRss: topByRss.slice(0, 5),
+                topByRss: topByRss,
+                topByCpu: topByCpu,
                 appIdMapping: 'not checked; process names only'
             }
         };

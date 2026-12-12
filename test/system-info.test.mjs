@@ -357,7 +357,8 @@ test('Lab process visibility probe reports readable process counters and top RSS
             otherCpuCountersReadable: 8,
             otherMemoryReadable: 5,
             scanLimited: false,
-            topByRss: [{ name: 'video-player', rssBytes: 40 * 1024 * 1024 }],
+            cpuIntervalAvailable: true,
+            topByRss: [{ name: 'video-player', rssBytes: 40 * 1024 * 1024, cpuPercent: 3.2 }],
             appIdMapping: 'not checked; process names only'
         } }
     });
@@ -366,7 +367,7 @@ test('Lab process visibility probe reports readable process counters and top RSS
     await action.run();
     assert.deepEqual(requests.map(request => request.url), ['http://127.0.0.1:8123/process-probe']);
     assert.ok(logs.includes('  other processes -> 12 visible; checked 12; CPU counters 8; RAM status 5'));
-    assert.ok(logs.includes('  top RSS process -> video-player: 40.0 MB'));
+    assert.ok(logs.includes('  top RSS process -> video-player: 40.0 MB, CPU 3.2%'));
     assert.ok(logs.includes('  app IDs not inspected; only process names and RSS are read'));
 });
 

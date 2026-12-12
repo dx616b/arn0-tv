@@ -457,7 +457,8 @@
                     stats.checkedOtherProcesses + '; CPU counters ' + stats.otherCpuCountersReadable +
                     '; RAM status ' + stats.otherMemoryReadable + (stats.scanLimited ? ' (scan limited)' : ''));
                 (stats.topByRss || []).forEach(function (entry) {
-                    DevLog.log('  top RSS process -> ' + entry.name + ': ' + bytes(entry.rssBytes));
+                    DevLog.log('  top RSS process -> ' + entry.name + ': ' + bytes(entry.rssBytes) +
+                        ', CPU ' + (typeof entry.cpuPercent === 'number' ? entry.cpuPercent.toFixed(1) + '%' : 'waiting for next sample'));
                 });
                 DevLog.log('  app IDs not inspected; only process names and RSS are read');
             }
@@ -508,6 +509,7 @@
         gbPair: gbPair,
         snapshot: snapshot,
         localSystemStats: localSystemStats,
+        processVisibility: localProcessProbe,
         startService: startResourceBridge,
         actions: function () {
             return [

@@ -95,45 +95,59 @@ test('process parsers extract only the name, CPU ticks and resident memory', () 
     fields[10] = '120';
     fields[11] = '30';
     assert.deepEqual(JSON.parse(JSON.stringify(parseProcessStat('123 (TV App) S ' + fields.join(' ')))), {
-        name: 'TV App', state: 'S', cpuTicks: 150
+        name: 'TV App', state: 'S', cpuTicks: 150, startTicks: 0
     });
     assert.equal(parseProcessRss('Name:\tTV App\nVmRSS:\t2048 kB\n'), 2048 * 1024);
     assert.equal(parseProcessRss('Name:\tTV App'), null);
 });
 
-test('process probe checks cross-process stat/status access and reports only RSS summaries', () => {
+test('process probe checks cross-process stat/status access and computes CPU share on a second sample', () => {
     const currentPid = String(process.pid);
-    const fields = Array.from({ length: 21 }, () => '0');
-    fields[10] = '10';
-    fields[11] = '3';
-    const stat = (pid, name) => pid + ' (' + name + ') S ' + fields.join(' ');
-    const files = {
-        '/proc/self/stat': stat(currentPid, 'arn0-service'),
-        '/proc/self/status': 'Name:\tarn0-service\nVmRSS:\t1000 kB\n',
-        '/proc/502/stat': stat('502', 'small-app'),
-        '/proc/502/status': 'Name:\tsmall-app\nVmRSS:\t500 kB\n',
-        '/proc/501/stat': stat('501', 'large-app')
-    };
+    let aggregateUser = 100;
+    let aggregateIdle = 900;
+    let smallAppTicks = 13;
+    function stat(pid, name, ticks) {
+        const fields = Array.from({ length: 21 }, () => '0');
+        fields[10] = String(ticks);
+        fields[18] = '1';
+        return pid + ' (' + name + ') S ' + fields.join(' ');
+    }
     const fakeFs = {
         readdirSync(path) {
             assert.equal(path, '/proc');
             return [currentPid, '501', '502', 'self', 'net'];
         },
         readFileSync(path) {
-            if (!(path in files)) throw new Error('EACCES');
-            return files[path];
+            if (path === '/proc/stat') return 'cpu ' + aggregateUser + ' 0 0 ' + aggregateIdle + ' 0 0 0 0';
+            if (path === '/proc/' + currentPid + '/stat') return stat(currentPid, 'arn0-service', 30);
+            if (path === '/proc/' + currentPid + '/status') return 'Name:\tarn0-service\nVmRSS:\t1000 kB\n';
+            if (path === '/proc/502/stat') return stat('502', 'small-app', smallAppTicks);
+            if (path === '/proc/502/status') return 'Name:\tsmall-app\nVmRSS:\t500 kB\n';
+            if (path === '/proc/501/stat') return stat('501', 'large-app', 50);
+            throw new Error('EACCES');
         }
     };
-    const result = createReader(fakeFs).processProbe();
-    assert.equal(result.ok, true);
-    assert.equal(result.value.serviceUid, process.getuid());
-    assert.equal(result.value.selfCpuCountersReadable, true);
-    assert.equal(result.value.selfMemoryReadable, true);
-    assert.equal(result.value.otherProcessesVisible, 2);
-    assert.equal(result.value.otherCpuCountersReadable, 2);
-    assert.equal(result.value.otherMemoryReadable, 1);
-    assert.deepEqual(JSON.parse(JSON.stringify(result.value.topByRss)), [{ name: 'small-app', rssBytes: 500 * 1024 }]);
-    assert.equal(JSON.stringify(result).includes('cmdline'), false);
+    const reader = createReader(fakeFs);
+    const first = reader.processProbe();
+    assert.equal(first.ok, true);
+    assert.equal(first.value.serviceUid, process.getuid());
+    assert.equal(first.value.selfCpuCountersReadable, true);
+    assert.equal(first.value.selfMemoryReadable, true);
+    assert.equal(first.value.otherProcessesVisible, 2);
+    assert.equal(first.value.otherCpuCountersReadable, 2);
+    assert.equal(first.value.otherMemoryReadable, 1);
+    assert.equal(first.value.cpuIntervalAvailable, false);
+    assert.equal(first.value.topByRss[0].cpuPercent, null);
+
+    aggregateUser += 100;
+    aggregateIdle += 100;
+    smallAppTicks += 20;
+    const second = reader.processProbe();
+    assert.equal(second.value.cpuIntervalAvailable, true);
+    assert.equal(second.value.topByRss[0].cpuPercent, 10);
+    assert.equal(second.value.topByCpu[0].name, 'small-app');
+    assert.equal(second.value.topByCpu[0].cpuPercent, 10);
+    assert.equal(JSON.stringify(second).includes('cmdline'), false);
 });
 
 test('temperature reader falls back to Samsung SoC thermal sysfs format', async () => {
