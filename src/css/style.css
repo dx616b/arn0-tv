@@ -3279,7 +3279,7 @@ html.preview, html.preview body {
     overflow: hidden;
     background: #05060a;
     transform: translate3d(0, 0, 0);
-    transition: opacity 2000ms linear;
+    transition: opacity 1000ms linear;
     will-change: transform, opacity;
     backface-visibility: hidden;
 }

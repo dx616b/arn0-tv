@@ -20,7 +20,7 @@
         keepAwake: 'For OLED TVs whose own saver interrupts this one.',
         screenOff: 'Requires Vetro and the Arn0+ Shard. Any remote button wakes the screen.',
         pan: 'Slow move across the photo so stills do not burn in. The clock drifts too.',
-        panSpeed: 'How fast each drift pass runs.',
+        panSpeed: 'How fast each drift pass runs, independent of Photo every.',
         blur: 'Soft side fill for tall photos. Off shows plain bars instead.'
     };
 

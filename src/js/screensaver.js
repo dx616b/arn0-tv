@@ -75,19 +75,17 @@
     var VIEW_W = PanMath.VIEW_W;
     var VIEW_H = PanMath.VIEW_H;
     var PAN_SPEEDS = [
-        // Each leg lasts the photo interval times this factor.
+        // Each leg lasts the fixed drift baseline times this factor.
         { key: 'slow', label: 'Slow', factor: 1.7 },
         { key: 'normal', label: 'Normal', factor: 1.25 },
         { key: 'fast', label: 'Fast', factor: 0.5 }
     ];
     // Portrait zoom legs run slower than landscape pan (factor > 1).
     var ZOOM_LEG_FACTOR = 1.6;
-    var HELD_LEG_MS = 90 * 1000;    // one leg of the drift when a single photo is held
-    var FADE_MS = 2000;             // crossfade, also set as the default in the stylesheet
+    var DRIFT_LEG_MS = 90 * 1000;   // fixed baseline for one drift pass, independent of photo changes
+    var FADE_MS = 1000;             // crossfade, also set as the default in the stylesheet
     var CANVAS_TEXTURE_SETTLE_MS = 250; // safe fallback for TVs with a slow or uncertain compositor
     var CANVAS_TEXTURE_FAST_SETTLE_MS = 200; // shave a little wait only after stable quick paint frames
-    var PORTRAIT_FADE_MIN_MS = 1700;
-    var PORTRAIT_FADE_MAX_MS = 2300; // 2 s median; add gentle variation only between portrait photos
     var CLOCK_FADE_MS = 900;
     // Lab (Settings -> Advanced -> Lab): a switch for a TV that has trouble with the canvas.
     var RENDER_TEST = [
@@ -250,10 +248,9 @@
         return i < 0 ? 0 : i;
     }
 
-    // How long one leg lasts: photo interval (or held-photo default), scaled by Drift speed.
+    // Drift speed alone sets the pass duration; Photo every only controls picture changes.
     function legMs() {
-        var base = rotating() ? photoEvery().ms : HELD_LEG_MS;
-        return Math.max(8 * 1000, Math.round(base * panSpeed().factor));
+        return Math.max(8 * 1000, Math.round(DRIFT_LEG_MS * panSpeed().factor));
     }
 
     function retimePanLeg(flipMs, animMs, speedFactor) {
@@ -406,8 +403,8 @@
 
     /*
      * The drift is one CSS transition per leg: set once, run by the compositor, no JavaScript
-     * per frame. Duration follows Screen saver → photo every (or the held-photo leg), scaled by
-     * Drift speed. Drift Off parks the photo centred (no pan / portrait zoom).
+     * per frame. Duration depends only on Drift speed, not on how often pictures change.
+     * Drift Off parks the photo centred (no pan / portrait zoom).
      */
     function startPan() {
         if (!panOn() || paused) {
@@ -622,12 +619,6 @@
             } catch (e) { /* fall through to showing it now */ }
         }
         go();
-    }
-
-    function photoFadeMs(portrait, first) {
-        if (!portrait || first) return FADE_MS;
-        return Math.round(PORTRAIT_FADE_MIN_MS +
-            Math.random() * (PORTRAIT_FADE_MAX_MS - PORTRAIT_FADE_MIN_MS));
     }
 
     function setOpacityFade(el, duration) {
@@ -845,7 +836,7 @@
                     }
                 })(blurImgs[bi]);
             }
-            var fadeMs = photoFadeMs(contain, instantFirst);
+            var fadeMs = FADE_MS;
             function reveal() {
                 if (!open || token !== photoToken) return;
                 var resume = (panResume && w.key && panResume.key === w.key) ? panResume : null;
@@ -858,7 +849,9 @@
                     // crossfade and the drift both animate instead of jumping.
                     startPan();
                 }
-                if (contain && !instantFirst) {
+                if (!instantFirst) {
+                    // Starting a landscape pan replaces the layer transition with transform only.
+                    // Restore opacity on both layers, regardless of the incoming photo's shape.
                     setOpacityFade(back, fadeMs);
                     setOpacityFade(old, fadeMs);
                 }
@@ -2180,7 +2173,7 @@
         if (!paused && !screenIsOff && rotating() && now >= nextPhotoAt) {
             advancePhoto();
         } else if (nextPanAt && now >= nextPanAt) {
-            // A held photo has reached the far corner; send it back the other way.
+            // The photo has reached the far corner; send it back the other way.
             startPan();
         }
     }

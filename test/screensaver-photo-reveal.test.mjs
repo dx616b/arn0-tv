@@ -66,19 +66,12 @@ test('a portrait layer waits for its blur image and decode, including the full-p
     assert.equal(t.size(), 0);
 });
 
-test('portrait photo fades vary gently around two seconds; first and landscape reveals stay unchanged', () => {
-    const ctx = vm.createContext({
-        FADE_MS: 2000, PORTRAIT_FADE_MIN_MS: 1700, PORTRAIT_FADE_MAX_MS: 2300,
-        Math: { random: () => 0, round: Math.round }
-    });
-    vm.runInContext(functionSource('photoFadeMs'), ctx);
-    assert.equal(ctx.photoFadeMs(true, false), 1700);
-    ctx.Math.random = () => 0.5;
-    assert.equal(ctx.photoFadeMs(true, false), 2000, 'the median is the current two-second fade');
-    ctx.Math.random = () => 1;
-    assert.equal(ctx.photoFadeMs(true, false), 2300);
-    assert.equal(ctx.photoFadeMs(false, false), 2000, 'landscape stays fixed');
-    assert.equal(ctx.photoFadeMs(true, true), 2000, 'first photo stays unchanged');
+test('portrait and landscape photo swaps use the same fixed 1-second crossfade', () => {
+    assert.match(source, /var FADE_MS = 1000;/);
+    assert.match(source, /var fadeMs = FADE_MS;/);
+    assert.doesNotMatch(source, /PORTRAIT_FADE|photoFadeMs/);
+    const css = fs.readFileSync(new URL('../src/css/style.css', import.meta.url), 'utf8');
+    assert.match(css, /\.ss-photo \{[^}]*transition: opacity 1000ms linear;/);
 });
 
 test('portrait fade timing preserves an existing pan transition', () => {
@@ -87,6 +80,51 @@ test('portrait fade timing preserves an existing pan transition', () => {
     const el = { style: { transition: 'transform 75000ms linear, opacity 2000ms linear' } };
     ctx.setOpacityFade(el, 2300);
     assert.equal(el.style.transition, 'transform 75000ms linear, opacity 2300ms linear');
+});
+
+test('photo swaps crossfade both layers while preserving landscape drift and portrait zoom', () => {
+    const revealStart = source.indexOf('            function reveal() {');
+    const revealEnd = source.indexOf('            function revealPrepared()', revealStart);
+    for (const incomingPortrait of [false, true]) {
+        for (const outgoingPortrait of [false, true]) {
+            const makeLayer = portrait => ({
+                style: { transition: portrait ? 'opacity 2000ms linear' : 'transform 60000ms linear' },
+                sharp: { style: {}, offsetWidth: 1920 },
+                classList: { contains: () => portrait }
+            });
+            const old = makeLayer(outgoingPortrait);
+            const back = makeLayer(incomingPortrait);
+            let released;
+            const ctx = vm.createContext({
+                open: true, token: 1, photoToken: 1, panResume: null, w: {},
+                layers: [old, back], front: 0, back, old, contain: incomingPortrait,
+                instantFirst: false, fadeMs: 1000,
+                panSign: 1, paused: false, nextPanAt: 0,
+                FADE_MS: 1000, ZOOM_LEG_FACTOR: 2,
+                sharpEl: layer => layer.sharp, panOn: () => true,
+                legMs: () => 60000, currentU: () => -1,
+                panSpeed: () => ({ factor: 1 }), pose: () => 'translate3d(20px,0,0)',
+                syncClockDrift: () => {},
+                resetPan: layer => { layer.style.transition = 'none'; },
+                releaseHidden: (layer, duration) => { released = { layer, duration }; },
+                firstPhotoReady: () => {}
+            });
+            for (const name of ['runPanLeg', 'startPan', 'setOpacityFade']) {
+                vm.runInContext(functionSource(name), ctx);
+            }
+            vm.runInContext(source.slice(revealStart, revealEnd), ctx);
+            ctx.reveal();
+            const label = `${outgoingPortrait ? 'portrait' : 'landscape'} to ${incomingPortrait ? 'portrait' : 'landscape'}`;
+            assert.ok(back.style.transition.includes(`opacity ${ctx.fadeMs}ms linear`), label + ': incoming fades');
+            assert.ok(old.style.transition.includes(`opacity ${ctx.fadeMs}ms linear`), label + ': outgoing fades');
+            if (incomingPortrait) assert.equal(back.sharp.style.transition, 'transform 120000ms linear', label + ': zoom preserved');
+            else assert.ok(back.style.transition.includes('transform 60000ms linear'), label + ': pan preserved');
+            assert.equal(back.style.opacity, '1', label);
+            assert.equal(old.style.opacity, '0', label);
+            assert.equal(released.layer, old);
+            assert.equal(released.duration, ctx.fadeMs);
+        }
+    }
 });
 
 test('portrait swaps wait for the sharp picture and side fill, then prime both before crossfading', () => {

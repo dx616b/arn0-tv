@@ -192,22 +192,25 @@ test('Lab passes the row to an action and no longer stacks a log listener per re
     assert.match(home, /if \(!labLogHooked\) \{\s*labLogHooked = true;\s*DevLog\.onLine\(paintLabLog\);/);
 });
 
-test('drift speed: every step is a leg of the photo interval times its factor', () => {
+test('all drift speeds stay fixed across photo intervals and rotation modes', () => {
     const speeds = source.slice(source.indexOf('var PAN_SPEEDS'), source.indexOf('];', source.indexOf('var PAN_SPEEDS')));
     const factor = key => Number(speeds.match(new RegExp("key: '" + key + "'[^}]*factor: ([0-9.]+)"))[1]);
-    assert.equal(factor('slow'), 1.7);
-    assert.equal(factor('normal'), 1.25);
-    assert.equal(factor('fast'), 0.5);
-    // A 75 s photo interval gives a 93.75 s Normal pan; portrait zoom stretches that same
-    // speed-scaled duration by the portrait factor.
-    const ctx = vm.createContext({
-        rotating: () => true, photoEvery: () => ({ ms: 75000 }), HELD_LEG_MS: 90000,
-        panSpeed: () => ({ factor: factor('normal') })
-    });
-    vm.runInNewContext(functionSource('legMs'), ctx);
-    assert.equal(ctx.legMs(), 93750);
+    const baseline = Number(source.match(/var DRIFT_LEG_MS = ([0-9]+) \* 1000;/)[1]) * 1000;
+    assert.equal(baseline, 90000);
     const zoomFactor = Number(source.match(/var ZOOM_LEG_FACTOR = ([0-9.]+);/)[1]);
-    assert.equal(Math.round(ctx.legMs() * zoomFactor), 150000);
+    for (const [speed, duration] of [['slow', 153000], ['normal', 112500], ['fast', 45000]]) {
+        for (const rotating of [false, true]) {
+            for (const interval of [15000, 75000, 300000]) {
+                const ctx = vm.createContext({
+                    rotating: () => rotating, photoEvery: () => ({ ms: interval }),
+                    DRIFT_LEG_MS: baseline, panSpeed: () => ({ factor: factor(speed) })
+                });
+                vm.runInContext(functionSource('legMs'), ctx);
+                assert.equal(ctx.legMs(), duration, `${speed}, rotating=${rotating}, interval=${interval}`);
+                assert.equal(Math.round(ctx.legMs() * zoomFactor), duration * 1.6, 'portrait zoom stays fixed too');
+            }
+        }
+    }
 });
 
 test('portrait zoom resumes using the newly selected Drift speed', () => {
