@@ -2959,10 +2959,25 @@
         }
     }
 
+    var homeCpuSnapshotLogged = false;
+
+    function logHomeCpuSnapshot(snap) {
+        if (homeCpuSnapshotLogged) return;
+        homeCpuSnapshotLogged = true;
+        var cpu = snap && snap.cpu;
+        if (cpu && cpu.ok && cpu.value && typeof cpu.value.load === 'number') {
+            DevLog.log('Home CPU snapshot: load=' + cpu.value.load + ', cores=' + cpu.value.coreCount +
+                ', source=' + cpu.value.source);
+        } else {
+            DevLog.log('Home CPU snapshot failed: ' + String(cpu && cpu.error || 'missing result'));
+        }
+    }
+
     function tickSystemStats() {
         if (document.hidden || !systemStatsOn() || !UI.isVisible('home') || !window.SystemInfo) return;
         SystemInfo.snapshot({ includeCpuTotal: true }).then(function (snap) {
             if (document.hidden || !systemStatsOn() || !UI.isVisible('home')) return;
+            logHomeCpuSnapshot(snap);
             renderSystemStats(snap);
         });
     }

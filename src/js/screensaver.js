@@ -77,7 +77,7 @@
     var PAN_SPEEDS = [
         // Each leg lasts the photo interval times this factor.
         { key: 'slow', label: 'Slow', factor: 1.7 },
-        { key: 'normal', label: 'Normal', factor: 1 },
+        { key: 'normal', label: 'Normal', factor: 1.25 },
         { key: 'fast', label: 'Fast', factor: 0.5 }
     ];
     // Portrait zoom legs run slower than landscape pan (factor > 1).
@@ -254,6 +254,10 @@
     function legMs() {
         var base = rotating() ? photoEvery().ms : HELD_LEG_MS;
         return Math.max(8 * 1000, Math.round(base * panSpeed().factor));
+    }
+
+    function retimePanLeg(flipMs, animMs, speedFactor) {
+        return PanMath.retimeLeg(flipMs, animMs, speedFactor, panSpeed().factor);
     }
 
     /*
@@ -527,7 +531,7 @@
         if (contain && animMs == null) flip = Math.round(flip * ZOOM_LEG_FACTOR);
         nextPanAt = now + flip;
         var anim = Math.max(800, animMs != null ? animMs : flip);
-        layer._leg = { from: fromU, to: panSign, start: now, dur: anim };
+        layer._leg = { from: fromU, to: panSign, start: now, dur: anim, speedFactor: panSpeed().factor };
         // Opacity and transform on separate transitions — combining them on Tizen caused scan lines.
         if (contain) {
             layer.style.transition = 'opacity ' + FADE_MS + 'ms linear';
@@ -566,6 +570,7 @@
             toU: fz.toU,
             flipIn: fz.flipIn,
             animIn: fz.animIn,
+            speedFactor: fz.speedFactor,
             portrait: layer.classList.contains('contain')
         };
     }
@@ -574,8 +579,10 @@
     function continueFrozen(layer, fz) {
         applyPose(layer, fz.u);
         panSign = fz.toU;
-        if (fz.flipIn > 0) runPanLeg(fz.flipIn, fz.u, fz.animIn);
-        else startPan();
+        if (fz.flipIn > 0) {
+            var timing = retimePanLeg(fz.flipIn, fz.animIn, fz.speedFactor);
+            runPanLeg(timing.flipMs, fz.u, timing.animMs);
+        } else startPan();
     }
 
     // Same photo after Home: continue the frozen leg rather than resetting to a corner.
@@ -1205,7 +1212,8 @@
                 u: legU(leg, now),
                 to: leg.to,
                 flip: Math.max(0, nextPanAt - now),
-                anim: Math.max(0, leg.start + leg.dur - now)
+                anim: Math.max(0, leg.start + leg.dur - now),
+                speedFactor: leg.speedFactor || panSpeed().factor
             } : null;
             paused = true;
             freezePan();
@@ -1239,7 +1247,8 @@
             return;
         }
         panSign = p.to;
-        runPanLeg(p.flip, p.u, p.anim);
+        var timing = retimePanLeg(p.flip, p.anim, p.speedFactor);
+        runPanLeg(timing.flipMs, p.u, timing.animMs);
     }
 
     // Back and forward follow the list of photos already shown (Wallpaper.list), by position.
@@ -2001,7 +2010,8 @@
                         u: u,
                         toU: leg.to,
                         flipIn: flipIn,
-                        animIn: Math.max(0, leg.start + leg.dur - now)
+                        animIn: Math.max(0, leg.start + leg.dur - now),
+                        speedFactor: leg.speedFactor || panSpeed().factor
                     };
                 }
                 layer._leg = null;
