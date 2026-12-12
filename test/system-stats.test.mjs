@@ -64,6 +64,7 @@ test('companion reader independently reports procfs and statfs availability', as
     assert.equal(result.memory.value.totalBytes, 1876132 * 1024);
     assert.equal(result.storage.ok, true);
     assert.equal(result.storage.value.availableBytes, 25 * 4096);
+    assert.deepEqual(result.temperature, { ok: false, reason: 'thermal-sensors-unavailable' });
 });
 
 test('companion reader reports unavailable storage when statfs is unsupported', async () => {
@@ -86,6 +87,25 @@ test('procfs parsers validate load, uptime, per-core counters, network totals an
     assert.deepEqual(parseSwaps('Filename Type Size Used Priority\n/dev/zram0 partition 1125440 634976 -2'), [
         { name: '/dev/zram0', totalBytes: 1125440 * 1024, usedBytes: 634976 * 1024 }
     ]);
+});
+
+test('temperature reader falls back to Samsung SoC thermal sysfs format', async () => {
+    const fakeFs = {
+        readFileSync(path) {
+            if (path === '/proc/meminfo') return MEMINFO;
+            if (path === '/sys/devices/platform/soc/thermal/temperature') return '64 64 61 62 63 58';
+            throw new Error('ENOENT');
+        },
+        statfs(path, callback) { callback(null, { bsize: 4096, blocks: 100, bavail: 25 }); },
+        readdirSync(path) {
+            if (path === '/sys/class/thermal') return [];
+            if (path === '/sys/block') return [];
+            if (path === '/sys/devices/platform/soc') return ['thermal'];
+            throw new Error('ENOENT');
+        }
+    };
+    const stats = await new Promise(resolve => createReader(fakeFs).details(resolve));
+    assert.deepEqual(stats.temperature, { ok: true, value: [{ name: 'SoC', temperatureC: 64 }] });
 });
 
 test('local system readings collect available procfs and sysfs sources independently', async () => {

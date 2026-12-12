@@ -122,6 +122,7 @@ var server = http.createServer(function (req, res) {
         systemStats.read(function (stats) {
             cpu.memory = stats.memory;
             cpu.storage = stats.storage;
+            cpu.temperature = stats.temperature;
             json(res, 200, cpu, origin);
         });
         return;

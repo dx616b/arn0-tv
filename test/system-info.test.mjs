@@ -304,7 +304,8 @@ test('Home requests all-core CPU without invoking the Vetro resource endpoint', 
     const { SystemInfo, requests, launches } = loadSystemInfo({
         ok: true, source: 'all-cores', load: 0.125, coreCount: 4,
         memory: { ok: true, value: { totalBytes: 2048, availableBytes: 768, status: 'WARNING' } },
-        storage: { ok: true, value: { totalBytes: 8192, availableBytes: 3072, usedPercent: 63, mount: '/opt' } }
+        storage: { ok: true, value: { totalBytes: 8192, availableBytes: 3072, usedPercent: 63, mount: '/opt' } },
+        temperature: { ok: true, value: [{ name: 'SoC', temperatureC: 64 }] }
     }, 'NORMAL', 0, { appId: 'Arn0Lnchr0.Launcher' });
     const snap = await SystemInfo.snapshot({ includeCpuTotal: true });
     assert.equal(snap.cpu.value.load, 0.125);
@@ -314,6 +315,7 @@ test('Home requests all-core CPU without invoking the Vetro resource endpoint', 
     assert.equal(snap.memory.value.availableBytes, 768);
     assert.equal(snap.storage.value.units[0].capacity, 8192, 'Home should prefer companion storage over Tizen');
     assert.equal(snap.storage.value.units[0].availableCapacity, 3072);
+    assert.equal(snap.cpu.value.temperatureC, 64);
     assert.equal(snap.memorySource, 'companion');
     assert.equal(snap.storageSource, 'companion');
     assert.equal(snap.vetroResources, null);

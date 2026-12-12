@@ -18,11 +18,11 @@ function node() {
 }
 const GB = 1024 ** 3;
 function setup(status = 'NORMAL', available = 2 * GB, capacity = 4 * GB,
-    memoryAvailable = 768 * 1024 ** 2, memoryTotal = 2 * GB) {
-    const nodes = Object.fromEntries(['cpu', 'mem', 'storage'].map(key => ['home-sys-' + key, node()]));
+    memoryAvailable = 768 * 1024 ** 2, memoryTotal = 2 * GB, temperatureC = null) {
+    const nodes = Object.fromEntries(['cpu', 'mem', 'storage', 'temp'].map(key => ['home-sys-' + key, node()]));
     const ctx = vm.createContext({
         sysUnavailableLogged: true,
-        SYS_ICONS: { CPU: '<rect/>', Memory: '<rect/>', Storage: '<path/>' },
+        SYS_ICONS: { CPU: '<rect/>', Memory: '<rect/>', Storage: '<path/>', Temperature: '<path/>' },
         $: id => nodes[id],
         el(tag, cls, text = '') { const value = node(); value.className = cls; value.textContent = text; return value; },
         SystemInfo: { pct: value => Math.round(value * 100) + '%', bytes: value => value / GB + ' GB' }
@@ -30,7 +30,7 @@ function setup(status = 'NORMAL', available = 2 * GB, capacity = 4 * GB,
     for (const name of ['sysLevelClass', 'storageFreeLabel', 'memoryAvailableLabel', 'setSysItem', 'renderSystemStats']) {
         vm.runInContext(functionSource(name), ctx);
     }
-    ctx.renderSystemStats({ cpu: { ok: true, value: { load: 0.25 } },
+    ctx.renderSystemStats({ cpu: { ok: true, value: { load: 0.25, temperatureC } },
         memory: { ok: true, value: { status, availableBytes: memoryAvailable, totalBytes: memoryTotal } },
         storage: { ok: true, value: { units: [{ capacity, availableCapacity: available }] } } });
     return { ctx, nodes };
@@ -46,6 +46,16 @@ test('Home resources show CPU, available RAM and free storage as numeric values'
     assert.equal(nodes['home-sys-mem'].children.length, 2, 'memory has an icon and a numeric value, no status dot');
     assert.equal(nodes['home-sys-cpu'].children[0].attrs['aria-hidden'], 'true');
     assert.match(nodes['home-sys-cpu'].children[0].innerHTML, /<svg/);
+});
+
+test('Home shows temperature only when the companion provides a reading', () => {
+    const unavailable = setup().nodes['home-sys-temp'];
+    assert.equal(unavailable.textContent, '');
+    assert.match(unavailable.className, /hidden/);
+    const available = setup('NORMAL', 2 * GB, 4 * GB, 768 * 1024 ** 2, 2 * GB, 64.4).nodes['home-sys-temp'];
+    assert.equal(available.textContent, '64 °C');
+    assert.doesNotMatch(available.className, /hidden/);
+    assert.equal(available.attrs['aria-label'], 'Temperature: 64 °C');
 });
 
 test('Home free storage always uses GB, including less than one GB', () => {

@@ -268,6 +268,10 @@
                 mount: String(storage.mount || '/opt').slice(0, 32)
             };
         }
+        var temperature = data.temperature && data.temperature.ok === true && data.temperature.value[0];
+        if (temperature && finiteRange(temperature.temperatureC, -20, 200)) {
+            value.temperatureC = temperature.temperatureC;
+        }
         return value;
     }
 
@@ -448,6 +452,11 @@
                     ' / ' + bytes(value.storage.totalBytes) + ' (' + value.storage.mount + ')');
             } else {
                 DevLog.log('  Storage unavailable from companion');
+            }
+            if (value && typeof value.temperatureC === 'number') {
+                DevLog.log('  Temperature -> ' + Math.round(value.temperatureC) + ' °C');
+            } else {
+                DevLog.log('  Temperature unavailable from companion');
             }
             DevLog.log('--- Home companion stats probe end ---');
         }, function (error) {

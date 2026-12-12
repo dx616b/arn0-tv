@@ -2861,7 +2861,8 @@
         CPU: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6"/>' +
             '<path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3"/>',
         Memory: '<rect x="3" y="6" width="18" height="11" rx="2"/><path d="M7 10v3m5-3v3m5-3v3M6 17v3m4-3v3m4-3v3m4-3v3"/>',
-        Storage: '<path d="m5 4-2 9v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6l-2-9zM3 13h18"/><path d="M16 17h2"/>'
+        Storage: '<path d="m5 4-2 9v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6l-2-9zM3 13h18"/><path d="M16 17h2"/>',
+        Temperature: '<path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0Z"/><path d="M12 12v5"/>'
     };
 
     function setSysItem(itemEl, fraction, label, value) {
@@ -2912,6 +2913,15 @@
         setSysItem($('home-sys-storage'), storageLevel, 'Storage',
             usable ? storageFreeLabel(unit.availableCapacity) : 'n/a');
 
+        var temperature = cpu && cpu.ok && cpu.value && cpu.value.temperatureC;
+        var temperatureItem = $('home-sys-temp');
+        if (typeof temperature === 'number' && isFinite(temperature)) {
+            setSysItem(temperatureItem, null, 'Temperature', Math.round(temperature) + ' °C');
+        } else if (temperatureItem) {
+            temperatureItem.textContent = '';
+            temperatureItem.className = 'home-sys-item hidden';
+            temperatureItem.setAttribute('aria-label', '');
+        }
 
         // Once, not every tick: tells us from a real device whether this TV's sandboxed
         // systeminfo supports these aspects at all (see Settings → Advanced → System for detail).
