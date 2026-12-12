@@ -30,11 +30,11 @@
          near ~5s when resume hangs. JS must still gate network/decode on document.hidden. -->
     <tizen:profile name="tv-samsung"/>
 
-    <!-- Loopback-only, read-only bridge to Vetro's local RAM monitor; no shell or LAN listener. -->
+    <!-- Loopback-only Arn0+ companion for local CPU readings; optional Vetro routes are loaded on demand. -->
     <tizen:service id="Arn0Lnchr0.svc" auto-restart="true" on-boot="true">
         <tizen:content src="service/main.js"/>
-        <tizen:name>Arn0+ Resource Bridge</tizen:name>
-        <tizen:description>Read-only local resource monitor bridge.</tizen:description>
+        <tizen:name>Arn0+ Companion</tizen:name>
+        <tizen:description>Local CPU companion; optional Vetro integration is loaded only on demand.</tizen:description>
     </tizen:service>
 
     <tizen:setting screen-orientation="landscape" context-menu="disable"

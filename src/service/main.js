@@ -2,15 +2,23 @@
 
 var http = require('http');
 var url = require('url');
-var VetroMemory = require('./vetro-memory.js');
-var VetroScreenOff = require('./vetro-screen-off.js');
+var VetroMemory = null;
+var VetroScreenOff = null;
 var sampleCpu = require('./cpu-total.js').createSampler();
+
+// Keep Home's local CPU companion independent of Vetro. Load the optional Vetro modules only when
+// a Vetro-backed route is actually requested, so a CPU request never needs Vetro code or connectivity.
+function loadVetroModules() {
+    if (!VetroMemory) VetroMemory = require('./vetro-memory.js');
+    if (!VetroScreenOff) VetroScreenOff = require('./vetro-screen-off.js');
+}
 var PORT = 8123;
 var CACHE_MS = 5000;
 var cache = {};
 var pending = {};
 
 function memory(port, force, callback) {
+    loadVetroModules();
     var key = port ? String(port) : 'auto';
     var cached = cache[key];
     if (!force && cached && Date.now() - cached.at < CACHE_MS) {
@@ -78,6 +86,7 @@ var server = http.createServer(function (req, res) {
     var parsed = url.parse(String(req.url || ''), true);
     if (req.method === 'POST' && parsed.pathname === '/screen-off') {
         // Asks Vetro's "Arn0+" Shard to turn the screen off; see vetro-screen-off.js.
+        loadVetroModules();
         req.resume();
         var offPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
         if (offPort === null) {
@@ -90,6 +99,7 @@ var server = http.createServer(function (req, res) {
         return;
     }
     if (req.method === 'GET' && parsed.pathname === '/vetro-status') {
+        loadVetroModules();
         var statusPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
         if (statusPort === null) {
             json(res, 400, { ok: false, reason: 'invalid-port' }, origin);

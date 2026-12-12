@@ -27,22 +27,33 @@ jobs:
       - name: Build .wgt
         run: npm run build
 
-      - name: Name package
+      - name: Build Vetro Shard
+        run: npm run pack:shard
+
+      - name: Name packages
         id: pkg
         run: |
+          set -eu
           ver=$(python3 -c "import re,sys; t=open('src/config.xml').read(); m=re.search(r'<widget\\b[^>]*\\bversion=\"([^\"]+)\"', t, re.S); print(m.group(1) if m else sys.exit('no widget version'))")
+          shard=$(python3 -c "import json; print(json.load(open('shards/arn0/manifest.json'))['version'])")
           echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "shard_version=$shard" >> "$GITHUB_OUTPUT"
           node -e 'require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "is_prerelease=" + require("./package.json").version.includes("-") + "\n")'
-          echo "Package version $ver"
+          echo "Launcher version $ver; shard version $shard"
           cp dist/Arn0Plus.wgt "dist/Arn0Plus-${ver}.wgt"
           sha256sum "dist/Arn0Plus-${ver}.wgt" | tee "dist/Arn0Plus-${ver}.wgt.sha256"
+          shard_file="dist/arn0-${shard}.vplugin"
+          test -s "$shard_file"
+          sha256sum "$shard_file" | tee "${shard_file}.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: arn0-plus-wgt
+          name: arn0-plus-packages
           path: |
             dist/Arn0Plus*.wgt
             dist/Arn0Plus*.wgt.sha256
+            dist/arn0-*.vplugin
+            dist/arn0-*.vplugin.sha256
           if-no-files-found: error
 
   publish:
@@ -55,7 +66,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: arn0-plus-wgt
+          name: arn0-plus-packages
           path: dist
 
       - name: Publish latest build (main)
@@ -76,6 +87,8 @@ jobs:
           files: |
             dist/Arn0Plus-*.wgt
             dist/Arn0Plus-*.wgt.sha256
+            dist/arn0-*.vplugin
+            dist/arn0-*.vplugin.sha256
           fail_on_unmatched_files: true
 
       - name: Publish versioned release (tag)
@@ -90,4 +103,6 @@ jobs:
           files: |
             dist/Arn0Plus-*.wgt
             dist/Arn0Plus-*.wgt.sha256
+            dist/arn0-*.vplugin
+            dist/arn0-*.vplugin.sha256
           fail_on_unmatched_files: true

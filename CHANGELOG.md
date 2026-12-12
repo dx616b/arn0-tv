@@ -5,6 +5,9 @@
 ### Backgrounds
 - Keep an unconfigured Unsplash or Immich source selected in **One source** mode so its provider-specific setup controls remain available. **Mix** continues to control the roster and rotation only.
 
+### Home
+- If the aggregate CPU endpoint returns 404 after an in-place update, relaunch the packaged resource service once and retry the reading.
+
 ## 0.9.14
 
 ### Screensaver
