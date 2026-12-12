@@ -48,12 +48,12 @@ test('it only does anything when the setting is on', async () => {
     await flush();
     assert.equal(on.requests.length, 1);
     assert.equal(on.requests[0].method, 'POST');
-    assert.equal(on.requests[0].url, 'http://127.0.0.1:8123/screen-off');
+    assert.equal(on.requests[0].url, 'http://127.0.0.1:18123/screen-off');
     assert.deepEqual([...on.logs], ['Screen off via Vetro: ok; press any remote button to turn the screen on']);
     on.wakeKey();
     await flush(); await flush();
     assert.equal(on.requests[1].method, 'POST');
-    assert.equal(on.requests[1].url, 'http://127.0.0.1:8123/screen-wake');
+    assert.equal(on.requests[1].url, 'http://127.0.0.1:18123/screen-wake');
     on.wakeKey();
     await flush();
     assert.equal(on.requests.length, 2, 'only the first delivered key notifies Vetro');
@@ -74,10 +74,10 @@ test('the configured Vetro port is passed on', async () => {
     f.ScreenOff.request();
     await flush();
     await flush();
-    assert.equal(f.requests[0].url, 'http://127.0.0.1:8123/screen-off?port=9010');
+    assert.equal(f.requests[0].url, 'http://127.0.0.1:18123/screen-off?port=9010');
     f.wakeKey();
     await flush(); await flush();
-    assert.equal(f.requests[1].url, 'http://127.0.0.1:8123/screen-wake?port=9010');
+    assert.equal(f.requests[1].url, 'http://127.0.0.1:18123/screen-wake?port=9010');
 });
 
 test('every failure is logged in words, and tells the user what is missing', async () => {

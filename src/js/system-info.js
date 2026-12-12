@@ -200,7 +200,7 @@
                 var query = [];
                 if (configuredPort) query.push('port=' + configuredPort);
                 if (force) query.push('force=1');
-                var url = 'http://127.0.0.1:8123/resources' + (query.length ? '?' + query.join('&') : '');
+                var url = 'http://127.0.0.1:18123/resources' + (query.length ? '?' + query.join('&') : '');
                 xhr.open('GET', url, true);
                 xhr.timeout = 12000; // The service bounds its port scan to six seconds.
                 xhr.onload = function () {
@@ -290,7 +290,7 @@
             }
             try {
                 xhr = new XMLHttpRequest();
-                xhr.open('GET', 'http://127.0.0.1:8123/cpu', true);
+                xhr.open('GET', 'http://127.0.0.1:18123/cpu', true);
                 xhr.timeout = 2000;
                 xhr.onload = function () {
                     if (settled) return;
@@ -402,7 +402,7 @@
             }
             try {
                 xhr = new XMLHttpRequest();
-                xhr.open('GET', 'http://127.0.0.1:8123' + endpoint, true);
+                xhr.open('GET', 'http://127.0.0.1:18123' + endpoint, true);
                 xhr.timeout = 5000;
                 xhr.onload = function () {
                     if (xhr.status !== 200) {
@@ -514,7 +514,8 @@
         actions: function () {
             return [
                 { label: 'Home companion stats probe', run: probeHomeCompanion },
-                { label: 'Companion process visibility probe', run: probeCompanionProcesses }
+                { label: 'Companion process visibility probe', run: probeCompanionProcesses },
+                { label: 'Companion startup diagnostic (port 18123)', run: function () { return window.CompanionDiagnostic.run(); } }
             ];
         }
     };

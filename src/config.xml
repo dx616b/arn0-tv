@@ -20,6 +20,7 @@
     <!-- Open-Meteo request for the screen saver (js/config.js → weather) and the development log -->
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
     <access origin="*" subdomains="true"/>
+    <access origin="http://127.0.0.1:18123" subdomains="false"/>
     <access origin="http://127.0.0.1:8123" subdomains="false"/>
 
     <!-- Lets the TV start the app in the background at power-on so opening it is faster -->

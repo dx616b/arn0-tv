@@ -13,7 +13,7 @@
 (function () {
     'use strict';
 
-    var ENDPOINT = 'http://127.0.0.1:8123';
+    var ENDPOINT = 'http://127.0.0.1:18123';
     var TIMEOUT_MS = 18000;     // 6 s discovery plus the companion's 10 s Shard request deadline
     var SHARD = 'Arn0+';
 

@@ -83,7 +83,7 @@ test('unsupported/invalid CPU counters return unavailable rather than a guessed 
 test('local /cpu endpoint samples total CPU without triggering Vetro requests', async t => {
     let vetroRequests = 0;
     const source = readFileSync(new URL('../src/service/main.js', import.meta.url), 'utf8')
-        .replace('var PORT = 8123;', 'var PORT = 0;');
+        .replace('var PORT = 18123;', 'var PORT = 0;');
     const context = {
         console,
         require(name) {
@@ -102,6 +102,15 @@ test('local /cpu endpoint samples total CPU without triggering Vetro requests', 
     await once(context.server, 'listening');
     t.after(() => new Promise(resolve => { context.server.close(resolve); context.server.closeAllConnections(); }));
     const base = `http://127.0.0.1:${context.server.address().port}`;
+    const health = await fetch(base + '/health');
+    assert.equal(health.status, 200);
+    const identity = await health.json();
+    assert.equal(identity.service, 'Arn0+ Companion');
+    assert.equal(identity.build, 'issue96-port18123-1');
+    assert.equal(identity.port, context.server.address().port);
+    assert.ok(identity.uptimeSeconds >= 0);
+    const healthRefused = await fetch(base + '/health', { headers: { Origin: 'https://example.com' } });
+    assert.equal(healthRefused.status, 403);
     const response = await fetch(base + '/cpu');
     assert.equal(response.status, 200);
     const payload = await response.json();
@@ -122,7 +131,7 @@ test('local /cpu endpoint samples total CPU without triggering Vetro requests', 
 test('local /system serves extended companion readings without loading Vetro modules', async t => {
     let vetroLoads = 0;
     const source = readFileSync(new URL('../src/service/main.js', import.meta.url), 'utf8')
-        .replace('var PORT = 8123;', 'var PORT = 0;');
+        .replace('var PORT = 18123;', 'var PORT = 0;');
     const readings = { loadAverage: { ok: true, value: [1, 2, 3] } };
     const context = {
         console,
@@ -157,7 +166,7 @@ test('local POST /screen-off runs the Vetro rule, answers with the reason, and r
     const runs = [];
     const wakes = [];
     const source = readFileSync(new URL('../src/service/main.js', import.meta.url), 'utf8')
-        .replace('var PORT = 8123;', 'var PORT = 0;');
+        .replace('var PORT = 18123;', 'var PORT = 0;');
     let outcome = null;
     const context = {
         console,

@@ -23,7 +23,7 @@ vm.runInNewContext(pureSource, context);
 
 test('resource details identifies the Arn0+ companion and never requires Vetro', () => {
     assert.equal(context.sourceNote({ ok: true }), 'Source: Arn0+ companion.');
-    assert.match(context.sourceNote({ ok: false, error: 'companion-unreachable' }), /not reachable on port 8123/);
+    assert.match(context.sourceNote({ ok: false, error: 'companion-unreachable' }), /not reachable on port 18123/);
     assert.match(context.sourceNote({ ok: false, error: 'system-http-404' }), /older than this page/);
     assert.doesNotMatch(source, /includeVetro|vetroResources|Connecting to the Vetro/);
     assert.match(source, /cpuThermal\.classList\.toggle\('hidden', !temperature\)/);

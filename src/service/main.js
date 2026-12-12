@@ -13,7 +13,9 @@ function loadVetroModules() {
     if (!VetroMemory) VetroMemory = require('./vetro-memory.js');
     if (!VetroScreenOff) VetroScreenOff = require('./vetro-screen-off.js');
 }
-var PORT = 8123;
+var PORT = 18123;
+var DIAGNOSTIC_BUILD = 'issue96-port18123-1';
+var startedAt = Date.now();
 var CACHE_MS = 5000;
 var cache = {};
 var pending = {};
@@ -117,6 +119,11 @@ var server = http.createServer(function (req, res) {
         json(res, 405, { ok: false }, origin);
         return;
     }
+    if (parsed.pathname === '/health') {
+        json(res, 200, { ok: true, service: 'Arn0+ Companion', build: DIAGNOSTIC_BUILD,
+            port: server.address().port, uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000) }, origin);
+        return;
+    }
     if (parsed.pathname === '/cpu') {
         var cpu = sampleCpu();
         systemStats.read(function (stats) {
@@ -156,6 +163,9 @@ var server = http.createServer(function (req, res) {
 });
 
 server.on('error', function (error) {
-    console.error('Arn0+ resource bridge could not listen:', error && error.message);
+    console.error('Arn0+ companion ' + DIAGNOSTIC_BUILD + ' failed on 127.0.0.1:' + PORT + ':',
+        error && error.code, error && error.message);
 });
-server.listen(PORT, '127.0.0.1');
+server.listen(PORT, '127.0.0.1', function () {
+    console.log('Arn0+ companion ' + DIAGNOSTIC_BUILD + ' listening on 127.0.0.1:' + server.address().port);
+});
