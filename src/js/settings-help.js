@@ -153,15 +153,16 @@
             body: [
                 'Turn on Home & Appearance → Top Home layout → Resource usage to show a compact icon stack at the right of the header ' +
                     'on Home. CPU is the percentage across all cores; 100% means the whole TV is busy, not just one core or the launcher. ' +
-                    'Memory uses a green, yellow, or red dot for Normal, Warning, or Critical; grey means unavailable. Storage shows free space only.',
-                'Home reads total CPU through the app’s local service and memory/storage through Tizen, without polling Vetro. ' +
+                    'Memory shows available RAM as a number; low and critical readings are highlighted. Storage shows free space only.',
+                'Home reads aggregate CPU and RAM through the local companion, and uses its /opt free-space reading when the service supports it; ' +
+                    'Tizen fills any unavailable memory/storage reading. These Home readings do not poll Vetro. ' +
                     'N/A appears if total CPU cannot be read; it is not guessed from a single-core reading.',
                 'Advanced → Lab includes platform API inventory and render/environment probes in normal installs. They run only ' +
                     'when selected; render benchmarks briefly display a test scene. Results appear in the Lab log. Review model/firmware ' +
                     'details before sharing logs. Experimental power controls are not included in release builds.',
-                'Resource details uses Vetro when reachable and Tizen otherwise. Set Vetro’s custom port under Settings → System → Vetro if needed.',
-                'Settings → System → Resource details shows CPU, RAM, swap, ZRAM, storage, network and temperature. ' +
-                    'Start live samples every 5 seconds; Stop live pauses. No Vetro polling occurs until started.'
+                'Resource details reads CPU, RAM, swap, storage, network and system counters from Arn0+’s local companion. It does not need Vetro or the Shard.',
+                'Settings → System → Resource details shows per-core CPU, used RAM, swap/ZRAM, storage, network rates, load average, uptime and any available frequency/temperature readings. ' +
+                    'Start live samples every 5 seconds; Stop live pauses. Some readings, such as network rates and per-core percentages, appear after a second sample.'
             ]
         }
     ];

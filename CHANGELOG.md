@@ -6,7 +6,12 @@
 - Keep an unconfigured Unsplash or Immich source selected in **One source** mode so its provider-specific setup controls remain available. **Mix** continues to control the roster and rotation only.
 
 ### Home
-- If the aggregate CPU endpoint returns 404 after an in-place update, relaunch the packaged resource service once and retry the reading.
+- If the aggregate CPU endpoint returns 404 after an in-place update, relaunch the packaged companion once and retry the reading.
+- Prefer companion readings for aggregate CPU, available RAM and `/opt` free space; fall back to Tizen when a reading is unavailable.
+- Show available RAM as a number on Home instead of a status dot.
+
+### System
+- Restore Resource details using local companion readings only; show used RAM, per-core CPU and network rates from sample deltas.
 
 ## 0.9.14
 

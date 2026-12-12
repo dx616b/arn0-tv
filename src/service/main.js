@@ -5,6 +5,7 @@ var url = require('url');
 var VetroMemory = null;
 var VetroScreenOff = null;
 var sampleCpu = require('./cpu-total.js').createSampler();
+var systemStats = require('./system-stats.js').createReader();
 
 // Keep Home's local CPU companion independent of Vetro. Load the optional Vetro modules only when
 // a Vetro-backed route is actually requested, so a CPU request never needs Vetro code or connectivity.
@@ -59,7 +60,7 @@ function isLoopbackHost(value) {
 
 function allowedOrigin(origin) {
     // Packaged Tizen widgets normally send "null". Reject ordinary websites even if a browser
-    // is pointed at the local port; the listener is loopback-only and serves just RAM figures.
+    // is pointed at the local port; the listener is loopback-only and serves local resource figures.
     return !origin || origin === 'null' || !/^https?:\/\//i.test(origin);
 }
 
@@ -117,7 +118,19 @@ var server = http.createServer(function (req, res) {
         return;
     }
     if (parsed.pathname === '/cpu') {
-        json(res, 200, sampleCpu(), origin);
+        var cpu = sampleCpu();
+        systemStats.read(function (stats) {
+            cpu.memory = stats.memory;
+            cpu.storage = stats.storage;
+            json(res, 200, cpu, origin);
+        });
+        return;
+    }
+    if (parsed.pathname === '/system') {
+        var systemCpu = sampleCpu();
+        systemStats.details(function (stats) {
+            json(res, 200, { ok: true, cpu: systemCpu, stats: stats }, origin);
+        });
         return;
     }
     if (parsed.pathname !== '/resources') {

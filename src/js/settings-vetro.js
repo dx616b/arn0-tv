@@ -1,7 +1,6 @@
 /*
- * Settings → System → Vetro: the one place for how Arn0+ reaches Vetro. The port is shared by
- * Resource details (RAM readings) and Turn the screen off (Settings → Screen saver); the two
- * buttons check that Vetro and its "Arn0+" Shard are found and that the screen turns off.
+ * Development-only Settings → System → Vetro page. The custom port is used by the optional
+ * screen-off integration; Resource details reads local companion stats and does not use Vetro.
  */
 (function () {
     'use strict';
@@ -71,7 +70,7 @@
         var portChips = el('div', 'chips wrap');
         portChips.appendChild(chip(vetroPort() ? 'Port ' + vetroPort() : 'Auto', true, { kind: 'port' }));
         portBlock.appendChild(portChips);
-        portBlock.appendChild(note('Used by Resource details and by Turn the screen off. OK changes it.'));
+        portBlock.appendChild(note('Used by the optional screen-off feature. OK changes it.'));
         body.appendChild(portBlock);
 
         var testBlock = el('div', 'setting-block');

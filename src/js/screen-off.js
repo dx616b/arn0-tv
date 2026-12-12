@@ -152,10 +152,6 @@
         onDark: onDark,
         describe: describe,
         shardText: shardText,
-        SHARD: SHARD,
-        // Lab: try it without waiting for the saver to go black. The screen goes off at once; any key wakes it.
-        actions: function () {
-            return [{ label: 'Screen off via Vetro: test now (the screen goes off, any key wakes it)', run: function () { request(); } }];
-        }
+        SHARD: SHARD
     };
 })();

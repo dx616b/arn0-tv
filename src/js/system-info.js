@@ -1,7 +1,7 @@
 /*
- * Shared TV resource access. Home uses a lightweight all-core CPU endpoint plus Tizen memory/storage;
- * the resource details page explicitly requests Vetro for RAM totals and additional monitor metrics.
- * When Vetro is unavailable, memory falls back to Tizen's status (or N/A), never guessed bytes.
+ * Shared TV resource access. Home and Resource details prefer readings from the local companion,
+ * falling back to Tizen only where a companion reading is unavailable. Vetro is never required for
+ * ordinary resource monitoring.
  */
 (function () {
     'use strict';
@@ -243,6 +243,34 @@
         });
     }
 
+    function parseCompanionCpu(data) {
+        if (!data || data.ok !== true || data.source !== 'all-cores' ||
+                !finiteRange(data.load, 0, 1) || !finiteRange(data.coreCount, 1, 256) ||
+                Math.floor(data.coreCount) !== data.coreCount) return null;
+        var value = { load: data.load, coreCount: data.coreCount, source: 'all-cores' };
+        var memory = data.memory && data.memory.ok === true ? data.memory.value : null;
+        if (memory && finiteRange(memory.totalBytes, 1, Number.MAX_VALUE) &&
+                finiteRange(memory.availableBytes, 0, memory.totalBytes) &&
+                ['NORMAL', 'WARNING', 'CRITICAL'].indexOf(memory.status) >= 0) {
+            value.memory = {
+                totalBytes: memory.totalBytes,
+                availableBytes: memory.availableBytes,
+                status: memory.status
+            };
+        }
+        var storage = data.storage && data.storage.ok === true ? data.storage.value : null;
+        if (storage && finiteRange(storage.totalBytes, 1, Number.MAX_VALUE) &&
+                finiteRange(storage.availableBytes, 0, storage.totalBytes)) {
+            value.storage = {
+                totalBytes: storage.totalBytes,
+                availableBytes: storage.availableBytes,
+                usedPercent: finiteRange(storage.usedPercent, 0, 100) ? storage.usedPercent : null,
+                mount: String(storage.mount || '/opt').slice(0, 32)
+            };
+        }
+        return value;
+    }
+
     var cpuPending = null;
     var cpuStartAt = null;
     var cpuStaleServiceLogged = false;
@@ -269,10 +297,9 @@
                     var data;
                     try { data = JSON.parse(xhr.responseText); }
                     catch (e) { finish({ ok: false, error: 'cpu-invalid-response' }); return; }
-                    if (data && data.ok === true && data.source === 'all-cores' &&
-                            finiteRange(data.load, 0, 1) && finiteRange(data.coreCount, 1, 256) &&
-                            Math.floor(data.coreCount) === data.coreCount) {
-                        finish({ ok: true, value: { load: data.load, coreCount: data.coreCount, source: 'all-cores' } });
+                    var companionCpu = parseCompanionCpu(data);
+                    if (companionCpu) {
+                        finish({ ok: true, value: companionCpu });
                     } else if (data && data.reason === 'warming-up' && warmRetry) {
                         settled = true;
                         setTimeout(function () { readCpuTotal(false).then(resolve); }, 300);
@@ -326,8 +353,22 @@
         var cpu = options.includeCpuTotal === true ? getCpuTotal() : getProp('CPU');
         return Promise.all([cpu, getProp('MEMORY'), getProp('STORAGE'), vetro]).then(function (res) {
             var vetroResources = res[3].resources;
+            var memory = res[1];
+            var storage = res[2];
+            var companion = res[0] && res[0].ok && res[0].value;
+            if (options.includeCpuTotal === true && companion && companion.memory) {
+                memory = { ok: true, value: companion.memory };
+            }
+            if (options.includeCpuTotal === true && companion && companion.storage) {
+                storage = { ok: true, value: { units: [{
+                    capacity: companion.storage.totalBytes,
+                    availableCapacity: companion.storage.availableBytes
+                }] } };
+            }
             return {
-                cpu: res[0], memory: res[1], storage: res[2],
+                cpu: res[0], memory: memory, storage: storage,
+                memorySource: companion && companion.memory ? 'companion' : 'tizen',
+                storageSource: companion && companion.storage ? 'companion' : 'tizen',
                 vetroMemory: vetroResources && vetroResources.memory,
                 vetroResources: vetroResources,
                 vetroError: res[3].error
@@ -364,15 +405,94 @@
         DevLog.log('--- systeminfo probe end (async results above may lag this line) ---');
     }
 
+    function requestCompanionSystemStats(retries) {
+        return new Promise(function (resolve) {
+            var xhr;
+            var settled = false;
+            function finish(result, retry) {
+                if (settled) return;
+                settled = true;
+                if (retry && retries > 0) {
+                    setTimeout(function () {
+                        requestCompanionSystemStats(retries - 1).then(resolve);
+                    }, 300);
+                } else resolve(result);
+            }
+            try {
+                xhr = new XMLHttpRequest();
+                xhr.open('GET', 'http://127.0.0.1:8123/system', true);
+                xhr.timeout = 5000;
+                xhr.onload = function () {
+                    if (xhr.status !== 200) {
+                        finish({ ok: false, error: 'system-http-' + xhr.status }, false);
+                        return;
+                    }
+                    try {
+                        var payload = JSON.parse(xhr.responseText || '');
+                        finish(payload && payload.ok === true ? { ok: true, value: payload } : {
+                            ok: false, error: payload && payload.reason || 'system-invalid-response'
+                        }, false);
+                    } catch (e) {
+                        finish({ ok: false, error: 'system-invalid-json' }, false);
+                    }
+                };
+                xhr.onerror = function () { finish({ ok: false, error: 'companion-unreachable' }, true); };
+                xhr.ontimeout = function () { finish({ ok: false, error: 'companion-timeout' }, true); };
+                xhr.send();
+            } catch (e) {
+                finish({ ok: false, error: 'system-request-error' }, false);
+            }
+        });
+    }
+
+    function localSystemStats() {
+        return requestCompanionSystemStats(0).then(function (result) {
+            if (result.ok || result.error !== 'companion-unreachable') return result;
+            return startResourceBridge().then(function () { return requestCompanionSystemStats(2); });
+        });
+    }
+
+    function probeHomeCompanion() {
+        DevLog.log('--- Home companion stats probe start ---');
+        return getCpuTotal().then(function (result) {
+            var value = result && result.value;
+            if (result && result.ok && value) {
+                DevLog.log('  CPU -> load=' + result.value.load + ', cores=' + result.value.coreCount);
+            } else {
+                DevLog.log('  CPU unavailable -> ' + String(result && result.error || 'unknown'));
+            }
+            if (value && value.memory) {
+                DevLog.log('  RAM -> available=' + bytes(value.memory.availableBytes) +
+                    ' / ' + bytes(value.memory.totalBytes));
+            } else {
+                DevLog.log('  RAM unavailable from companion');
+            }
+            if (value && value.storage) {
+                DevLog.log('  Storage -> free=' + bytes(value.storage.availableBytes) +
+                    ' / ' + bytes(value.storage.totalBytes) + ' (' + value.storage.mount + ')');
+            } else {
+                DevLog.log('  Storage unavailable from companion');
+            }
+            DevLog.log('--- Home companion stats probe end ---');
+        }, function (error) {
+            DevLog.log('  companion request failed -> ' + errText(error));
+            DevLog.log('--- Home companion stats probe end ---');
+        });
+    }
+
     window.SystemInfo = {
         getProp: getProp,
         bytes: bytes,
         pct: pct,
         gbPair: gbPair,
         snapshot: snapshot,
+        localSystemStats: localSystemStats,
         startService: startResourceBridge,
         actions: function () {
-            return [{ label: 'System info probe: CPU / Memory / Storage', run: probe }];
+            return [
+                { label: 'System info probe: CPU / Memory / Storage', run: probe },
+                { label: 'Home companion stats probe', run: probeHomeCompanion }
+            ];
         }
     };
 })();

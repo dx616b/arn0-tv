@@ -17,7 +17,8 @@ function node() {
         setAttribute(name, value) { this.attrs[name] = value; } };
 }
 const GB = 1024 ** 3;
-function setup(status = 'NORMAL', available = 2 * GB, capacity = 4 * GB) {
+function setup(status = 'NORMAL', available = 2 * GB, capacity = 4 * GB,
+    memoryAvailable = 768 * 1024 ** 2, memoryTotal = 2 * GB) {
     const nodes = Object.fromEntries(['cpu', 'mem', 'storage'].map(key => ['home-sys-' + key, node()]));
     const ctx = vm.createContext({
         sysUnavailableLogged: true,
@@ -26,19 +27,23 @@ function setup(status = 'NORMAL', available = 2 * GB, capacity = 4 * GB) {
         el(tag, cls, text = '') { const value = node(); value.className = cls; value.textContent = text; return value; },
         SystemInfo: { pct: value => Math.round(value * 100) + '%', bytes: value => value / GB + ' GB' }
     });
-    for (const name of ['sysLevelClass', 'storageFreeLabel', 'setSysItem', 'renderSystemStats']) vm.runInContext(functionSource(name), ctx);
+    for (const name of ['sysLevelClass', 'storageFreeLabel', 'memoryAvailableLabel', 'setSysItem', 'renderSystemStats']) {
+        vm.runInContext(functionSource(name), ctx);
+    }
     ctx.renderSystemStats({ cpu: { ok: true, value: { load: 0.25 } },
-        memory: { ok: true, value: { status } },
+        memory: { ok: true, value: { status, availableBytes: memoryAvailable, totalBytes: memoryTotal } },
         storage: { ok: true, value: { units: [{ capacity, availableCapacity: available }] } } });
     return { ctx, nodes };
 }
 
-test('Home resources show icons with CPU percent and free storage, without visible labels or a total', () => {
+test('Home resources show CPU, available RAM and free storage as numeric values', () => {
     const { nodes } = setup();
     assert.equal(nodes['home-sys-cpu'].textContent, '25 %');
+    assert.equal(nodes['home-sys-mem'].textContent, '0.8 GB');
     assert.equal(nodes['home-sys-storage'].textContent, '2 GB');
-    assert.equal(nodes['home-sys-mem'].textContent, '');
+    assert.equal(nodes['home-sys-mem'].attrs['aria-label'], 'Memory available: 0.8 GB');
     assert.equal(nodes['home-sys-storage'].attrs['aria-label'], 'Storage free: 2 GB');
+    assert.equal(nodes['home-sys-mem'].children.length, 2, 'memory has an icon and a numeric value, no status dot');
     assert.equal(nodes['home-sys-cpu'].children[0].attrs['aria-hidden'], 'true');
     assert.match(nodes['home-sys-cpu'].children[0].innerHTML, /<svg/);
 });
@@ -65,15 +70,21 @@ test('resource rows use a simple icon/value table without forced number or unit 
     assert.match(css, /\.home-system \{[^}]*width: max-content/);
 });
 
-test('RAM dot uses known health states and exposes their meaning to assistive technology', () => {
-    for (const [status, cls, label] of [['NORMAL', 'normal', 'Normal'], ['WARNING', 'warn', 'Warning'],
-        ['CRITICAL', 'critical', 'Critical'], ['unexpected', '', 'Unknown'], [undefined, '', 'Unknown']]) {
+test('available RAM is numeric while its warning color follows a recognized health state', () => {
+    for (const [status, cls] of [['NORMAL', 'normal'], ['WARNING', 'warn'],
+        ['CRITICAL', 'critical'], ['unexpected', ''], [undefined, '']]) {
         const { nodes } = setup(status === undefined ? null : status);
         const memory = nodes['home-sys-mem'];
         assert.equal(memory.className, 'home-sys-item' + (cls ? ' ' + cls : ''));
-        assert.equal(memory.children[1].children[0].className, 'home-sys-dot');
-        assert.equal(memory.attrs['aria-label'], 'Memory: ' + label);
+        assert.equal(memory.textContent, '0.8 GB');
+        assert.equal(memory.children[1].children.length, 0, 'numeric value contains no status dot');
+        assert.equal(memory.attrs['aria-label'], 'Memory available: 0.8 GB');
     }
+});
+
+test('available RAM uses the same compact GB-only format as storage', () => {
+    assert.equal(setup('NORMAL', 2 * GB, 4 * GB, 512 * 1024 ** 2).nodes['home-sys-mem'].textContent, '0.5 GB');
+    assert.equal(setup('NORMAL', 2 * GB, 4 * GB, 1536 * 1024 ** 2).nodes['home-sys-mem'].textContent, '1.5 GB');
 });
 
 test('zero free space is valid and retains low-storage warning thresholds', () => {
@@ -115,5 +126,6 @@ test('invalid storage counters and missing readings do not fabricate free space 
     ctx.renderSystemStats({ cpu: { ok: false }, memory: { ok: false }, storage: { ok: false } });
     assert.equal(nodes['home-sys-cpu'].textContent, 'n/a');
     assert.equal(nodes['home-sys-storage'].textContent, 'n/a');
-    assert.equal(nodes['home-sys-mem'].attrs['aria-label'], 'Memory: Unknown');
+    assert.equal(nodes['home-sys-mem'].textContent, 'n/a');
+    assert.equal(nodes['home-sys-mem'].attrs['aria-label'], 'Memory available: n/a');
 });

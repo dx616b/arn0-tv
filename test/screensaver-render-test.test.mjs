@@ -73,10 +73,10 @@ test('the Lab switch toggles, saves and relabels its own row; it is the only row
     assert.match(row.textContent, /off$/);
 });
 
-test('the switch is applied on open, listed in Lab, and stored as a preference', () => {
+test('existing canvas render preferences still apply, but the Lab test row is hidden', () => {
     assert.match(source, /applyRenderTest\(\);\s*var now = Date\.now\(\);|rootOpen\.classList\.remove\([^)]*\);\s*applyRenderTest\(\);/);
     assert.match(source, /actions: renderTestActions,/);
-    assert.match(fs.readFileSync(new URL('../src/js/home.js', import.meta.url), 'utf8'), /Screensaver\.actions\(\)/);
+    assert.doesNotMatch(fs.readFileSync(new URL('../src/js/home.js', import.meta.url), 'utf8'), /Screensaver\.actions\(\)/);
     assert.match(fs.readFileSync(new URL('../src/js/prefs.js', import.meta.url), 'utf8'), /renderTest: \[\]/);
     assert.doesNotMatch(source, /pixel-steps|old-fade|old-photos|old-drift|hard-edges|canvas-2x|canvas-3x|canvas-soft|no-backface/, 'the diagnostic switches are gone');
     assert.doesNotMatch(css, /#screensaver\.rt-/);
