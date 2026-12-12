@@ -245,6 +245,7 @@
 
     var cpuPending = null;
     var cpuStartAt = null;
+    var cpuStaleServiceLogged = false;
 
     function readCpuTotal(warmRetry) {
         return new Promise(function (resolve) {
@@ -293,10 +294,23 @@
         if (cpuPending) return cpuPending;
         cpuPending = readCpuTotal(true).then(function (result) {
             var now = Date.now();
-            if (result.error !== 'cpu-service-unreachable' ||
+            // A 0.9.12 service is still listening on the loopback port after some in-place updates,
+            // but it has no /cpu route. Ask Tizen to launch the packaged service and retry, just as
+            // when the service is unreachable; throttle either recovery attempt to once per minute.
+            var staleRoute = result.error === 'cpu-http-404';
+            if ((!staleRoute && result.error !== 'cpu-service-unreachable') ||
                     (cpuStartAt !== null && now - cpuStartAt < 60000)) return result;
             cpuStartAt = now;
-            return startResourceBridge().then(function () { return readCpuTotal(true); });
+            return startResourceBridge().then(function () { return readCpuTotal(true); }).then(function (retry) {
+                if (staleRoute && retry.error === 'cpu-http-404') {
+                    if (!cpuStaleServiceLogged && DevLog && typeof DevLog.log === 'function') {
+                        cpuStaleServiceLogged = true;
+                        DevLog.log('Home CPU: old resource service still running after update; restart the TV to reload it');
+                    }
+                    return { ok: false, error: 'cpu-service-stale' };
+                }
+                return retry;
+            });
         }).then(function (result) {
             cpuPending = null;
             return result;
