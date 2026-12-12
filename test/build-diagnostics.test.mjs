@@ -44,12 +44,12 @@ test('release WGT includes user-support probes but excludes power experiments an
     assert.equal(pkg.text('js/config.local.js').includes('devLogUrl'), false);
 });
 
-test('local WGT retains the separately loaded experimental power action', t => {
+test('local WGT keeps support probes but does not load the experimental screen-off action', t => {
     const pkg = build(fixture(t), 'local');
     assert.ok(pkg.names.includes('js/platform-probe.js'));
     assert.ok(pkg.names.includes('js/render-probe.js'));
-    assert.ok(pkg.names.includes('js/platform-probe-experimental.js'));
     const html = pkg.text('index.html');
-    assert.ok(html.indexOf('js/platform-probe.js') < html.indexOf('js/platform-probe-experimental.js'));
+    assert.ok(html.includes('js/platform-probe.js'));
+    assert.equal(html.includes('js/platform-probe-experimental.js'), false);
     assert.ok(pkg.text('js/config.local.js').includes('testBuildMarker'));
 });

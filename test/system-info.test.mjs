@@ -7,6 +7,7 @@ import vm from 'node:vm';
 const require = createRequire(import.meta.url);
 const { parseMonitor, normalizePort, hostCandidates, endpointCandidates, DISCOVERY_TIMEOUT_MS } = require('../src/service/vetro-memory.js');
 const systemInfoSource = readFileSync(new URL('../src/js/system-info.js', import.meta.url), 'utf8');
+const homeSource = readFileSync(new URL('../src/js/home.js', import.meta.url), 'utf8');
 
 function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, options = {}) {
     const requests = [];
@@ -217,6 +218,8 @@ test('default snapshot uses the TV readings without polling Vetro', async () => 
     });
     const snapshot = await SystemInfo.snapshot();
     assert.equal(snapshot.memory.value.status, 'NORMAL');
+    assert.equal(snapshot.memorySource, 'tizen');
+    assert.equal(snapshot.storageSource, 'tizen');
     assert.equal(snapshot.vetroMemory, null);
     assert.equal(requests.length, 0);
 });
@@ -299,16 +302,55 @@ test('legacy/default snapshots do not launch the service or make bridge requests
 
 test('Home requests all-core CPU without invoking the Vetro resource endpoint', async () => {
     const { SystemInfo, requests, launches } = loadSystemInfo({
-        ok: true, source: 'all-cores', load: 0.125, coreCount: 4
+        ok: true, source: 'all-cores', load: 0.125, coreCount: 4,
+        memory: { ok: true, value: { totalBytes: 2048, availableBytes: 768, status: 'WARNING' } },
+        storage: { ok: true, value: { totalBytes: 8192, availableBytes: 3072, usedPercent: 63, mount: '/opt' } }
     }, 'NORMAL', 0, { appId: 'Arn0Lnchr0.Launcher' });
     const snap = await SystemInfo.snapshot({ includeCpuTotal: true });
     assert.equal(snap.cpu.value.load, 0.125);
     assert.equal(snap.cpu.value.coreCount, 4);
     assert.equal(snap.cpu.value.source, 'all-cores');
-    assert.equal(snap.memory.value.status, 'NORMAL');
+    assert.equal(snap.memory.value.status, 'WARNING', 'Home should prefer companion memory over Tizen');
+    assert.equal(snap.memory.value.availableBytes, 768);
+    assert.equal(snap.storage.value.units[0].capacity, 8192, 'Home should prefer companion storage over Tizen');
+    assert.equal(snap.storage.value.units[0].availableCapacity, 3072);
+    assert.equal(snap.memorySource, 'companion');
+    assert.equal(snap.storageSource, 'companion');
     assert.equal(snap.vetroResources, null);
     assert.deepEqual(requests.map(request => request.url), ['http://127.0.0.1:8123/cpu']);
     assert.deepEqual(launches, []);
+});
+
+test('Lab Home companion stats probe reports CPU, RAM and storage from the local service', async () => {
+    const { SystemInfo, requests, logs } = loadSystemInfo({
+        ok: true, source: 'all-cores', load: 0.375, coreCount: 4,
+        memory: { ok: true, value: { totalBytes: 4096, availableBytes: 2048, status: 'NORMAL' } },
+        storage: { ok: true, value: { totalBytes: 16384, availableBytes: 8192, usedPercent: 50, mount: '/opt' } }
+    });
+    assert.deepEqual(Array.from(SystemInfo.actions(), item => item.label), ['Home companion stats probe']);
+    const action = SystemInfo.actions()[0];
+    await action.run();
+    assert.deepEqual(requests.map(request => request.url), ['http://127.0.0.1:8123/cpu']);
+    assert.ok(logs.includes('  CPU -> load=0.375, cores=4'));
+    assert.ok(logs.includes('  RAM -> available=2.0 KB / 4.0 KB'));
+    assert.ok(logs.includes('  Storage -> free=8.0 KB / 16.0 KB (/opt)'));
+});
+
+test('Lab companion stats probe reports a failed /cpu request', async () => {
+    const { SystemInfo, logs } = loadSystemInfo(null, 'NORMAL', 0, { requestTimeout: true });
+    const action = SystemInfo.actions().find(item => item.label === 'Home companion stats probe');
+    await action.run();
+    assert.ok(logs.includes('  CPU unavailable -> cpu-service-timeout'));
+    assert.ok(logs.includes('  RAM unavailable from companion'));
+    assert.ok(logs.includes('  Storage unavailable from companion'));
+});
+test('Lab keeps only companion and platform support probes', () => {
+    const start = homeSource.indexOf('function renderLab()');
+    const end = homeSource.indexOf('function paintLabLog()', start);
+    const lab = homeSource.slice(start, end);
+    assert.match(lab, /PlatformProbe\.actions\(\)/);
+    assert.match(lab, /SystemInfo\.actions\(\)/);
+    assert.doesNotMatch(lab, /Sound\.actions|Weather\.actions|RenderProbe\.actions|Screensaver\.actions|ScreenOff\.actions|Music\.actions|Subsonic\.actions|LiveWallpaper\.actions/);
 });
 
 test('Home CPU waits for a valid counter interval on the first request', async () => {

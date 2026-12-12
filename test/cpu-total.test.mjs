@@ -89,7 +89,11 @@ test('local /cpu endpoint samples total CPU without triggering Vetro requests', 
         require(name) {
             if (name === './vetro-memory.js') return { request() { vetroRequests++; } };
             if (name === './vetro-screen-off.js') return { run() { vetroRequests++; } };
-            if (name === './cpu-total.js') return { createSampler: () => () => ({ ok: true, load: 0.25, coreCount: 4 }) };
+            if (name === './system-stats.js') return { createReader: () => ({ read: done => done({
+                memory: { ok: true, value: { totalBytes: 1000, availableBytes: 500, status: 'NORMAL' } },
+                storage: { ok: true, value: { totalBytes: 4000, availableBytes: 2000, usedPercent: 50, mount: '/opt' } }
+            }) }) };
+            if (name === './cpu-total.js') return { createSampler: () => () => ({ ok: true, load: 0.25, coreCount: 4, source: 'all-cores' }) };
             return require(name);
         }
     };
@@ -99,7 +103,10 @@ test('local /cpu endpoint samples total CPU without triggering Vetro requests', 
     const base = `http://127.0.0.1:${context.server.address().port}`;
     const response = await fetch(base + '/cpu');
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).load, 0.25);
+    const payload = await response.json();
+    assert.equal(payload.load, 0.25);
+    assert.equal(payload.memory.value.availableBytes, 500);
+    assert.equal(payload.storage.value.availableBytes, 2000);
     assert.equal(vetroRequests, 0);
     const refused = await fetch(base + '/cpu', { headers: { Origin: 'https://example.com' } });
     assert.equal(refused.status, 403);
@@ -108,6 +115,37 @@ test('local /cpu endpoint samples total CPU without triggering Vetro requests', 
             .on('error', reject);
     });
     assert.equal(foreignHost, 403);
+});
+
+test('local /system serves extended companion readings without loading Vetro modules', async t => {
+    let vetroLoads = 0;
+    const source = readFileSync(new URL('../src/service/main.js', import.meta.url), 'utf8')
+        .replace('var PORT = 8123;', 'var PORT = 0;');
+    const readings = { loadAverage: { ok: true, value: [1, 2, 3] } };
+    const context = {
+        console,
+        require(name) {
+            if (name === './vetro-memory.js' || name === './vetro-screen-off.js') {
+                vetroLoads++;
+                throw new Error('Vetro modules must stay unloaded for local system readings');
+            }
+            if (name === './system-stats.js') return { createReader: () => ({
+                read(done) { done({ memory: { ok: false }, storage: { ok: false } }); },
+                details(done) { done(readings); }
+            }) };
+            if (name === './cpu-total.js') return { createSampler: () => () => ({ ok: true, load: 0.25, coreCount: 4 }) };
+            return require(name);
+        }
+    };
+    vm.runInNewContext(source, context);
+    await once(context.server, 'listening');
+    t.after(() => new Promise(resolve => { context.server.close(resolve); context.server.closeAllConnections(); }));
+    const response = await fetch(`http://127.0.0.1:${context.server.address().port}/system`);
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.cpu.load, 0.25);
+    assert.deepEqual(payload.stats.loadAverage.value, [1, 2, 3]);
+    assert.equal(vetroLoads, 0);
 });
 
 test('local POST /screen-off runs the Vetro rule, answers with the reason, and refuses web pages and other methods', async t => {
@@ -120,6 +158,7 @@ test('local POST /screen-off runs the Vetro rule, answers with the reason, and r
         require(name) {
             if (name === './vetro-memory.js') return { request() {}, normalizePort: value => (value ? Number(value) : 0) };
             if (name === './vetro-screen-off.js') return { run(port, done) { runs.push(port); done(outcome); } };
+            if (name === './system-stats.js') return { createReader: () => ({ read: done => done({ memory: { ok: false }, storage: { ok: false } }) }) };
             if (name === './cpu-total.js') return { createSampler: () => () => ({}) };
             return require(name);
         }
@@ -156,6 +195,7 @@ test('local GET /vetro-status says where Vetro is, whether its agent is connecte
         require(name) {
             if (name === './vetro-memory.js') return { request() { throw new Error('no RAM request'); }, normalizePort: v => (v === 'x' ? null : (v ? Number(v) : 0)) };
             if (name === './vetro-screen-off.js') return { status(port, done) { done(answer ? { found: true, port: answer.port, agentConnected: answer.agent, shard: answer.shard } : { found: false }); } };
+            if (name === './system-stats.js') return { createReader: () => ({ read: done => done({ memory: { ok: false }, storage: { ok: false } }) }) };
             if (name === './cpu-total.js') return { createSampler: () => () => ({}) };
             return require(name);
         }

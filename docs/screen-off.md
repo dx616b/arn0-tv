@@ -18,7 +18,7 @@ runs exactly that one fixed command when Arn0+ asks.
    in Vetro using **Shards → Install from file** and switch it **on**. An unsigned file needs
    Vetro's **Developer mode** to be on.
 2. In Arn0+ open **Settings → System → Vetro**. Leave the port on **Auto**, or set the port Vetro uses
-   if it is not 9005, 8099 or 9000 (Resource details uses the same port). Press **Test connection**:
+   if it is not 9005, 8099 or 9000 This port is only for the optional screen-off integration. Press **Test connection**:
    it says where Vetro was found, whether its root agent is connected and whether the Shard is ready.
 3. Press **Test screen off** and confirm. The screen goes off. **To turn it on again, press any button
    on the remote** (OK, an arrow or Back all work); nothing else is needed.

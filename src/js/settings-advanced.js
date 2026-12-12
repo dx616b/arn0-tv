@@ -84,13 +84,14 @@
     }
 
     function systemEntries() {
-        // Temporarily keep the Vetro-dependent destinations out of Settings until the Arn0+ Shard
-        // is available in Vetro's catalog. The pages stay registered for the next release update.
-        return [{
-            label: 'Navigation sound',
-            value: soundSummary(),
-            run: function () { UI.show('sound-settings'); }
-        }];
+        return [
+            { label: 'Resource details', run: function () { UI.show('system-info'); } },
+            {
+                label: 'Navigation sound',
+                value: soundSummary(),
+                run: function () { UI.show('sound-settings'); }
+            }
+        ];
     }
 
     window.SettingsAdvanced = {

@@ -554,18 +554,6 @@ html.tiles-compact #home .music-bar {
     text-align: left;
 }
 
-.home-sys-dot {
-    display: block;
-    width: 1.5ch;
-    height: 1.5ch;
-    border-radius: 50%;
-    background: #89929f;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
-}
-
-.home-sys-item.normal .home-sys-dot { background: #76c991; }
-.home-sys-item.warn .home-sys-dot { background: #e0b34e; }
-.home-sys-item.critical .home-sys-dot { background: #e47575; }
 .home-sys-item.warn .home-sys-value { color: #e0a73e; }
 .home-sys-item.critical .home-sys-value { color: #e05a4e; }
 
@@ -1998,10 +1986,9 @@ html.tiles-compact .quick-home-badge {
 }
 
 #system-info-updated {
-    width: 580px;
-    margin: 0 0 8px auto;
-    font-size: 17px;
-    text-align: left;
+    margin: 4px 4px 12px;
+    font-size: 15px;
+    text-align: right;
 }
 
 #system-info-refresh {

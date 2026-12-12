@@ -238,7 +238,7 @@
         'Clock': 'Set time, date, format, zone, and sync.',
         'Weather': 'Choose a place and °C or °F.',
         'Appearance': 'Set fonts, tiles, focus, and Home style.',
-        'Resource details': 'Refresh CPU, RAM, swap, ZRAM, and storage.',
+        'Resource details': 'CPU, RAM, swap, storage, network and system readings from the local companion.',
         'Vetro': 'Port, connection test, and screen-off test.',
         'Background': 'Set wallpaper mode, sources, and dimming.',
         'Screen saver': 'Set timing, photo motion, captions, and dimming.',
