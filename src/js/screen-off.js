@@ -7,22 +7,21 @@
  * remote button wakes the TV), which needs root. Vetro has a root agent, and the Vetro Shard
  * "Arn0+" (shards/arn0) runs exactly that one fixed command.
  *
- * This asks our own packaged service, which finds Vetro and calls only the Shard's two routes. No
- * command, key or root call is ever sent from here. Every answer is written to the Lab log.
+ * This asks our own packaged service to call the Shard's fixed off route and, after a received
+ * wake key, its state-only wake route. No command, key or root call is ever sent from here.
  */
 (function () {
     'use strict';
 
-    var ENDPOINT = 'http://127.0.0.1:8123/screen-off';
-    var STATUS_ENDPOINT = 'http://127.0.0.1:8123/vetro-status';
-    var TIMEOUT_MS = 14000;     // the service looks for Vetro for up to 6 s, then waits up to 5 s
+    var ENDPOINT = 'http://127.0.0.1:8123';
+    var TIMEOUT_MS = 18000;     // 6 s discovery plus the companion's 10 s Shard request deadline
     var SHARD = 'Arn0+';
 
     var MESSAGES = {
         'no-shard': 'the "' + SHARD + '" Shard is not installed in Vetro (install the file from the Arn0+ release)',
         'shard-off': 'the "' + SHARD + '" Shard is installed but switched off in Vetro',
         'agent-unavailable': 'Vetro\'s root agent is not available',
-        'vetro-no-answer': 'Vetro did not answer in time (its root agent may be stuck)',
+        'vetro-no-answer': 'Vetro did not answer within the request timeout (the root agent may be busy or stuck)',
         'vetro-refused': 'Vetro refused the request',
         'vetro-unreachable': 'could not reach Vetro',
         'vetro-not-found': 'Vetro was not found',
@@ -31,6 +30,7 @@
     };
 
     var busy = false;
+    var awaitingWake = false;
 
     function enabled() {
         var p = window.Prefs && Prefs.get().screensaver;
@@ -43,17 +43,13 @@
         return isFinite(port) && Math.floor(port) === port && port >= 1024 && port <= 65535 ? port : 0;
     }
 
-    function shardText(shard) {
-        return shard === 'ready' ? 'ready' : shard === 'missing' ? 'not installed' : shard === 'off' ? 'installed but switched off' : 'not checked';
-    }
-
     function describe(reason) {
         var code = String(reason || 'unavailable').replace(/[^a-z0-9-]/gi, '').slice(0, 40) || 'unavailable';
         if (MESSAGES[code]) return MESSAGES[code];
         return /^p\d+-/.test(code) || /^vetro-http-/.test(code) ? 'Vetro answered unexpectedly (' + code + ')' : code;
     }
 
-    function send(callback) {
+    function send(path, callback) {
         var xhr;
         var settled = false;
         function finish(reason) {
@@ -64,7 +60,7 @@
         try {
             xhr = new XMLHttpRequest();
             var port = configuredPort();
-            xhr.open('POST', ENDPOINT + (port ? '?port=' + port : ''), true);
+            xhr.open('POST', ENDPOINT + path + (port ? '?port=' + port : ''), true);
             xhr.timeout = TIMEOUT_MS;
             xhr.onload = function () {
                 if (xhr.status < 200 || xhr.status >= 300) {
@@ -86,56 +82,33 @@
         }
     }
 
-    // Is Vetro there? callback(result): {ok: true, port, agentConnected} or {ok: false, reason}.
-    function check(callback) {
-        var starting = window.SystemInfo && SystemInfo.startService ? SystemInfo.startService() : Promise.resolve(null);
-        starting.then(function () {
-            var xhr;
-            var settled = false;
-            function finish(result) {
-                if (settled) return;
-                settled = true;
-                DevLog.log('Vetro connection: ' + (result.ok
-                    ? 'found on port ' + result.port + ', root agent ' + (result.agentConnected ? 'connected' : 'not connected') +
-                        ', screen-off Shard ' + shardText(result.shard)
-                    : describe(result.reason)));
-                callback(result);
-            }
-            try {
-                xhr = new XMLHttpRequest();
-                var port = configuredPort();
-                xhr.open('GET', STATUS_ENDPOINT + (port ? '?port=' + port : ''), true);
-                xhr.timeout = TIMEOUT_MS;
-                xhr.onload = function () {
-                    try {
-                        var result = JSON.parse(xhr.responseText || '');
-                        finish(xhr.status === 200 && result && result.ok
-                            ? { ok: true, port: result.port, agentConnected: result.agentConnected === true, shard: result.shard }
-                            : { ok: false, reason: (result && result.reason) || 'local-http-' + xhr.status });
-                    } catch (e) {
-                        finish({ ok: false, reason: 'invalid-response' });
-                    }
-                };
-                xhr.onerror = function () { finish({ ok: false, reason: 'local-service-unreachable' }); };
-                xhr.ontimeout = function () { finish({ ok: false, reason: 'local-service-timeout' }); };
-                xhr.send();
-            } catch (e) {
-                finish({ ok: false, reason: 'local-request-error' });
-            }
-        });
-    }
-
     // callback(reason) is optional; reason is null when the Shard turned the screen off.
     function request(callback) {
         if (busy) return;
         busy = true;
         var starting = window.SystemInfo && SystemInfo.startService ? SystemInfo.startService() : Promise.resolve(null);
         starting.then(function () {
-            send(function (reason) {
+            send('/screen-off', function (reason) {
                 busy = false;
+                if (!reason) awaitingWake = true;
                 DevLog.log('Screen off via Vetro: ' + (reason ? describe(reason) : 'ok; press any remote button to turn the screen on'));
                 if (callback) callback(reason);
             });
+        });
+    }
+
+    // The TV may consume the key that physically wakes its panel, so this is best-effort: it runs
+    // when Arn0+ receives the first key after a successful off request.
+    function onWake() {
+        if (!awaitingWake) return;
+        awaitingWake = false;
+        var starting = window.SystemInfo && SystemInfo.startService ? SystemInfo.startService() : Promise.resolve(null);
+        starting.then(function () {
+            send('/screen-wake', function (reason) {
+                DevLog.log('Screen wake via Vetro: ' + (reason ? describe(reason) : 'Vetro marked the screen awake'));
+            });
+        }, function () {
+            DevLog.log('Screen wake via Vetro: could not start the Arn0+ background service');
         });
     }
 
@@ -145,13 +118,15 @@
         if (enabled()) request(callback);
     }
 
+    if (window.document && document.addEventListener) {
+        document.addEventListener('keydown', onWake, true);
+    }
+
     window.ScreenOff = {
         enabled: enabled,
         request: request,
-        check: check,
         onDark: onDark,
-        describe: describe,
-        shardText: shardText,
-        SHARD: SHARD
+        onWake: onWake,
+        describe: describe
     };
 })();

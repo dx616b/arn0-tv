@@ -41,14 +41,29 @@ test('the manifest asks only for exec and has an id Vetro accepts', () => {
 test('POST off runs the one fixed Picture Off command and reports ok when the TV answers i 0', async () => {
     const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: 'i 0\n' }));
     const result = await call(shard, 'POST', 'off');
-    assert.deepEqual(result, { code: 200, body: { ok: true } });
+    assert.deepEqual(result, { code: 200, body: { ok: true, state: 'off' } });
     assert.equal(ran.length, 1);
     const m = GUARDED.exec(ran[0][0]);
     assert.ok(m, ran[0][0]);
     assert.equal(m[2], OFF, 'the Picture Off command, unchanged');
     assert.ok(Math.abs(Number(m[1]) - Date.now() / 1000) < 5, 'stamped with the time of the request');
     assert.equal(ran[0][1], 8000);
-    assert.equal((await call(shard, 'GET', 'status')).body.last.ok, true);
+    const status = (await call(shard, 'GET', 'status')).body;
+    assert.equal(status.last.ok, true);
+    assert.equal(status.last.action, 'off');
+    assert.equal(status.state, 'off');
+});
+
+test('POST wake records an awake state without running a command', async () => {
+    const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: 'i 0\\n' }));
+    await call(shard, 'POST', 'off');
+    const result = await call(shard, 'POST', 'wake');
+    assert.deepEqual(result, { code: 200, body: { ok: true, state: 'awake' } });
+    assert.equal(ran.length, 1, 'wake notification never runs a root command');
+    const status = (await call(shard, 'GET', 'status')).body;
+    assert.equal(status.state, 'awake');
+    assert.equal(status.last.action, 'wake');
+    assert.equal(status.last.ok, true);
 });
 
 test('a refusal, a timeout or a missing agent is reported, never as ok', async () => {
@@ -62,16 +77,19 @@ test('a refusal, a timeout or a missing agent is reported, never as ok', async (
     assert.deepEqual(await call(f.shard, 'POST', 'off'), { code: 503, body: { ok: false, reason: 'agent-unavailable' } });
 });
 
-test('only POST off and GET status exist; nothing from a request reaches the command', async () => {
+test('only off and wake POSTs plus the status GET are accepted; requests cannot alter commands', async () => {
     const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: 'i 0' }));
     assert.equal((await call(shard, 'GET', 'off')).handled, false, 'a GET never turns the screen off');
     assert.equal((await call(shard, 'POST', 'status')).handled, false);
     assert.equal((await call(shard, 'POST', 'exec')).handled, false);
     assert.equal((await call(shard, 'POST', 'off; reboot')).handled, false);
-    assert.deepEqual(ran, []);
+    assert.equal((await call(shard, 'GET', 'wake')).handled, false);
+    assert.equal((await call(shard, 'POST', 'wake')).body.state, 'awake');
+    assert.deepEqual(ran, [], 'wake reporting executes no command');
     const status = (await call(shard, 'GET', 'status')).body;
     assert.equal(status.ok, true);
     assert.equal(status.version, manifest.version);
+    assert.equal(status.state, 'awake');
 });
 
 test('npm run pack:shard writes the one-file bundle Vetro installs', () => {

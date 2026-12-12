@@ -14,10 +14,11 @@
         enabled: 'Starts when Home is idle with no remote input.',
         delay: 'How long to wait on Home before the screen saver opens.',
         photoEvery: 'Only while Background is Live or rotating photos.',
-        dark: 'Fades to black to rest the panel.',
+        dark: 'Sets when the saver fades to black. Screen off below then turns the panel off instead of leaving it black.',
         chromeHide: 'Hides caption, music and hints. A key brings the text back.',
         clock: 'Fade: fades out after the text. Keep showing: stays until the screen goes dark.',
         keepAwake: 'For OLED TVs whose own saver interrupts this one.',
+        screenOff: 'Requires Vetro and the Arn0+ Shard. Any remote button wakes the screen.',
         pan: 'Slow move across the photo so stills do not burn in. The clock drifts too.',
         panSpeed: 'How fast each drift pass runs.',
         blur: 'Soft side fill for tall photos. Off shows plain bars instead.'
@@ -66,6 +67,7 @@
             blocks.push(timingBlock('Change photo every', 'photoEvery'));
         }
         blocks.push(timingBlock('Go dark after', 'dark'));
+        blocks.push({ title: 'Screen off', key: 'screenOff', options: [[true, 'On'], [false, 'Off']], vetro: true });
         blocks.push(timingBlock('Hide text after', 'chromeHide'));
         blocks.push({ title: 'Clock', key: 'clock', options: [['fade', 'Fade'], ['keep', 'Keep showing']] });
         blocks.push({ title: 'Keep TV screen saver away', key: 'keepAwake', options: [[false, 'Off'], [true, 'On']] });
@@ -114,10 +116,13 @@
         screensaverBlocks().forEach(function (b) {
             var block = el('div', 'setting-block');
             block.appendChild(el('h2', '', b.title));
-            var chips = el('div', 'chips');
+            var chips = el('div', b.vetro ? 'chips wrap' : 'chips');
             b.options.forEach(function (o) {
                 chips.appendChild(chip(o[1], p[b.key] === o[0], { key: b.key, value: o[0] }));
             });
+            if (b.vetro && window.SettingsVetro && SettingsVetro.appendInlineControls) {
+                SettingsVetro.appendInlineControls(chips);
+            }
             if (b.timing) {
                 var isPreset = b.options.some(function (o) { return p[b.key] === o[0]; });
                 var currentLabel = timeValueLabel(b.timing, p[b.key]);
@@ -136,9 +141,13 @@
                 ));
             }
             block.appendChild(chips);
+            if (b.vetro && window.SettingsVetro && SettingsVetro.inlineStatusNote) {
+                block.appendChild(SettingsVetro.inlineStatusNote());
+            }
             if (SS_NOTES[b.key]) block.appendChild(note(SS_NOTES[b.key]));
             body.appendChild(block);
         });
+
 
         var tryBlock = el('div', 'setting-block');
         tryBlock.appendChild(el('h2', '', 'Try it'));
@@ -150,6 +159,11 @@
     }
 
     function activateScreensaver(item) {
+        if ((item.kind === 'port' || item.kind === 'screenoff') &&
+                window.SettingsVetro && SettingsVetro.activateInline) {
+            SettingsVetro.activateInline(item);
+            return;
+        }
         if (item.kind === 'preview') {
             Screensaver.open();
             return;

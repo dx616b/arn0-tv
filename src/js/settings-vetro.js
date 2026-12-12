@@ -1,12 +1,8 @@
-/*
- * Development-only Settings → System → Vetro page. The custom port is used by the optional
- * screen-off integration; Resource details reads local companion stats and does not use Vetro.
- */
+/* Vetro port and screen-off test controls embedded in Settings → Screen saver. */
 (function () {
     'use strict';
 
     var $ = UI.$;
-    var el = UI.el;
     var chip = SettingsCore.chip;
     var note = SettingsCore.note;
 
@@ -19,12 +15,8 @@
         return isFinite(value) && Math.floor(value) === value && value >= 1024 && value <= 65535 ? value : 0;
     }
 
-    function summary() {
-        return vetroPort() ? 'Port ' + vetroPort() : 'Auto';
-    }
-
     function redraw() {
-        SettingsCore.withFocusRestore($('vetro-body'), render);
+        SettingsCore.withFocusRestore($('screensaver-body'), SettingsScreensaver.render);
     }
 
     function savePort(value) {
@@ -34,7 +26,7 @@
             return;
         }
         UI.toast(value ? 'Vetro port saved' : 'Vetro port set to Auto');
-        status = 'Port changed. Test the connection.';
+        status = 'Port changed. Test screen off.';
         redraw();
     }
 
@@ -59,72 +51,50 @@
         ], { detail: 'Auto tries Vetro’s usual ports (9005, 8099, 9000). Set the port Vetro shows if it uses another.' });
     }
 
-    function render() {
-        var body = $('vetro-body');
-        body.innerHTML = '';
+    function appendInlineControls(chips) {
+        chips.appendChild(chip(vetroPort() ? 'Port ' + vetroPort() : 'Vetro · Auto', true, { kind: 'port' }));
+        chips.appendChild(chip('Test', false, { kind: 'screenoff' }));
+    }
 
-        body.appendChild(note('Needs the Arn0+ Shard in Vetro.'));
-
-        var portBlock = el('div', 'setting-block');
-        portBlock.appendChild(el('h2', '', 'Port'));
-        var portChips = el('div', 'chips wrap');
-        portChips.appendChild(chip(vetroPort() ? 'Port ' + vetroPort() : 'Auto', true, { kind: 'port' }));
-        portBlock.appendChild(portChips);
-        portBlock.appendChild(note('Used by the optional screen-off feature. OK changes it.'));
-        body.appendChild(portBlock);
-
-        var testBlock = el('div', 'setting-block');
-        testBlock.appendChild(el('h2', '', 'Test'));
-        var testChips = el('div', 'chips wrap');
-        testChips.appendChild(chip('Test connection', false, { kind: 'check' }));
-        testChips.appendChild(chip('Test screen off', false, { kind: 'screenoff' }));
-        testBlock.appendChild(testChips);
-        testBlock.appendChild(note('Test screen off: press any remote button to turn it on again.'));
+    function inlineStatusNote() {
         var result = note(status);
-        result.id = 'vetro-status';
-        testBlock.appendChild(result);
-        body.appendChild(testBlock);
+        result.id = 'screensaver-vetro-status';
+        return result;
     }
 
     function setStatus(text) {
         status = text;
         busy = false;
         UI.busyHide();
-        var line = $('vetro-status');
+        var line = $('screensaver-vetro-status');
         if (line) line.textContent = text;
         UI.toast(text);
     }
 
-    function activate(item) {
+    function activateInline(item) {
         if (item.kind === 'port') {
             editPort();
             return;
         }
-        if (busy || !window.ScreenOff) return;
-        if (item.kind === 'check') {
-            busy = true;
-            UI.busyShow();
-            ScreenOff.check(function (result) {
-                if (!result.ok) setStatus('Vetro: ' + ScreenOff.describe(result.reason));
-                else setStatus('Vetro found on port ' + result.port + '; root agent ' + (result.agentConnected ? 'connected' : 'not connected') + '; screen-off Shard ' + ScreenOff.shardText(result.shard));
-            });
-        } else if (item.kind === 'screenoff') {
-            // Nothing turns the screen back on except a remote key, so ask first.
-            UI.menu('Turn the screen off?', [
-                {
-                    label: 'Turn off now',
-                    run: function () {
-                        busy = true;
-                        UI.busyShow();
-                        ScreenOff.request(function (reason) {
-                            setStatus(reason ? 'Screen off: ' + ScreenOff.describe(reason) : 'Screen is off. Press any button on the remote to turn it on.');
-                        });
-                    }
-                },
-                { label: 'Cancel', kind: 'action' }
-            ], { detail: 'The screen goes off. To turn it on again, press any button on the remote.' });
-        }
+        if (item.kind !== 'screenoff' || busy || !window.ScreenOff) return;
+        UI.menu('Test screen off?', [
+            {
+                label: 'Turn off now',
+                run: function () {
+                    busy = true;
+                    UI.busyShow();
+                    ScreenOff.request(function (reason) {
+                        setStatus(reason ? 'Screen off: ' + ScreenOff.describe(reason) : 'Screen is off. Press any button on the remote to turn it on.');
+                    });
+                }
+            },
+            { label: 'Cancel', kind: 'action' }
+        ], { detail: 'The screen goes off. Press any button on the remote to turn it on again.' });
     }
 
-    window.SettingsVetro = { render: render, activate: activate, summary: summary, editPort: editPort };
+    window.SettingsVetro = {
+        appendInlineControls: appendInlineControls,
+        inlineStatusNote: inlineStatusNote,
+        activateInline: activateInline
+    };
 })();

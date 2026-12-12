@@ -15,7 +15,7 @@ var MAX_AGE_S = 15;
 function command(nowS) {
   return '[ $(( $(date +%s) - ' + Math.floor(nowS) + ' )) -le ' + MAX_AGE_S + ' ] && ' + OFF;
 }
-var VERSION = '0.1.1';
+var VERSION = '0.1.2';
 
 function json(res, body, code) {
   res.writeHead(code || 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -23,27 +23,37 @@ function json(res, body, code) {
 }
 
 module.exports = function (ctx) {
-  var last = null; // { at, ok } of the most recent request, in memory only
+  var last = null; // { at, action, ok } of the most recent request, in memory only
+  var state = 'unknown'; // 'off' after a successful command, 'awake' after Arn0+ reports a received key
 
   return {
     start: function () {},
     stop: function () {},
     status: function () {
-      return { last: last };
+      return { state: state, last: last };
     },
     route: function (req, res, sub) {
       if (sub === 'status' && req.method === 'GET') {
-        json(res, { ok: true, version: VERSION, last: last });
+        json(res, { ok: true, version: VERSION, state: state, last: last });
+        return true;
+      }
+      if (sub === 'wake' && req.method === 'POST') {
+        if (req.resume) req.resume();
+        state = 'awake';
+        last = { at: Date.now(), action: 'wake', ok: true };
+        json(res, { ok: true, state: state });
         return true;
       }
       if (sub === 'off' && req.method === 'POST') {
         if (req.resume) req.resume();
         ctx.execute(command(Date.now() / 1000), 8000).then(function (r) {
           var ok = !!r && !r.exit_code && !r.timed_out && String(r.stdout || '').trim() === 'i 0';
-          last = { at: Date.now(), ok: ok };
-          json(res, ok ? { ok: true } : { ok: false, reason: 'refused' }, ok ? 200 : 502);
+          state = ok ? 'off' : 'unknown';
+          last = { at: Date.now(), action: 'off', ok: ok };
+          json(res, ok ? { ok: true, state: state } : { ok: false, reason: 'refused' }, ok ? 200 : 502);
         }, function () {
-          last = { at: Date.now(), ok: false };
+          state = 'unknown';
+          last = { at: Date.now(), action: 'off', ok: false };
           json(res, { ok: false, reason: 'agent-unavailable' }, 503);
         });
         return true;

@@ -161,7 +161,7 @@
                     'when selected; render benchmarks briefly display a test scene. Results appear in the Lab log. Review model/firmware ' +
                     'details before sharing logs. Experimental power controls are not included in release builds.',
                 'Resource details reads CPU, RAM, swap, storage, network and system counters from Arn0+’s local companion. It does not need Vetro or the Shard.',
-                'Settings → System → Resource details shows per-core CPU, used RAM, swap/ZRAM, storage, network rates, load average, uptime and any available frequency/temperature readings. ' +
+                'Settings → System → Resource details shows per-core CPU, used RAM, swap/ZRAM, storage, network rates, load average, uptime and any available maximum CPU frequency/temperature readings. ' +
                     'Start live samples every 5 seconds; Stop live pauses. Some readings, such as network rates and per-core percentages, appear after a second sample.'
             ]
         }

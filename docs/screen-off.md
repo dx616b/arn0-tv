@@ -1,6 +1,6 @@
 # Experimental: turning the screen off (needs Vetro and its Shard)
 
-> **Development status:** This Vetro/root integration is not exposed in the public 0.9.14 UI. The setup below is for preview/development builds.
+> **Development status:** This Vetro/root integration is not exposed in public v0.9.15. The setup below is for preview/development builds.
 
 After **Go dark after** the screen saver draws a black screen. The panel is still on, so an OLED
 still draws power. A web app cannot switch it off: `tizen.power` does not exist, and
@@ -14,15 +14,13 @@ runs exactly that one fixed command when Arn0+ asks.
 
 ## Set it up
 
-1. Build the Shard with `npm run pack:shard`, then install the generated `arn0-0.1.1.vplugin`
+1. Build the Shard with `npm run pack:shard`, then install the generated `arn0-0.1.2.vplugin`
    in Vetro using **Shards → Install from file** and switch it **on**. An unsigned file needs
    Vetro's **Developer mode** to be on.
-2. In Arn0+ open **Settings → System → Vetro**. Leave the port on **Auto**, or set the port Vetro uses
-   if it is not 9005, 8099 or 9000 This port is only for the optional screen-off integration. Press **Test connection**:
-   it says where Vetro was found, whether its root agent is connected and whether the Shard is ready.
-3. Press **Test screen off** and confirm. The screen goes off. **To turn it on again, press any button
-   on the remote** (OK, an arrow or Back all work); nothing else is needed.
-4. In a preview/development build where the control is exposed, set **Settings → Screen saver → Turn the screen off when it goes black (needs Vetro)** → **On**.
+2. In Arn0+ open **Settings → Screen saver → Screen off**. Leave the Vetro port on **Auto**, or
+   set the port Vetro uses if it is not 9005, 8099 or 9000. Select **Test** and confirm to try the
+   full screen-off action. **To turn the screen on again, press any button on the remote**.
+3. Set **Screen off → On** to have the screen turn off automatically after the saver goes dark.
 
 ## What it sends
 
@@ -36,11 +34,9 @@ busctl --timeout=3 call org.tizen.system.deviced /Org/Tizen/System/DeviceD/Displ
   org.tizen.system.deviced.display ChangeState s lcdoff
 ```
 
-The command checks its own age first and does nothing if Vetro's agent starts it more than 15 s after the request (Vetro's agent can be slow), so a late request cannot blank a screen someone has already woken. Nothing from the request is put into the command, the Shard has no other route that does anything
-(`GET .../api/status` only reports its version), and an ordinary web page cannot reach the service
-route (same loopback and origin checks as the other service routes).
+The command checks its own age first and does nothing if Vetro's agent starts it more than 15 s after the request (Vetro's agent can be slow), so a late request cannot blank a screen someone has already woken. Nothing from the request is put into the command. The only other Shard action is `POST /plugins/arn0/api/wake`, which records a best-effort wake notification and runs no command; `GET .../api/status` reports the current state and last action. An ordinary web page cannot reach the companion routes (same loopback and origin checks as the other service routes).
 
-Every answer is written to the Lab log as `Screen off via Vetro: …` or `Vetro connection: …`:
+Every answer is written to the Lab log as `Screen off via Vetro: …`:
 
 | Log text | Meaning |
 | --- | --- |
@@ -48,8 +44,8 @@ Every answer is written to the Lab log as `Screen off via Vetro: …` or `Vetro 
 | `Shard is not installed in Vetro` | install the file from step 1 |
 | `Shard is installed but switched off` | switch it on in Vetro → Shards |
 | `Vetro's root agent is not available` | Vetro's agent is down; restart Vetro |
-| `Vetro did not answer in time` | Vetro's root agent is stuck (the request gives up after 6 s); restarting Vetro and its root agent clears it |
-| `could not reach Vetro` / `Vetro was not found` | Vetro is not running, or on another port (set it under Settings → System → Vetro) |
+| `Vetro did not answer in time` | Vetro's root agent did not finish within the 10 s request deadline; restart Vetro and its root agent if it persists |
+| `could not reach Vetro` / `Vetro was not found` | Vetro is not running, or on another port (set it under Settings → Screen saver → Screen off) |
 | `the Arn0+ background service is not running` | the packaged service did not start |
 
 ## Turning the screen on again
@@ -58,10 +54,12 @@ The app never turns the screen back on by itself, because that needs root as wel
 press **any button on the remote**.
 
 The TV tells the app nothing when its panel goes off or on (measured: no visibility, focus or blur
-event, and animation frames keep running), and the key that wakes it is not always passed on to the
-app. So the saver does not wait for a key: once the TV confirms the screen is off, the saver runs
-again at once with its text hidden. No new photo is fetched while the screen is off; the clock and the
-slow drift keep going. The first key the app sees reveals the text and photo changes continue.
+event, and animation frames keep running), and it may consume the key that wakes the panel. Once the
+TV confirms the screen is off, the saver runs again at once with its text hidden. When Arn0+ receives
+a key afterward, it sends the Shard a best-effort wake notification so Vetro can mark the state awake;
+if the wake key is consumed, the notification waits until the next key Arn0+ receives. No new photo is
+fetched while the screen is off; the clock and slow drift keep going. The first key Arn0+ receives
+reveals the text and resumes photo changes.
 
 ## Limits
 

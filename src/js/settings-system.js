@@ -274,10 +274,10 @@
         var cores = corePercentages(coreCounters, previous && previous.cores);
         previousSample = { at: currentAt, network: networkCounters, cores: coreCounters };
 
-        var frequency = stats.cpuFrequency && stats.cpuFrequency.ok && stats.cpuFrequency.value;
+        var maxFrequency = stats.cpuMaxFrequency && stats.cpuMaxFrequency.ok && stats.cpuMaxFrequency.value;
         updateMetric(metrics.cpu, 'CPU', cpuPercent == null ? 'N/A' : Math.round(cpuPercent) + '%',
-            [cpu && cpu.coreCount ? cpu.coreCount + ' cores' : '', frequency
-                ? Math.round(frequency.frequencyMHz).toLocaleString() + ' MHz' : ''].filter(Boolean).join(' · ') || 'Companion reading');
+            [cpu && cpu.coreCount ? cpu.coreCount + ' cores' : '', maxFrequency
+                ? 'Max ' + Math.round(maxFrequency.maxFrequencyMHz).toLocaleString() + ' MHz' : ''].filter(Boolean).join(' · ') || 'Companion reading');
         updateMetric(metrics.ram, 'RAM used / total', ram && memory
             ? SystemInfo.gbPair(ram.usedBytes, memory.totalBytes) : 'N/A',
             ram ? SystemInfo.bytes(memory.availableBytes) + ' available · ' + Math.round(ram.usedPercent) + '% used'

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.16
+
+### Screensaver
+- Add an opt-in Vetro-backed **Screen off** control to Screen saver settings. After the saver fades to black, the Shard turns off the panel; Vetro's port and an end-to-end Test are in the same setting block.
+- After Arn0+ receives a key following screen-off, notify the Shard so Vetro can report an awake state for future support and troubleshooting. This is best-effort because the TV may consume the key that wakes the panel.
+- Allow the Shard's bounded command time to finish before reporting a Vetro timeout, reducing false "root agent may be stuck" errors.
+
+### System
+- Show the current CPU frequency in Resource details.
+
 ## 0.9.15
 
 ### Backgrounds

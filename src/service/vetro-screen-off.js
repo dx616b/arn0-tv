@@ -5,11 +5,11 @@ var os = require('os');
 var VetroMemory = require('./vetro-memory.js');
 
 // Vetro's "Arn0+" Shard (shards/arn0) runs one fixed command, Samsung's
-// Picture Off. Arn0+ only ever calls its two routes: nothing else is sent to Vetro.
+// Picture Off. Arn0+ only calls the Shard's off route; nothing else is sent to Vetro.
 var SHARD_ID = 'arn0';
 var OFF_PATH = '/plugins/' + SHARD_ID + '/api/off';
-var STATUS_PATH = '/plugins/' + SHARD_ID + '/api/status';
-var REQUEST_TIMEOUT_MS = 6000;
+var WAKE_PATH = '/plugins/' + SHARD_ID + '/api/wake';
+var REQUEST_TIMEOUT_MS = 10000;
 var PROBE_TIMEOUT_MS = 800;
 var DISCOVERY_TIMEOUT_MS = 6000;
 
@@ -72,7 +72,7 @@ function looksLikeVetro(text) {
     var value;
     try { value = JSON.parse(text); } catch (e) { return null; }
     if (!value || typeof value.connected !== 'boolean' || typeof value.agent !== 'object') return null;
-    return { agentConnected: value.connected === true };
+    return true;
 }
 
 function probe(endpoint, callback) {
@@ -102,19 +102,18 @@ function probe(endpoint, callback) {
     }
 }
 
-// callback(endpoint, agent) with the endpoint ({host, port}) of the Vetro that answered and the
-// agent status it reported, or callback(null, null) when none did.
+// callback(endpoint) with the endpoint ({host, port}) of the Vetro that answered, or null when none did.
 function find(customPort, callback) {
     var endpoints;
     try { endpoints = VetroMemory.endpointCandidates(os.networkInterfaces(), customPort); }
     catch (e) { endpoints = VetroMemory.endpointCandidates({}, customPort); }
     var finished = false;
     var deadline = setTimeout(function () { end(null, null); }, DISCOVERY_TIMEOUT_MS);
-    function end(endpoint, agent) {
+    function end(endpoint) {
         if (finished) return;
         finished = true;
         clearTimeout(deadline);
-        callback(endpoint, agent);
+        callback(endpoint);
     }
     function attempt(index) {
         if (finished) return;
@@ -124,7 +123,7 @@ function find(customPort, callback) {
         }
         probe(endpoints[index], function (found) {
             if (finished) return;
-            if (found) end(endpoints[index], found);
+            if (found) end(endpoints[index]);
             else attempt(index + 1);
         });
     }
@@ -141,27 +140,19 @@ function run(customPort, callback) {
     });
 }
 
-// callback(info): { found: false } or { found: true, port, agentConnected, shard } where shard is
-// 'ready', 'missing' (not installed) or 'off' (installed, switched off in Vetro).
-function status(customPort, callback) {
-    find(customPort, function (endpoint, agent) {
-        if (!endpoint) { callback({ found: false }); return; }
-        call(endpoint, 'GET', STATUS_PATH, function (reason) {
-            callback({
-                found: true,
-                port: endpoint.port,
-                agentConnected: !!(agent && agent.agentConnected),
-                shard: !reason ? 'ready' : reason === 'no-shard' ? 'missing' : reason === 'shard-off' ? 'off' : 'unknown'
-            });
-        });
+// Best-effort notification: the app calls this after it receives a key following screen-off.
+function wake(customPort, callback) {
+    find(customPort, function (endpoint) {
+        if (!endpoint) callback('vetro-not-found');
+        else call(endpoint, 'POST', WAKE_PATH, function (reason) { callback(reason); });
     });
 }
 
 module.exports = {
     run: run,
-    find: find,
-    status: status,
+    wake: wake,
     SHARD_ID: SHARD_ID,
     OFF_PATH: OFF_PATH,
+    WAKE_PATH: WAKE_PATH,
     REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS
 };

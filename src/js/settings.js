@@ -239,9 +239,8 @@
         'Weather': 'Choose a place and °C or °F.',
         'Appearance': 'Set fonts, tiles, focus, and Home style.',
         'Resource details': 'CPU, RAM, swap, storage, network and system readings from the local companion.',
-        'Vetro': 'Port, connection test, and screen-off test.',
         'Background': 'Set wallpaper mode, sources, and dimming.',
-        'Screen saver': 'Set timing, photo motion, captions, and dimming.',
+        'Screen saver': 'Set timing, dimming, and optional Vetro screen-off controls.',
         'Clear saved pins': 'Delete all saved photos.',
         'Restore bundled photos': 'Restore hidden built-in wallpapers.',
         'Excluded Live photos': 'Review and restore excluded photos.',
@@ -350,14 +349,6 @@
             body: $('weather-body'),
             onShow: SettingsWeather.render,
             activate: SettingsWeather.activate,
-            okLabel: 'Select'
-        });
-
-        registerChipPage('vetro-settings', {
-            el: $('vetro-settings'),
-            body: $('vetro-body'),
-            onShow: SettingsVetro.render,
-            activate: SettingsVetro.activate,
             okLabel: 'Select'
         });
 
