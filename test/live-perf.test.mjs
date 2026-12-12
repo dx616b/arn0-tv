@@ -100,6 +100,11 @@ test('Mix keeps shallow ahead/plan (not full livePool)', function () {
     // Boot phase: 1 ahead / short plan even when Queue is 40.
     assert.equal(ctx.LiveWallpaper.effectiveAhead(), ctx.LiveWallpaper.MIX_AHEAD_BOOT);
     assert.equal(ctx.LiveWallpaper.planSize(), ctx.LiveWallpaper.MIX_PLAN_BOOT);
+    // The full warm phase may widen source buffers, but never grows the ordered Mix plan past 2.
+    ctx.LiveState.mixWarmPhase = 'full';
+    assert.equal(ctx.LiveWallpaper.effectiveAhead(), ctx.LiveWallpaper.MIX_AHEAD_FULL);
+    assert.equal(ctx.LiveWallpaper.planSize(), 2);
+    assert.equal(ctx.LiveWallpaper.MIX_PLAN_FULL, 2);
     assert.ok(ctx.LiveWallpaper.MIX_AHEAD_FULL < ctx.LiveWallpaper.LIVE_POOLS.large.ahead);
     assert.ok(ctx.LiveWallpaper.MIX_PLAN_FULL < ctx.LiveWallpaper.LIVE_POOLS.large.plan);
     // Solo still uses the pool size.

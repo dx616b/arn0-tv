@@ -43,6 +43,12 @@ test('Home resources show icons with CPU percent and free storage, without visib
     assert.match(nodes['home-sys-cpu'].children[0].innerHTML, /<svg/);
 });
 
+test('Home logs its first CPU snapshot result before rendering the system stats', () => {
+    assert.match(source, /logHomeCpuSnapshot\(snap\);\s*renderSystemStats\(snap\);/);
+    assert.match(source, /Home CPU snapshot failed:/);
+    assert.match(source, /Home CPU snapshot: load=/);
+});
+
 test('Home free storage always uses GB, including less than one GB', () => {
     assert.equal(setup('NORMAL', 400 * 1024 ** 2).nodes['home-sys-storage'].textContent, '0.4 GB');
     assert.equal(setup('NORMAL', 3.7 * GB).nodes['home-sys-storage'].textContent, '3.7 GB');

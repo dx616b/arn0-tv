@@ -364,6 +364,22 @@
         DevLog.log('--- systeminfo probe end (async results above may lag this line) ---');
     }
 
+    function probeHomeCpu() {
+        DevLog.log('--- Home CPU endpoint probe start ---');
+        return getCpuTotal().then(function (result) {
+            if (result && result.ok && result.value) {
+                DevLog.log('  Home /cpu -> load=' + result.value.load + ', cores=' + result.value.coreCount +
+                    ', source=' + result.value.source);
+            } else {
+                DevLog.log('  Home /cpu failed -> ' + String(result && result.error || 'unknown'));
+            }
+            DevLog.log('--- Home CPU endpoint probe end ---');
+        }, function (error) {
+            DevLog.log('  Home /cpu threw -> ' + errText(error));
+            DevLog.log('--- Home CPU endpoint probe end ---');
+        });
+    }
+
     window.SystemInfo = {
         getProp: getProp,
         bytes: bytes,
@@ -372,7 +388,10 @@
         snapshot: snapshot,
         startService: startResourceBridge,
         actions: function () {
-            return [{ label: 'System info probe: CPU / Memory / Storage', run: probe }];
+            return [
+                { label: 'System info probe: CPU / Memory / Storage', run: probe },
+                { label: 'Home CPU endpoint probe', run: probeHomeCpu }
+            ];
         }
     };
 })();

@@ -311,6 +311,24 @@ test('Home requests all-core CPU without invoking the Vetro resource endpoint', 
     assert.deepEqual(launches, []);
 });
 
+test('Lab Home CPU probe exercises the same /cpu request path and reports its result', async () => {
+    const { SystemInfo, requests, logs } = loadSystemInfo({
+        ok: true, source: 'all-cores', load: 0.375, coreCount: 4
+    });
+    const action = SystemInfo.actions().find(item => item.label === 'Home CPU endpoint probe');
+    assert.ok(action);
+    await action.run();
+    assert.deepEqual(requests.map(request => request.url), ['http://127.0.0.1:8123/cpu']);
+    assert.ok(logs.includes('  Home /cpu -> load=0.375, cores=4, source=all-cores'));
+});
+
+test('Lab Home CPU probe reports a web request failure instead of the Tizen probe result', async () => {
+    const { SystemInfo, logs } = loadSystemInfo(null, 'NORMAL', 0, { requestTimeout: true });
+    const action = SystemInfo.actions().find(item => item.label === 'Home CPU endpoint probe');
+    await action.run();
+    assert.ok(logs.includes('  Home /cpu failed -> cpu-service-timeout'));
+});
+
 test('Home CPU waits for a valid counter interval on the first request', async () => {
     const { SystemInfo, requests } = loadSystemInfo({
         ok: true, source: 'all-cores', load: 0.5, coreCount: 4

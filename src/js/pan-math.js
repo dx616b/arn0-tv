@@ -89,12 +89,27 @@
         return leg.from + (leg.to - leg.from) * p;
     }
 
+    // Preserve the frozen pose but adjust its remaining time when the user changes drift speed.
+    function retimeLeg(flipMs, animMs, oldFactor, newFactor) {
+        var oldSpeed = Number(oldFactor);
+        var newSpeed = Number(newFactor);
+        var ratio = oldSpeed > 0 && isFinite(oldSpeed) && newSpeed > 0 && isFinite(newSpeed)
+            ? newSpeed / oldSpeed : 1;
+        var flip = Number(flipMs);
+        var anim = Number(animMs);
+        return {
+            flipMs: Math.max(0, Math.round((isFinite(flip) ? flip : 0) * ratio)),
+            animMs: Math.max(0, Math.round((isFinite(anim) ? anim : 0) * ratio))
+        };
+    }
+
     window.PanMath = {
         VIEW_W: VIEW_W,
         VIEW_H: VIEW_H,
         FALLBACK_DRIFT: FALLBACK_DRIFT,
         computeDrift: computeDrift,
         poseTransform: poseTransform,
-        legU: legU
+        legU: legU,
+        retimeLeg: retimeLeg
     };
 })();
