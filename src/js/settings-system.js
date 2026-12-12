@@ -6,7 +6,12 @@
     var el = UI.el;
     var KEY = UI.KEY;
     var POLL_MS = 5000;
+    // Process scans touch many /proc files, so keep them slower than basic resource samples.
+    var PROCESS_POLL_MS = 10000;
+    var DETAIL_SCROLL_STEP = 120;
     var live = false;
+    var processProbePending = false;
+    var processLastAt = 0;
     var liveTimer = null;
     var networkRetryTimer = null;
     var networkRetryUsed = false;
@@ -25,6 +30,16 @@
 
     function setText(node, value) {
         node.textContent = value == null ? '' : String(value);
+    }
+
+    function nextDetailScrollTop(current, viewportHeight, contentHeight, direction) {
+        var maxScroll = Math.max(0, contentHeight - viewportHeight);
+        return Math.max(0, Math.min(maxScroll, current + direction * DETAIL_SCROLL_STEP));
+    }
+
+    function scrollDetails(direction) {
+        var body = $('system-info-body');
+        body.scrollTop = nextDetailScrollTop(body.scrollTop, body.clientHeight, body.scrollHeight, direction);
     }
 
     function metricCard(container, label) {
@@ -133,9 +148,9 @@
     var cpuEmpty = el('p', 'resource-panel-empty', 'Per-core percentages appear after a second sample.');
     cpuPanel.appendChild(cpuEmpty);
     var cpuFoot = el('div', 'resource-panel-foot');
-    var cpuLoad = el('span', '');
-    var cpuUptime = el('span', '');
-    var cpuThermal = el('span', 'hidden');
+    var cpuLoad = el('span', 'resource-load');
+    var cpuUptime = el('span', 'resource-uptime');
+    var cpuThermal = el('span', 'resource-temperature hidden');
     cpuFoot.appendChild(cpuLoad);
     cpuFoot.appendChild(cpuUptime);
     cpuFoot.appendChild(cpuThermal);
@@ -148,8 +163,40 @@
     var swapAvailable = panelMetric(memoryPanel, 'Available swap');
     var memoryNote = el('p', 'resource-panel-note', 'Logical size can exceed the physical RAM it occupies.');
     memoryPanel.appendChild(memoryNote);
+    function processPanel(title, emptyMessage) {
+        var block = panel(title);
+        var header = el('div', 'resource-process resource-process-header');
+        header.appendChild(el('span', 'resource-process-rank', '#'));
+        header.appendChild(el('span', 'resource-process-name', 'Process'));
+        header.appendChild(el('span', 'resource-process-ram', 'RAM'));
+        header.appendChild(el('span', 'resource-process-cpu', 'CPU'));
+        block.appendChild(header);
+        var rows = [];
+        for (var index = 0; index < 5; index++) {
+            var row = el('div', 'resource-process hidden');
+            var rank = el('span', 'resource-process-rank');
+            var name = el('span', 'resource-process-name');
+            var ram = el('span', 'resource-process-ram');
+            var cpu = el('span', 'resource-process-cpu');
+            row.appendChild(rank);
+            row.appendChild(name);
+            row.appendChild(ram);
+            row.appendChild(cpu);
+            block.appendChild(row);
+            rows.push({ row: row, rank: rank, name: name, ram: ram, cpu: cpu });
+        }
+        var empty = el('p', 'resource-panel-empty', emptyMessage);
+        block.appendChild(empty);
+        var help = el('p', 'resource-panel-note', 'Names are process names, not app labels.');
+        block.appendChild(help);
+        return { panel: block, rows: rows, empty: empty, help: help };
+    }
+    var processRamPanel = processPanel('Top 5 by RAM', 'No readable process RAM readings yet.');
+    var processCpuPanel = processPanel('Top 5 by CPU', 'CPU ranking appears after a second sample.');
     panels.appendChild(cpuPanel);
     panels.appendChild(memoryPanel);
+    panels.appendChild(processRamPanel.panel);
+    panels.appendChild(processCpuPanel.panel);
 
     var previousSample = null;
 
@@ -181,22 +228,34 @@
     }
 
     function networkRates(current, previous, elapsedMs) {
-        if (!Array.isArray(current)) return { interfaces: [], rx: null, tx: null };
+        if (!Array.isArray(current)) return { interfaces: [], active: [], rx: null, tx: null };
         var names = current.filter(function (entry) { return entry.name !== 'lo'; })
             .map(function (entry) { return entry.name; });
-        if (!Array.isArray(previous) || elapsedMs <= 0) return { interfaces: names, rx: null, tx: null };
+        if (!Array.isArray(previous) || elapsedMs <= 0) {
+            return { interfaces: names, active: [], rx: null, tx: null };
+        }
         var rx = 0;
         var tx = 0;
         var samples = 0;
+        var perInterface = [];
         current.forEach(function (entry) {
             if (entry.name === 'lo') return;
             var old = previous.filter(function (value) { return value.name === entry.name; })[0];
             if (!old || entry.rxBytes < old.rxBytes || entry.txBytes < old.txBytes) return;
-            rx += (entry.rxBytes - old.rxBytes) * 1000 / elapsedMs;
-            tx += (entry.txBytes - old.txBytes) * 1000 / elapsedMs;
+            var rxRate = (entry.rxBytes - old.rxBytes) * 1000 / elapsedMs;
+            var txRate = (entry.txBytes - old.txBytes) * 1000 / elapsedMs;
+            rx += rxRate;
+            tx += txRate;
             samples++;
+            perInterface.push({ name: entry.name, rx: rxRate, tx: txRate });
         });
-        return { interfaces: names, rx: samples ? rx : null, tx: samples ? tx : null };
+        return {
+            interfaces: names,
+            active: perInterface.filter(function (entry) { return entry.rx > 0 || entry.tx > 0; }),
+            perInterface: perInterface,
+            rx: samples ? rx : null,
+            tx: samples ? tx : null
+        };
     }
 
     function render(payload) {
@@ -219,12 +278,21 @@
         updateMetric(metrics.cpu, 'CPU', cpuPercent == null ? 'N/A' : Math.round(cpuPercent) + '%',
             [cpu && cpu.coreCount ? cpu.coreCount + ' cores' : '', frequency
                 ? Math.round(frequency.frequencyMHz).toLocaleString() + ' MHz' : ''].filter(Boolean).join(' · ') || 'Companion reading');
-        updateMetric(metrics.ram, 'Used RAM', ram ? SystemInfo.bytes(ram.usedBytes) : 'N/A',
-            memory ? 'Total ' + SystemInfo.bytes(memory.totalBytes) : 'Unavailable from companion');
-        updateMetric(metrics.storage, 'Free storage', storage ? SystemInfo.bytes(storage.availableBytes) : 'N/A',
-            storage ? Math.round(storage.usedPercent || 0) + '% used · ' + (storage.mount || '/opt') : 'Unavailable from companion');
+        updateMetric(metrics.ram, 'RAM used / total', ram && memory
+            ? SystemInfo.gbPair(ram.usedBytes, memory.totalBytes) : 'N/A',
+            ram ? SystemInfo.bytes(memory.availableBytes) + ' available · ' + Math.round(ram.usedPercent) + '% used'
+                : 'Unavailable from companion');
+        var storageUsed = storage && typeof storage.usedBytes === 'number'
+            ? storage.usedBytes : (storage ? storage.totalBytes - storage.availableBytes : null);
+        updateMetric(metrics.storage, 'Storage used / total', storage
+            ? SystemInfo.gbPair(storageUsed, storage.totalBytes) : 'N/A',
+            storage ? SystemInfo.bytes(storage.availableBytes) + ' free · ' + Math.round(storage.usedPercent || 0) +
+                '% used · ' + (storage.mount || '/opt') : 'Unavailable from companion');
+        var networkDetail = network.active.length
+            ? 'Traffic on ' + network.active.map(function (entry) { return entry.name; }).join(', ')
+            : (network.interfaces.length ? 'Interfaces: ' + network.interfaces.join(', ') : 'Interfaces unavailable');
         updateMetric(metrics.network, 'Network · down / up',
-            rate(network.rx) + ' / ' + rate(network.tx), network.interfaces.join(' · ') || 'Interfaces unavailable');
+            rate(network.rx) + ' ↓ / ' + rate(network.tx) + ' ↑', networkDetail);
 
         var cpuValue = cpuPercent == null ? null : Math.round(cpuPercent);
         setText(gaugesData.cpu.value, cpuValue == null ? 'N/A' : cpuValue + '%');
@@ -271,6 +339,69 @@
         setText(note, sourceNote({ ok: true }));
         setText(updated, (live ? 'Live updates on' : 'Live updates off') + ' · Last sample · ' + new Date().toLocaleTimeString());
         return network.rx != null || network.tx != null;
+    }
+
+    function processDisplayName(processName, apps) {
+        if (!Array.isArray(apps)) return processName;
+        var matches = apps.filter(function (app) {
+            var id = String(app && app.id || '');
+            if (!id) return false;
+            return (id.length > 15 ? id.slice(0, 15) : id) === processName;
+        });
+        return matches.length === 1 ? (matches[0].name || matches[0].id) : processName;
+    }
+
+    function renderProcesses(result) {
+        var payload = result && result.ok && result.value && result.value.ok ? result.value.value : null;
+        var installedApps = window.Home && typeof Home.apps === 'function' ? Home.apps() : [];
+        var ramEntries = payload && Array.isArray(payload.topByRss) ? payload.topByRss : [];
+        var cpuEntries = payload && Array.isArray(payload.topByCpu) ? payload.topByCpu : [];
+        function renderRows(rows, empty, entries) {
+            empty.classList.toggle('hidden', entries.length > 0);
+            rows.forEach(function (item, index) {
+                var entry = entries[index];
+                item.row.classList.toggle('hidden', !entry);
+                if (!entry) return;
+                setText(item.rank, String(index + 1));
+                setText(item.name, processDisplayName(entry.name, installedApps));
+                var percentUsed = typeof entry.rssBytes === 'number' && payload.totalMemoryBytes > 0
+                    ? ' (' + (entry.rssBytes * 100 / payload.totalMemoryBytes).toFixed(1) + '%)' : '';
+                setText(item.ram, entry.rssBytes == null ? 'N/A' : SystemInfo.bytes(entry.rssBytes) + percentUsed);
+                setText(item.cpu, typeof entry.cpuPercent === 'number' ? entry.cpuPercent.toFixed(1) + '%' : 'N/A');
+            });
+        }
+        renderRows(processRamPanel.rows, processRamPanel.empty, ramEntries);
+        renderRows(processCpuPanel.rows, processCpuPanel.empty, cpuEntries);
+        if (!cpuEntries.length) {
+            setText(processCpuPanel.empty, payload && !payload.cpuIntervalAvailable
+                ? 'CPU ranking appears after the next sample.' : 'No readable process CPU counters.');
+        }
+        if (payload) {
+            var detail = 'Readable RAM stats: ' + payload.otherMemoryReadable + ' of ' +
+                payload.checkedOtherProcesses + ' checked' + (payload.scanLimited ? ' (scan capped)' : '') +
+                ' · process names only; app IDs not mapped';
+            setText(processRamPanel.help, detail);
+            setText(processCpuPanel.help, detail);
+        } else {
+            setText(processRamPanel.help, 'Process RAM stats are unavailable from this service.');
+            setText(processCpuPanel.help, 'Process CPU stats are unavailable from this service.');
+        }
+    }
+
+    function refreshProcesses(force) {
+        if (!live || !pageActive || !UI.isVisible('system-info') || processProbePending) return;
+        var now = Date.now();
+        if (!force && now - processLastAt < PROCESS_POLL_MS) return;
+        processLastAt = now;
+        processProbePending = true;
+        var requestRevision = revision;
+        SystemInfo.processVisibility().then(function (result) {
+            if (requestRevision === revision && live && pageActive && UI.isVisible('system-info')) renderProcesses(result);
+        }).catch(function () {
+            if (requestRevision === revision && live && pageActive && UI.isVisible('system-info')) {
+                renderProcesses({ ok: false });
+            }
+        }).then(function () { processProbePending = false; });
     }
 
     function refresh(force) {
@@ -329,9 +460,11 @@
         if (live) { stopLive(); return; }
         live = true;
         previousSample = null;
+        processLastAt = 0;
         networkRetryUsed = false;
         setText(refreshLabel, 'Stop live');
         refresh(true);
+        refreshProcesses(true);
         liveTimer = setInterval(function () {
             if (document.hidden || !UI.isVisible('system-info')) {
                 pageActive = false;
@@ -339,6 +472,7 @@
                 return;
             }
             refresh(true);
+            refreshProcesses(false);
         }, POLL_MS);
     }
 
@@ -359,6 +493,10 @@
         onBack: function () { stopLive(); pageActive = false; return false; },
         activate: function () { startLive(); },
         onKey: function (key) {
+            if (key === KEY.UP || key === KEY.DOWN) {
+                scrollDetails(key === KEY.UP ? -1 : 1);
+                return true;
+            }
             if (key === KEY.LEFT && UI.atRowStart()) {
                 UI.back();
                 return true;

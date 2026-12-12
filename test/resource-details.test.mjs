@@ -11,8 +11,14 @@ const pureSource = source.slice(noteStart, noteEnd) + '\n' +
     '\nthis.sourceNote = sourceNote; this.corePercentages = corePercentages; this.networkRates = networkRates;';
 const ramStart = source.indexOf('    function ramUsage(memory) {');
 const ramEnd = source.indexOf('\n    var metrics', ramStart);
-const context = {};
+const scrollStart = source.indexOf('    function nextDetailScrollTop(');
+const scrollEnd = source.indexOf('\n    function scrollDetails(', scrollStart);
+const processNameStart = source.indexOf('    function processDisplayName(');
+const processNameEnd = source.indexOf('\n    function renderProcesses(', processNameStart);
+const context = { DETAIL_SCROLL_STEP: 120 };
 vm.runInNewContext(source.slice(ramStart, ramEnd) + '\nthis.ramUsage = ramUsage;', context);
+vm.runInNewContext(source.slice(scrollStart, scrollEnd) + '\nthis.nextDetailScrollTop = nextDetailScrollTop;', context);
+vm.runInNewContext(source.slice(processNameStart, processNameEnd) + '\nthis.processDisplayName = processDisplayName;', context);
 vm.runInNewContext(pureSource, context);
 
 test('resource details identifies the Arn0+ companion and never requires Vetro', () => {
@@ -23,6 +29,10 @@ test('resource details identifies the Arn0+ companion and never requires Vetro',
     assert.match(source, /cpuThermal\.classList\.toggle\('hidden', !temperature\)/);
     assert.match(source, /cpuUptime/);
     assert.match(source, /SystemInfo\.localSystemStats\(\)/);
+    assert.match(source, /for \(var index = 0; index < 5; index\+\+\)/);
+    assert.match(source, /entry\.cpuPercent/);
+    const css = readFileSync(new URL('../src/css/style.css', import.meta.url), 'utf8');
+    assert.match(css, /\.resource-process \{[^}]*grid-template-columns: 32px minmax\(0, 1fr\) minmax\(132px, auto\) 72px/);
     const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
     assert.ok(html.indexOf('id="system-info-note"') < html.indexOf('id="system-info-updated"'));
     assert.match(html, /system-info-panels[\s\S]*system-info-note[\s\S]*system-info-updated/);
@@ -36,6 +46,31 @@ test('resource details reports used RAM bytes and percentage, rejecting invalid 
     assert.match(source, /Used RAM/);
     assert.match(source, /RAM usage/);
     assert.doesNotMatch(source, /Available RAM/);
+});
+
+test('Resource Details remote scrolling advances and clamps to the content bounds', () => {
+    assert.equal(context.nextDetailScrollTop(0, 600, 1200, -1), 0);
+    assert.equal(context.nextDetailScrollTop(0, 600, 1200, 1), 120);
+    assert.equal(context.nextDetailScrollTop(590, 600, 1200, 1), 600);
+    const css = readFileSync(new URL('../src/css/style.css', import.meta.url), 'utf8');
+    assert.match(css, /#system-info-refresh \{[^}]*position: sticky/);
+    assert.doesNotMatch(css.match(/#system-info-body \.resource-toolbar \{([^}]+)\}/)[1], /background:|position: sticky/);
+    assert.match(source, /key === KEY\.UP \|\| key === KEY\.DOWN/);
+});
+
+test('process names map to unique installed app names when the truncated ID matches', () => {
+    const apps = [
+        { id: 'kBn5NKgoTy.Launcher', name: 'Arn0+ Secondary' },
+        { id: 'kBn5NKgoTy.svc', name: 'Arn0+ Companion' },
+        { id: 'com.samsung.rscmgr', name: 'Resource Manager' }
+    ];
+    assert.equal(context.processDisplayName('kBn5NKgoTy.Laun', apps), 'Arn0+ Secondary');
+    assert.equal(context.processDisplayName('kBn5NKgoTy.svc', apps), 'Arn0+ Companion');
+    assert.equal(context.processDisplayName('rscmgr-service', apps), 'rscmgr-service');
+    assert.equal(context.processDisplayName('kBn5NKgoTy.Laun', [
+        { id: 'kBn5NKgoTy.Launcher', name: 'First' },
+        { id: 'kBn5NKgoTy.LauncherPreview', name: 'Second' }
+    ]), 'kBn5NKgoTy.Laun', 'ambiguous prefixes stay as raw process names');
 });
 
 test('per-core CPU percentages are derived from two companion counter samples', () => {
@@ -55,8 +90,9 @@ test('network throughput is calculated from interface counter deltas, excluding 
         { name: 'eth0', rxBytes: 13000, txBytes: 26000 }
     ];
     assert.deepEqual(JSON.parse(JSON.stringify(context.networkRates(current, previous, 2000))), {
-        interfaces: ['eth0'], rx: 1500, tx: 3000
+        interfaces: ['eth0'], active: [{ name: 'eth0', rx: 1500, tx: 3000 }],
+        perInterface: [{ name: 'eth0', rx: 1500, tx: 3000 }], rx: 1500, tx: 3000
     });
     assert.deepEqual(JSON.parse(JSON.stringify(context.networkRates(current, null, 0))),
-        { interfaces: ['eth0'], rx: null, tx: null });
+        { interfaces: ['eth0'], active: [], rx: null, tx: null });
 });

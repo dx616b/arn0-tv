@@ -385,7 +385,9 @@
         return (e.name || 'Error') + ': ' + (e.message || String(e));
     }
 
-    function requestCompanionSystemStats(retries) {
+    function requestCompanionSystemStats(retries, endpoint, errorPrefix) {
+        endpoint = endpoint || '/system';
+        errorPrefix = errorPrefix || 'system';
         return new Promise(function (resolve) {
             var xhr;
             var settled = false;
@@ -394,33 +396,33 @@
                 settled = true;
                 if (retry && retries > 0) {
                     setTimeout(function () {
-                        requestCompanionSystemStats(retries - 1).then(resolve);
+                        requestCompanionSystemStats(retries - 1, endpoint, errorPrefix).then(resolve);
                     }, 300);
                 } else resolve(result);
             }
             try {
                 xhr = new XMLHttpRequest();
-                xhr.open('GET', 'http://127.0.0.1:8123/system', true);
+                xhr.open('GET', 'http://127.0.0.1:8123' + endpoint, true);
                 xhr.timeout = 5000;
                 xhr.onload = function () {
                     if (xhr.status !== 200) {
-                        finish({ ok: false, error: 'system-http-' + xhr.status }, false);
+                        finish({ ok: false, error: errorPrefix + '-http-' + xhr.status }, false);
                         return;
                     }
                     try {
                         var payload = JSON.parse(xhr.responseText || '');
                         finish(payload && payload.ok === true ? { ok: true, value: payload } : {
-                            ok: false, error: payload && payload.reason || 'system-invalid-response'
+                            ok: false, error: payload && payload.reason || errorPrefix + '-invalid-response'
                         }, false);
                     } catch (e) {
-                        finish({ ok: false, error: 'system-invalid-json' }, false);
+                        finish({ ok: false, error: errorPrefix + '-invalid-json' }, false);
                     }
                 };
                 xhr.onerror = function () { finish({ ok: false, error: 'companion-unreachable' }, true); };
                 xhr.ontimeout = function () { finish({ ok: false, error: 'companion-timeout' }, true); };
                 xhr.send();
             } catch (e) {
-                finish({ ok: false, error: 'system-request-error' }, false);
+                finish({ ok: false, error: errorPrefix + '-request-error' }, false);
             }
         });
     }
@@ -429,6 +431,41 @@
         return requestCompanionSystemStats(0).then(function (result) {
             if (result.ok || result.error !== 'companion-unreachable') return result;
             return startResourceBridge().then(function () { return requestCompanionSystemStats(2); });
+        });
+    }
+
+    function localProcessProbe() {
+        return requestCompanionSystemStats(0, '/process-probe', 'process-probe').then(function (result) {
+            if (result.ok || result.error !== 'companion-unreachable') return result;
+            return startResourceBridge().then(function () {
+                return requestCompanionSystemStats(2, '/process-probe', 'process-probe');
+            });
+        });
+    }
+
+    function probeCompanionProcesses() {
+        DevLog.log('--- Companion process visibility probe start ---');
+        return localProcessProbe().then(function (result) {
+            if (!result.ok || !result.value || !result.value.ok) {
+                DevLog.log('  process probe unavailable -> ' + String(result && result.error ||
+                    result && result.value && result.value.reason || 'unknown'));
+            } else {
+                var stats = result.value.value || {};
+                DevLog.log('  service UID -> ' + String(stats.serviceUid == null ? 'unknown' : stats.serviceUid));
+                DevLog.log('  own stat/status readable -> ' + stats.selfCpuCountersReadable + '/' + stats.selfMemoryReadable);
+                DevLog.log('  other processes -> ' + stats.otherProcessesVisible + ' visible; checked ' +
+                    stats.checkedOtherProcesses + '; CPU counters ' + stats.otherCpuCountersReadable +
+                    '; RAM status ' + stats.otherMemoryReadable + (stats.scanLimited ? ' (scan limited)' : ''));
+                (stats.topByRss || []).forEach(function (entry) {
+                    DevLog.log('  top RSS process -> ' + entry.name + ': ' + bytes(entry.rssBytes) +
+                        ', CPU ' + (typeof entry.cpuPercent === 'number' ? entry.cpuPercent.toFixed(1) + '%' : 'waiting for next sample'));
+                });
+                DevLog.log('  app IDs not inspected; only process names and RSS are read');
+            }
+            DevLog.log('--- Companion process visibility probe end ---');
+        }, function (error) {
+            DevLog.log('  process probe failed -> ' + errText(error));
+            DevLog.log('--- Companion process visibility probe end ---');
         });
     }
 
@@ -472,9 +509,13 @@
         gbPair: gbPair,
         snapshot: snapshot,
         localSystemStats: localSystemStats,
+        processVisibility: localProcessProbe,
         startService: startResourceBridge,
         actions: function () {
-            return [{ label: 'Home companion stats probe', run: probeHomeCompanion }];
+            return [
+                { label: 'Home companion stats probe', run: probeHomeCompanion },
+                { label: 'Companion process visibility probe', run: probeCompanionProcesses }
+            ];
         }
     };
 })();

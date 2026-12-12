@@ -28,6 +28,12 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, op
     };
     FakeXHR.prototype.send = function () {
         this.request.timeout = this.timeout;
+        if (/\/process-probe$/.test(this.request.url)) {
+            this.status = options.processProbeStatus || 200;
+            this.responseText = JSON.stringify(options.processProbePayload || { ok: true, value: {} });
+            this.onload();
+            return;
+        }
         if (warmups-- > 0) {
             this.status = 200;
             this.responseText = JSON.stringify({ ok: false, reason: 'warming-up' });
@@ -329,13 +335,40 @@ test('Lab Home companion stats probe reports CPU, RAM and storage from the local
         memory: { ok: true, value: { totalBytes: 4096, availableBytes: 2048, status: 'NORMAL' } },
         storage: { ok: true, value: { totalBytes: 16384, availableBytes: 8192, usedPercent: 50, mount: '/opt' } }
     });
-    assert.deepEqual(Array.from(SystemInfo.actions(), item => item.label), ['Home companion stats probe']);
+    assert.deepEqual(Array.from(SystemInfo.actions(), item => item.label), [
+        'Home companion stats probe', 'Companion process visibility probe'
+    ]);
     const action = SystemInfo.actions()[0];
     await action.run();
     assert.deepEqual(requests.map(request => request.url), ['http://127.0.0.1:8123/cpu']);
     assert.ok(logs.includes('  CPU -> load=0.375, cores=4'));
     assert.ok(logs.includes('  RAM -> available=2.0 KB / 4.0 KB'));
     assert.ok(logs.includes('  Storage -> free=8.0 KB / 16.0 KB (/opt)'));
+});
+
+test('Lab process visibility probe reports readable process counters and top RSS names', async () => {
+    const { SystemInfo, requests, logs } = loadSystemInfo(null, 'NORMAL', 0, {
+        processProbePayload: { ok: true, value: {
+            serviceUid: 5001,
+            selfCpuCountersReadable: true,
+            selfMemoryReadable: true,
+            otherProcessesVisible: 12,
+            checkedOtherProcesses: 12,
+            otherCpuCountersReadable: 8,
+            otherMemoryReadable: 5,
+            scanLimited: false,
+            cpuIntervalAvailable: true,
+            topByRss: [{ name: 'video-player', rssBytes: 40 * 1024 * 1024, cpuPercent: 3.2 }],
+            appIdMapping: 'not checked; process names only'
+        } }
+    });
+    const action = SystemInfo.actions().find(item => item.label === 'Companion process visibility probe');
+    assert.ok(action);
+    await action.run();
+    assert.deepEqual(requests.map(request => request.url), ['http://127.0.0.1:8123/process-probe']);
+    assert.ok(logs.includes('  other processes -> 12 visible; checked 12; CPU counters 8; RAM status 5'));
+    assert.ok(logs.includes('  top RSS process -> video-player: 40.0 MB, CPU 3.2%'));
+    assert.ok(logs.includes('  app IDs not inspected; only process names and RSS are read'));
 });
 
 test('Lab companion stats probe reports a failed /cpu request', async () => {

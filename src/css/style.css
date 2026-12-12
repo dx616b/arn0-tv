@@ -1992,6 +1992,9 @@ html.tiles-compact .quick-home-badge {
 }
 
 #system-info-refresh {
+    position: sticky;
+    top: 0;
+    z-index: 6;
     flex-shrink: 0;
     width: 260px;
     min-height: 60px;
@@ -2030,6 +2033,7 @@ html.tiles-compact .quick-home-badge {
     display: flex;
     flex-direction: column;
     justify-content: center;
+    gap: 10px;
 }
 
 .resource-metric-label,
@@ -2051,7 +2055,7 @@ html.tiles-compact .quick-home-badge {
 .resource-metric-detail {
     color: rgba(244, 245, 247, 0.82);
     font-size: 16px;
-    line-height: 1.2;
+    line-height: 1.35;
 }
 
 #system-info-gauges,
@@ -2151,12 +2155,18 @@ html.tiles-compact .quick-home-badge {
 
 .resource-panel-foot {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px 20px;
     margin-top: 18px;
-    color: rgba(244, 245, 247, 0.8);
-    font-size: 15px;
+    color: rgba(244, 245, 247, 0.82);
+    font-size: 19px;
+    line-height: 1.25;
 }
+
+.resource-uptime { font-size: 19px; font-variant-numeric: tabular-nums; }
+.resource-temperature { font-size: 24px; font-weight: 700; color: var(--fg); white-space: nowrap; }
 
 .resource-panel-metric {
     display: grid;
@@ -2175,6 +2185,25 @@ html.tiles-compact .quick-home-badge {
     font-variant-numeric: tabular-nums;
     text-align: right;
 }
+
+.resource-process {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) minmax(132px, auto) 72px;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid rgba(160, 190, 225, 0.14);
+    color: var(--fg);
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+}
+
+.resource-process.hidden { display: none; }
+.resource-process-header { color: rgba(244, 245, 247, 0.72); font-size: 15px; }
+.resource-process-rank { color: rgba(244, 245, 247, 0.62); }
+.resource-process-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resource-process-ram,
+.resource-process-cpu { text-align: right; white-space: nowrap; }
 
 .resource-panel-note,
 #system-info-note {
