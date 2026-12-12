@@ -11,6 +11,8 @@ var SWAP_PATH = '/proc/swaps';
 var CPU_FREQ_PATH = '/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq';
 var CPU_FREQ_FALLBACK_PATH = '/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_cur_freq';
 var THERMAL_PATH = '/sys/class/thermal';
+var SOC_PATH = '/sys/devices/platform/soc';
+var THERMAL_DEVICE_RE = /thermal$/;
 
 function finite(value) {
     return typeof value === 'number' && isFinite(value) && value >= 0;
@@ -137,9 +139,9 @@ function readZram(fsModule) {
 
 function readThermal(fsModule) {
     if (typeof fsModule.readdirSync !== 'function') return null;
-    var zones;
+    var zones = [];
     try { zones = fsModule.readdirSync(THERMAL_PATH); }
-    catch (e) { return null; }
+    catch (e) { zones = []; }
     var readings = [];
     zones.filter(function (name) { return /^thermal_zone\d+$/.test(name); }).slice(0, 8).forEach(function (name) {
         var base = THERMAL_PATH + '/' + name + '/';
@@ -149,6 +151,21 @@ function readThermal(fsModule) {
         var celsius = raw > 1000 ? raw / 1000 : raw;
         if (celsius < -20 || celsius > 200) return;
         readings.push({ name: String(type || name).trim().slice(0, 32), temperatureC: celsius });
+    });
+    if (readings.length) return readings;
+
+    // Samsung SoCs may expose their sensor outside the standard thermal-zone class. Mirror Vetro's
+    // fallback: find platform devices ending in "thermal" and read the first value in temperature.
+    var devices = [];
+    try { devices = fsModule.readdirSync(SOC_PATH); }
+    catch (e) { return null; }
+    devices.filter(function (name) { return THERMAL_DEVICE_RE.test(name); }).sort().forEach(function (name) {
+        if (readings.length) return;
+        var raw = Number(String(readText(fsModule, SOC_PATH + '/' + name + '/temperature') || '')
+            .trim().split(/\s+/)[0]);
+        if (!finite(raw)) return;
+        var celsius = raw > 1000 ? raw / 1000 : raw;
+        if (celsius >= -20 && celsius <= 200) readings.push({ name: 'SoC', temperatureC: celsius });
     });
     return readings.length ? readings : null;
 }
@@ -183,10 +200,12 @@ function createReader(fsModule, storagePath) {
 
     function read(callback) {
         var memory = readMemory();
+        var temperature = readThermal(fsModule);
         readStorage(function (storage) {
             callback({
                 memory: result(memory, 'memory-unavailable'),
-                storage: result(storage, 'storage-unavailable')
+                storage: result(storage, 'storage-unavailable'),
+                temperature: result(temperature, 'thermal-sensors-unavailable')
             });
         });
     }
@@ -208,7 +227,7 @@ function createReader(fsModule, storagePath) {
                 cpuCores: result(cpuCores, 'per-core-counters-unavailable'),
                 network: result(network, 'network-counters-unavailable'),
                 cpuFrequency: result(readFrequency(fsModule), 'cpu-frequency-unavailable'),
-                temperature: result(readThermal(fsModule), 'thermal-sensors-unavailable')
+                temperature: basic.temperature
             });
         });
     }

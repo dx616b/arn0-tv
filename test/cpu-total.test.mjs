@@ -91,7 +91,8 @@ test('local /cpu endpoint samples total CPU without triggering Vetro requests', 
             if (name === './vetro-screen-off.js') return { run() { vetroRequests++; } };
             if (name === './system-stats.js') return { createReader: () => ({ read: done => done({
                 memory: { ok: true, value: { totalBytes: 1000, availableBytes: 500, status: 'NORMAL' } },
-                storage: { ok: true, value: { totalBytes: 4000, availableBytes: 2000, usedPercent: 50, mount: '/opt' } }
+                storage: { ok: true, value: { totalBytes: 4000, availableBytes: 2000, usedPercent: 50, mount: '/opt' } },
+                temperature: { ok: true, value: [{ name: 'SoC', temperatureC: 64 }] }
             }) }) };
             if (name === './cpu-total.js') return { createSampler: () => () => ({ ok: true, load: 0.25, coreCount: 4, source: 'all-cores' }) };
             return require(name);
@@ -107,6 +108,7 @@ test('local /cpu endpoint samples total CPU without triggering Vetro requests', 
     assert.equal(payload.load, 0.25);
     assert.equal(payload.memory.value.availableBytes, 500);
     assert.equal(payload.storage.value.availableBytes, 2000);
+    assert.equal(payload.temperature.value[0].temperatureC, 64);
     assert.equal(vetroRequests, 0);
     const refused = await fetch(base + '/cpu', { headers: { Origin: 'https://example.com' } });
     assert.equal(refused.status, 403);
