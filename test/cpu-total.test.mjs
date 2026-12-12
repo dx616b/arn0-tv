@@ -133,7 +133,8 @@ test('local /system serves extended companion readings without loading Vetro mod
             }
             if (name === './system-stats.js') return { createReader: () => ({
                 read(done) { done({ memory: { ok: false }, storage: { ok: false } }); },
-                details(done) { done(readings); }
+                details(done) { done(readings); },
+                processProbe() { return { ok: true, value: { otherCpuCountersReadable: 3 } }; }
             }) };
             if (name === './cpu-total.js') return { createSampler: () => () => ({ ok: true, load: 0.25, coreCount: 4 }) };
             return require(name);
@@ -147,6 +148,8 @@ test('local /system serves extended companion readings without loading Vetro mod
     assert.equal(response.status, 200);
     assert.equal(payload.cpu.load, 0.25);
     assert.deepEqual(payload.stats.loadAverage.value, [1, 2, 3]);
+    const processProbe = await (await fetch(`http://127.0.0.1:${context.server.address().port}/process-probe`)).json();
+    assert.equal(processProbe.value.otherCpuCountersReadable, 3);
     assert.equal(vetroLoads, 0);
 });
 

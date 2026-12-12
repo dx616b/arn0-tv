@@ -117,6 +117,26 @@ function parseFrequency(text, path) {
     return finite(khz) && khz > 0 ? { frequencyMHz: khz / 1000, path: path } : null;
 }
 
+function parseProcessStat(text) {
+    var match = /^(\d+) \((.*)\) (\S+) (.*)$/.exec(String(text || '').trim());
+    if (!match) return null;
+    var fields = match[4].trim().split(/\s+/);
+    if (fields.length < 12) return null;
+    var userTicks = Number(fields[10]);
+    var systemTicks = Number(fields[11]);
+    if (!finite(userTicks) || !finite(systemTicks)) return null;
+    return {
+        name: match[2].replace(/[^A-Za-z0-9_. -]/g, '?').slice(0, 32),
+        state: match[3],
+        cpuTicks: userTicks + systemTicks
+    };
+}
+
+function parseProcessRss(text) {
+    var match = /^VmRSS:\s+(\d+)\s+kB$/m.exec(String(text || ''));
+    return match ? Number(match[1]) * 1024 : null;
+}
+
 function readFrequency(fsModule) {
     var reading = parseFrequency(readText(fsModule, CPU_FREQ_PATH), CPU_FREQ_PATH);
     if (reading) return reading;
@@ -232,7 +252,50 @@ function createReader(fsModule, storagePath) {
         });
     }
 
-    return { read: read, details: details };
+    function processProbe() {
+        if (typeof fsModule.readdirSync !== 'function') return { ok: false, reason: 'proc-list-unavailable' };
+        var names;
+        try { names = fsModule.readdirSync('/proc'); }
+        catch (e) { return { ok: false, reason: 'proc-list-unavailable' }; }
+        var selfPid = typeof process !== 'undefined' && typeof process.pid === 'number' ? process.pid : null;
+        var uid = null;
+        try { if (typeof process.getuid === 'function') uid = process.getuid(); } catch (e) { uid = null; }
+        var pids = names.filter(function (name) { return /^\d+$/.test(name) && Number(name) !== selfPid; })
+            .sort(function (a, b) { return Number(b) - Number(a); });
+        var checked = pids.slice(0, 256);
+        var readableCpu = 0;
+        var readableMemory = 0;
+        var topByRss = [];
+        checked.forEach(function (pid) {
+            var stat = parseProcessStat(readText(fsModule, '/proc/' + pid + '/stat'));
+            if (!stat) return;
+            readableCpu++;
+            var rssBytes = parseProcessRss(readText(fsModule, '/proc/' + pid + '/status'));
+            if (rssBytes == null) return;
+            readableMemory++;
+            topByRss.push({ name: stat.name, rssBytes: rssBytes });
+        });
+        topByRss.sort(function (a, b) { return b.rssBytes - a.rssBytes; });
+        var selfStat = selfPid == null ? null : parseProcessStat(readText(fsModule, '/proc/self/stat'));
+        var selfRss = parseProcessRss(readText(fsModule, '/proc/self/status'));
+        return {
+            ok: true,
+            value: {
+                serviceUid: uid,
+                selfCpuCountersReadable: !!selfStat,
+                selfMemoryReadable: selfRss != null,
+                otherProcessesVisible: pids.length,
+                checkedOtherProcesses: checked.length,
+                otherCpuCountersReadable: readableCpu,
+                otherMemoryReadable: readableMemory,
+                scanLimited: pids.length > checked.length,
+                topByRss: topByRss.slice(0, 5),
+                appIdMapping: 'not checked; process names only'
+            }
+        };
+    }
+
+    return { read: read, details: details, processProbe: processProbe };
 }
 
 module.exports = {
@@ -245,5 +308,7 @@ module.exports = {
     parseCpuCores: parseCpuCores,
     parseNetwork: parseNetwork,
     parseSwaps: parseSwaps,
+    parseProcessStat: parseProcessStat,
+    parseProcessRss: parseProcessRss,
     createReader: createReader
 };

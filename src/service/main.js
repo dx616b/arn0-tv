@@ -134,6 +134,10 @@ var server = http.createServer(function (req, res) {
         });
         return;
     }
+    if (parsed.pathname === '/process-probe') {
+        json(res, 200, systemStats.processProbe(), origin);
+        return;
+    }
     if (parsed.pathname !== '/resources') {
         json(res, 404, { ok: false }, origin);
         return;

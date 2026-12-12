@@ -4,7 +4,8 @@ import { test } from 'node:test';
 
 const require = createRequire(import.meta.url);
 const {
-    parseMeminfo, parseStatfs, parseLoadAverage, parseUptime, parseCpuCores, parseNetwork, parseSwaps, createReader
+    parseMeminfo, parseStatfs, parseLoadAverage, parseUptime, parseCpuCores, parseNetwork, parseSwaps,
+    parseProcessStat, parseProcessRss, createReader
 } = require('../src/service/system-stats.js');
 
 const MEMINFO = [
@@ -87,6 +88,52 @@ test('procfs parsers validate load, uptime, per-core counters, network totals an
     assert.deepEqual(parseSwaps('Filename Type Size Used Priority\n/dev/zram0 partition 1125440 634976 -2'), [
         { name: '/dev/zram0', totalBytes: 1125440 * 1024, usedBytes: 634976 * 1024 }
     ]);
+});
+
+test('process parsers extract only the name, CPU ticks and resident memory', () => {
+    const fields = Array.from({ length: 21 }, () => '0');
+    fields[10] = '120';
+    fields[11] = '30';
+    assert.deepEqual(JSON.parse(JSON.stringify(parseProcessStat('123 (TV App) S ' + fields.join(' ')))), {
+        name: 'TV App', state: 'S', cpuTicks: 150
+    });
+    assert.equal(parseProcessRss('Name:\tTV App\nVmRSS:\t2048 kB\n'), 2048 * 1024);
+    assert.equal(parseProcessRss('Name:\tTV App'), null);
+});
+
+test('process probe checks cross-process stat/status access and reports only RSS summaries', () => {
+    const currentPid = String(process.pid);
+    const fields = Array.from({ length: 21 }, () => '0');
+    fields[10] = '10';
+    fields[11] = '3';
+    const stat = (pid, name) => pid + ' (' + name + ') S ' + fields.join(' ');
+    const files = {
+        '/proc/self/stat': stat(currentPid, 'arn0-service'),
+        '/proc/self/status': 'Name:\tarn0-service\nVmRSS:\t1000 kB\n',
+        '/proc/502/stat': stat('502', 'small-app'),
+        '/proc/502/status': 'Name:\tsmall-app\nVmRSS:\t500 kB\n',
+        '/proc/501/stat': stat('501', 'large-app')
+    };
+    const fakeFs = {
+        readdirSync(path) {
+            assert.equal(path, '/proc');
+            return [currentPid, '501', '502', 'self', 'net'];
+        },
+        readFileSync(path) {
+            if (!(path in files)) throw new Error('EACCES');
+            return files[path];
+        }
+    };
+    const result = createReader(fakeFs).processProbe();
+    assert.equal(result.ok, true);
+    assert.equal(result.value.serviceUid, process.getuid());
+    assert.equal(result.value.selfCpuCountersReadable, true);
+    assert.equal(result.value.selfMemoryReadable, true);
+    assert.equal(result.value.otherProcessesVisible, 2);
+    assert.equal(result.value.otherCpuCountersReadable, 2);
+    assert.equal(result.value.otherMemoryReadable, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(result.value.topByRss)), [{ name: 'small-app', rssBytes: 500 * 1024 }]);
+    assert.equal(JSON.stringify(result).includes('cmdline'), false);
 });
 
 test('temperature reader falls back to Samsung SoC thermal sysfs format', async () => {
