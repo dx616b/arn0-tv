@@ -49,11 +49,13 @@ jobs:
           print(f"ok name={name.group(1)!r} id={app.group(1)!r} version={ver.group(1)!r}")
           PY
 
-      - name: Build Vetro Shard
+      - name: Build Vetro Shards
         run: |
           set -eu
-          npm run pack:shard
+          npm run pack:shard -- arn0
+          npm run pack:shard -- dev-logs
           test "$(find dist -maxdepth 1 -name 'arn0-*.vplugin' -type f | wc -l)" -eq 1
+          test "$(find dist -maxdepth 1 -name 'dev-logs-*.vplugin' -type f | wc -l)" -eq 1
 
       - name: Reject committed local overrides
         run: |

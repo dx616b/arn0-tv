@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
+<title>Dev logs</title>
+<style>
+:root{--bg:#080f23;--panel:#0d1630;--border:#344360;--text:#e6ecfa;--muted:#aab8d1;--accent:#8fbaff;--danger:#ef8a80;--ok:#7dcea0}
+@media (prefers-color-scheme:light){:root{--bg:#f5f8ff;--panel:#ffffff;--border:#c9d3e6;--text:#0b1430;--muted:#4a5878;--accent:#123bb5;--danger:#b3261e;--ok:#1b7a45}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{padding:16px;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:18px;font-weight:600}
+p{margin:0;color:var(--muted);font-size:13px;max-width:42em}
+.panel{padding:14px;background:var(--panel);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+label{font-size:13px;color:var(--muted)}
+select,button,a.btn{height:32px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+button.primary{background:var(--accent);border-color:var(--accent);color:#081018}
+@media (prefers-color-scheme:light){button.primary{color:#fff}}
+button:disabled{opacity:.5;cursor:not-allowed}
+#status{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;min-height:4.5em;color:var(--muted)}
+#status.err{color:var(--danger)}#status.ok{color:var(--ok)}
+.note{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+  <h1>Dev logs</h1>
+  <p>Build a log archive on the TV, then open the download in a <strong>new browser tab</strong> (Vetro’s Shard frame blocks file downloads).</p>
+  <div class="panel">
+    <div class="row">
+      <label for="profile">Profile</label>
+      <select id="profile">
+        <option value="core" selected>core — platform + Vetro</option>
+        <option value="apps">apps — core + selected app logs</option>
+        <option value="full">full — apps + remaining /var/log text</option>
+      </select>
+      <button type="button" class="primary" id="export">Prepare export</button>
+      <a class="btn" id="refresh" href="ui">Refresh</a>
+    </div>
+    <div id="status">Loading…</div>
+    <p class="note">Needs exec (root). After prepare, use <strong>Open download in new tab</strong> (or right-click → open in new tab). The temp file is deleted after download or within ~10 minutes. System logs are never deleted.</p>
+  </div>
+<script>
+/*BOOT*/
+function $(id) { return document.getElementById(id); }
+function setStatus(text, kind) {
+  var el = $('status');
+  el.textContent = text;
+  el.className = kind || '';
+}
+function fmtSize(n) {
+  if (typeof n !== 'number' || !(n >= 0)) return '—';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function render(d) {
+  if (!d) return setStatus('No status yet.', 'err');
+  var lines = [];
+  lines.push('running: ' + (d.running ? 'yes (wait)' : 'no'));
+  lines.push('pending download: ' + (d.pending ? 'yes — open the ready page link in a new tab' : 'no'));
+  if (d.last) {
+    var L = d.last;
+    lines.push('last: ' + (L.at || '—'));
+    lines.push('profile: ' + (L.profile || '—'));
+    lines.push('name: ' + (L.file || '—'));
+    lines.push('size: ' + fmtSize(L.size));
+    lines.push('files: ' + (L.files == null ? '—' : L.files));
+    if (L.error) lines.push('error: ' + L.error);
+    setStatus(lines.join('\n'), L.error ? 'err' : (L.at && !L.error ? 'ok' : ''));
+  } else {
+    lines.push('last: none yet');
+    setStatus(lines.join('\n'));
+  }
+  $('export').disabled = !!d.running;
+  if (d.last && d.last.profile && (d.last.profile === 'core' || d.last.profile === 'apps' || d.last.profile === 'full')) {
+    $('profile').value = d.last.profile;
+  }
+}
+$('export').onclick = function () {
+  var profile = $('profile').value || 'core';
+  $('export').disabled = true;
+  setStatus('Preparing (' + profile + ')…');
+  location.href = 'collect?profile=' + encodeURIComponent(profile);
+};
+if (typeof BOOT === 'object' && BOOT) render(BOOT);
+else setStatus('No embedded status. Press Refresh.', 'err');
+</script>
+</body>
+</html>

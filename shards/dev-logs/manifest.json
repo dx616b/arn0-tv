@@ -1,0 +1,11 @@
+{
+  "id": "dev-logs",
+  "name": "Dev logs",
+  "version": "0.1.6",
+  "apiVersion": 1,
+  "permissions": ["exec"],
+  "author": "dx",
+  "description": "Exports Tizen/Vetro logs plus recent runtime vlog; download via a new browser tab.",
+  "main": "index.js",
+  "ui": { "label": "Dev logs" }
+}

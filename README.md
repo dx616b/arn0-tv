@@ -121,6 +121,12 @@ benchmarks briefly draw a test scene and write their results to the Lab log. Run
 requested for troubleshooting. Logs can include TV model, firmware, and browser details—review
 before sharing. The experimental screen-off action remains available only in preview/local builds.
 
+The **Dev logs** Vetro Shard is available as `dev-logs-<version>.vplugin` in the
+[latest release](https://github.com/dx616b/arn0-tv/releases/latest). Install it in Vetro using
+**Developer mode → Install from a file**, then enable it under **Shards**. It requires Vetro's
+`exec` permission and only collects logs when you explicitly prepare an export. Review the archive
+before sharing; it can contain device and app logs.
+
 ## Develop
 
 Needs Node.js 20+.

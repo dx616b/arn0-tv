@@ -27,8 +27,10 @@ jobs:
       - name: Build .wgt
         run: npm run build
 
-      - name: Build Vetro Shard
-        run: npm run pack:shard
+      - name: Build Vetro Shards
+        run: |
+          npm run pack:shard -- arn0
+          npm run pack:shard -- dev-logs
 
       - name: Name packages
         id: pkg
@@ -36,15 +38,18 @@ jobs:
           set -eu
           ver=$(python3 -c "import re,sys; t=open('src/config.xml').read(); m=re.search(r'<widget\\b[^>]*\\bversion=\"([^\"]+)\"', t, re.S); print(m.group(1) if m else sys.exit('no widget version'))")
           shard=$(python3 -c "import json; print(json.load(open('shards/arn0/manifest.json'))['version'])")
+          dev_logs=$(python3 -c "import json; print(json.load(open('shards/dev-logs/manifest.json'))['version'])")
           echo "version=$ver" >> "$GITHUB_OUTPUT"
           echo "shard_version=$shard" >> "$GITHUB_OUTPUT"
+          echo "dev_logs_version=$dev_logs" >> "$GITHUB_OUTPUT"
           node -e 'require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "is_prerelease=" + require("./package.json").version.includes("-") + "\n")'
-          echo "Launcher version $ver; shard version $shard"
+          echo "Launcher version $ver; Arn0 shard $shard; Dev logs shard $dev_logs"
           cp dist/Arn0Plus.wgt "dist/Arn0Plus-${ver}.wgt"
           sha256sum "dist/Arn0Plus-${ver}.wgt" | tee "dist/Arn0Plus-${ver}.wgt.sha256"
-          shard_file="dist/arn0-${shard}.vplugin"
-          test -s "$shard_file"
-          sha256sum "$shard_file" | tee "${shard_file}.sha256"
+          for shard_file in "dist/arn0-${shard}.vplugin" "dist/dev-logs-${dev_logs}.vplugin"; do
+            test -s "$shard_file"
+            sha256sum "$shard_file" | tee "${shard_file}.sha256"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -54,6 +59,8 @@ jobs:
             dist/Arn0Plus*.wgt.sha256
             dist/arn0-*.vplugin
             dist/arn0-*.vplugin.sha256
+            dist/dev-logs-*.vplugin
+            dist/dev-logs-*.vplugin.sha256
           if-no-files-found: error
 
   publish:
@@ -78,17 +85,23 @@ jobs:
           prerelease: true
           make_latest: false
           target_commitish: ${{ github.sha }}
+          overwrite_files: true
           body: |
             **Arn0+** — Immich / Mix / Navidrome extras on NelsonEU’s Arn0.
 
             Rolling unsigned `.wgt` from `main` (`${{ github.sha }}`).
             Install with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) → Custom WGT
             (signs on install). App id remains `Arn0Lnchr0.Launcher`.
+
+            Also includes the **Dev logs** Vetro Shard (`dev-logs-*.vplugin`) for opt-in device log exports.
+            Install it in Vetro via Developer mode → Install from file; it requires `exec` permission.
           files: |
             dist/Arn0Plus-*.wgt
             dist/Arn0Plus-*.wgt.sha256
             dist/arn0-*.vplugin
             dist/arn0-*.vplugin.sha256
+            dist/dev-logs-*.vplugin
+            dist/dev-logs-*.vplugin.sha256
           fail_on_unmatched_files: true
 
       - name: Publish versioned release (tag)
@@ -98,11 +111,16 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           make_latest: ${{ contains(github.ref_name, '-') && 'false' || 'true' }}
           generate_release_notes: true
+          overwrite_files: true
           body: |
             Unsigned `.wgt` — install with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) → Custom WGT.
+
+            **Dev logs Vetro Shard:** download `dev-logs-*.vplugin`, then install in Vetro via Developer mode → Install from file. It requires `exec` permission and only collects logs when you explicitly export them.
           files: |
             dist/Arn0Plus-*.wgt
             dist/Arn0Plus-*.wgt.sha256
             dist/arn0-*.vplugin
             dist/arn0-*.vplugin.sha256
+            dist/dev-logs-*.vplugin
+            dist/dev-logs-*.vplugin.sha256
           fail_on_unmatched_files: true
