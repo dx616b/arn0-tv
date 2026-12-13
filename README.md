@@ -23,6 +23,14 @@ the app id stays `Arn0Lnchr0.Launcher` so Home / Vetro setup matches upstream.
 **Use at your own risk.** Making this the TV Home button changes undocumented settings. See
 [docs/setup-tv.md](docs/setup-tv.md).
 
+## Community & support
+
+Join the **[Arn0+ Launcher Discord](https://discord.gg/qvBjXkKDb6)** for help, discussion, and test-build feedback.
+Create a post in **#support** with your TV model, Tizen version, Arn0+ version, and installation method.
+Remove passwords, tokens, API keys, and private links from logs and screenshots before sharing.
+
+Confirmed bugs and feature requests are tracked in [GitHub Issues](https://github.com/dx616b/arn0-tv/issues).
+
 ## Install on a TV
 
 ### Apps2Samsung catalog (recommended)
