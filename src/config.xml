@@ -31,7 +31,7 @@
     <tizen:profile name="tv-samsung"/>
 
     <!-- Loopback-only Arn0+ companion for local CPU readings; optional Vetro routes are loaded on demand. -->
-    <tizen:service id="Arn0Lnchr0.svc" auto-restart="true" on-boot="true">
+    <tizen:service id="Arn0Lnchr0.svc" type="ui" auto-restart="true" on-boot="true">
         <tizen:content src="service/main.js"/>
         <tizen:name>Arn0+ Companion</tizen:name>
         <tizen:description>Local CPU companion; optional Vetro integration is loaded only on demand.</tizen:description>
