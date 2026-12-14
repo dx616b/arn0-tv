@@ -1,6 +1,6 @@
 # Experimental: turning the screen off (needs Vetro and its Shard)
 
-> **Development status:** This Vetro/root integration is not exposed in public v0.9.15. The setup below is for preview/development builds.
+> **Availability:** This opt-in Vetro/root integration is included in Arn0+ v0.9.16 and later. It has only been verified on the test setup listed in the README; other TV models and firmware may behave differently.
 
 After **Go dark after** the screen saver draws a black screen. The panel is still on, so an OLED
 still draws power. A web app cannot switch it off: `tizen.power` does not exist, and
