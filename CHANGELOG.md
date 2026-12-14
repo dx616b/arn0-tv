@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.17
+
+### Screensaver
+- Restore screensaver crossfades and decouple drift timing.
+
+### Diagnostics
+- Publish the opt-in Dev logs Vetro Shard with release packages for curated device-log exports.
+
+### Support
+- Add the Arn0+ Launcher Discord support link.
+- Document Vetro Shard installation and opt-in screen-off setup, plus how to report compatibility results.
+
 ## 0.9.16
 
 ### Screensaver
