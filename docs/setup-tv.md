@@ -65,8 +65,7 @@ copies and keep one, because duplicate installs can leave a stale companion serv
   is never pointed at an app that is gone.
 - **Arn0+ is open and you need the TV's own settings.** Use **Settings → Samsung Home** in Arn0+, which
   opens Samsung's Home and puts TV settings one press away.
-- To remove Vetro's changes completely, use its **Restore the TV** before removing the app; see Vetro's
-  [installation guide](https://github.com/andrearicci93/vetro/blob/main/app/docs/INSTALLATION.md#uninstalling).
+- **Remove Arn0+.** Uninstall the app from the TV. Nothing else of Arn0+ is left behind.
 
 Vetro's behaviour and support are documented in its own repository. For problems with Home
 remapping, check there first.
