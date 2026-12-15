@@ -25,7 +25,7 @@ the app id stays `Arn0Lnchr0.Launcher` so Home / Vetro setup matches upstream.
 > service and Vetro Shard, can change between releases. If something doesn't work, feel free to
 > [open an issue](https://github.com/dx616b/arn0-tv/issues/new) or ask on [Discord](https://discord.gg/qvBjXkKDb6).
 
-To use Arn0+ as the TV Home button, see [docs/setup-tv.md](docs/setup-tv.md).
+To use Arn0+ as the TV Home button, use Vetro; see [docs/setup-tv.md](docs/setup-tv.md).
 
 ## Community & support
 
@@ -47,8 +47,8 @@ Confirmed bugs and feature requests are tracked in [GitHub Issues](https://githu
 
 Open **Arn0+** from the Samsung app list. No manual `.wgt` download needed for normal installs.
 
-Optional: use [Vetro](https://github.com/andrearicci93/vetro) so the Home button opens this launcher.
-Full Home / recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
+Optional: use [Vetro](https://github.com/andrearicci93/vetro) so the Home button opens this launcher. This is the only supported way to remap Home.
+Setup and recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
 
 ### Manual `.wgt` (updates / offline)
 
@@ -94,7 +94,7 @@ Open **Settings** by holding **▲** on Home. It’s one scrollable list; **How 
 
 Settings open directly from the list. **Top Home layout** reorders Clock and Weather and controls visibility for Clock, Weather, Music, and Resource usage. **Background** holds wallpaper and Live-source options.
 
-Vetro is optional for remapping the TV's Home button. Arn0+ and the OLED workaround do not need Vetro or root.
+Vetro is optional, and is the only supported way to remap the TV's Home button. Arn0+ and the OLED workaround do not need Vetro or root.
 
 ### Optional Vetro screen-off
 
