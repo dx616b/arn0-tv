@@ -108,12 +108,12 @@
     // CSS rule regardless of specificity.
     function iconBgBoost() {
         var v = Prefs.get().appearance.iconBg;
-        return v === 'solid' ? 0.4 : (v === 'subtle' ? 0.2 : 0);
+        return v === 'solid' ? 0.54 : (v === 'subtle' ? 0.2 : 0);
     }
 
     function glassBg(bg, alpha) {
         alpha = alpha == null ? 0.46 : alpha;
-        alpha = Math.min(0.95, alpha + iconBgBoost());
+        alpha = Math.min(1, alpha + iconBgBoost());
         if (!bg) return 'rgba(255,255,255,0.12)';
         return String(bg)
             .replace(/#([0-9a-fA-F]{3,6})\b/g, function (_, h) { return hexToRgba(h, alpha); })
