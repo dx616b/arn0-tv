@@ -3,9 +3,6 @@
 A quieter home screen for Samsung Tizen TVs: clock, your apps, your consoles — plus live photos,
 weather, curated radio, and optional Navidrome music.
 
-Fork of [NelsonEU/arn0-tv](https://github.com/NelsonEU/arn0-tv). On the TV the label is **Arn0+**;
-the app id stays `Arn0Lnchr0.Launcher` so Home / Vetro setup matches upstream.
-
 | Apps + Quick picks | Apps + Consoles |
 | --- | --- |
 | ![Home with Apps and Quick picks](docs/preview.png) | ![Home with Apps and Consoles](docs/preview-consoles.png) |

@@ -67,9 +67,3 @@ copies and keep one, because duplicate installs can leave a stale companion serv
 
 Vetro's behaviour and support are documented in its own repository. For problems with Home
 remapping, check there first.
-
-## If you are forking this
-
-Part 1 transfers to any Tizen TV with modest effort. A coding agent is useful for the browser-preview
-and launcher work. For anything that touches a real TV, give it access to the TV on your local
-network and have it read before it writes.
