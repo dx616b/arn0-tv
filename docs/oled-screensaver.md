@@ -15,7 +15,7 @@ Two things make it worse here:
 - Arn0+'s own saver starts after 5 minutes by default (the shortest preset is 3). The TV's saver
   always wins unless **Start after** is set to a custom 1–2 minutes.
 - Until 0.9.14 the app never loaded Samsung's `webapis.js`, so it could not call any `webapis.*`
-  function at all. The earlier "no `webapis.appcommon`" result on a Q70B in the platform probe was
+  function at all. The earlier "no `webapis.appcommon`" result in the platform probe was
   probably just that.
 
 ## What the option does
