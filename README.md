@@ -26,8 +26,7 @@ the app id stays `Arn0Lnchr0.Launcher` so Home / Vetro setup matches upstream.
 > (Tizen 9 and 10 especially). Report problems in [issues](https://github.com/dx616b/arn0-tv/issues)
 > or on [Discord](https://discord.gg/qvBjXkKDb6).
 
-**Use at your own risk.** Making this the TV Home button changes undocumented settings. See
-[docs/setup-tv.md](docs/setup-tv.md).
+To use Arn0+ as the TV Home button, see [docs/setup-tv.md](docs/setup-tv.md).
 
 ## Community & support
 
