@@ -251,7 +251,7 @@ test('System settings centralize Vetro while Resource details keeps core reading
     assert.match(read('src/js/settings.js'), /registerChipPage\('vetro-settings'/);
     assert.doesNotMatch(read('src/js/settings-system.js'), /saveVetroPort|editVetroPort|resource-port|portRow|renderPort/);
     assert.match(read('src/js/settings-system.js'), /processSourceRow/);
-    assert.match(read('src/js/settings-system.js'), /return \[\[processSourceRow, refreshRow\]\]/);
+    assert.match(read('src/js/settings-system.js'), /return \[\[appsRow, processSourceRow, refreshRow\]\]/);
     assert.match(read('src/js/settings-system.js'), /processVisibility\(requestedSource\)/);
 });
 

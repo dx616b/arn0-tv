@@ -1,12 +1,13 @@
 # Arn0+ (Vetro Shard)
 
 Lets Arn0+ turn the TV screen off when its screen saver goes black (**Settings → Screen saver →
-Screen off → On**).
+Screen off → On**), and start, stop or restart apps from **Settings → System → Resource details →
+Manage apps**.
 
 ## Install
 
 1. In the Vetro dashboard open **Shards**, choose **Install from file**, and pick
-   `arn0-0.1.2.vplugin` (from the Arn0+ release).
+   `arn0-0.2.0.vplugin` (from the Arn0+ release).
 2. Switch the Shard **on**.
 3. In Arn0+ open **Settings → Screen saver → Screen off**, then select **Test** and confirm. Press any remote button to turn the screen back on.
 
@@ -25,6 +26,20 @@ put into it. After Arn0+ receives a key following screen-off, it sends `POST /pl
 this records an `awake` state for Vetro status and future troubleshooting, and runs no command. The TV
 can consume the key that wakes the panel, so the notification is best-effort and may arrive on the next
 key. `GET .../api/status` reports the current state (`unknown`, `off` or `awake`) and the last request.
+
+## Commands it runs
+
+| Command | Why |
+| --- | --- |
+| `busctl ... ChangeState s lcdoff` | Picture Off (above). |
+| `app_launcher -r` | `GET /api/apps`: list the running apps for Manage apps. |
+| `app_launcher -s <id>` | `POST /api/app/start?id=<id>`: start an app. |
+| `app_launcher -t <id>` | `POST /api/app/stop?id=<id>`: stop an app. |
+| `app_launcher -t <id>; sleep 1; app_launcher -s <id>` | `POST /api/app/restart?id=<id>`: restart an app. |
+
+`<id>` must match `[A-Za-z0-9._-]{3,64}` or the request is refused with `invalid-app`. Apps whose id
+contains `vetro` or `arn0`, and the TV's own `org.tizen.*` and `com.samsung.*` apps, are refused with
+`protected-app`. Nothing else from a request is ever placed in a command.
 
 ## Permissions and network
 

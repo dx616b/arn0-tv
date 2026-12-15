@@ -10,6 +10,9 @@ var SHARD_ID = 'arn0';
 var OFF_PATH = '/plugins/' + SHARD_ID + '/api/off';
 var WAKE_PATH = '/plugins/' + SHARD_ID + '/api/wake';
 var STATUS_PATH = '/plugins/' + SHARD_ID + '/api/status';
+var APPS_PATH = '/plugins/' + SHARD_ID + '/api/apps';
+var APP_ID_RE = /^[A-Za-z0-9._-]{3,64}$/;
+var APP_ACTIONS = { start: 1, stop: 1, restart: 1 };
 var REQUEST_TIMEOUT_MS = 10000;
 var PROBE_TIMEOUT_MS = 800;
 var DISCOVERY_TIMEOUT_MS = 6000;
@@ -172,7 +175,47 @@ function wake(customPort, callback) {
     });
 }
 
+// callback(reason, appIds). Needs Shard 0.2.0 or newer: an older Shard answers 404 here.
+function apps(customPort, callback) {
+    find(customPort, function (endpoint) {
+        if (!endpoint) { callback('vetro-not-found', null); return; }
+        call(endpoint, 'GET', APPS_PATH, function (reason, text) {
+            if (reason === 'no-shard') { callback('shard-outdated', null); return; }
+            if (reason) { callback(reason, null); return; }
+            var value;
+            try { value = JSON.parse(text || ''); } catch (e) { value = null; }
+            if (!value || value.ok !== true || !Array.isArray(value.apps)) callback('vetro-refused', null);
+            else callback(null, value.apps.filter(function (id) { return APP_ID_RE.test(id); }), String(value.raw || '').slice(0, 600));
+        });
+    });
+}
+
+// callback(reason) is null when the Shard ran the action. Reasons also include 'invalid-app',
+// 'protected-app' and 'shard-outdated'.
+function appAction(customPort, action, id, callback) {
+    if (!APP_ACTIONS[action] || !APP_ID_RE.test(String(id))) { callback('invalid-app'); return; }
+    find(customPort, function (endpoint) {
+        if (!endpoint) { callback('vetro-not-found'); return; }
+        var path = '/plugins/' + SHARD_ID + '/api/app/' + action + '?id=' + encodeURIComponent(id);
+        call(endpoint, 'POST', path, function (reason, text) {
+            if (reason === 'no-shard') { callback('shard-outdated'); return; }
+            if (reason) {
+                var body;
+                try { body = JSON.parse(text || ''); } catch (e) { body = null; }
+                callback(body && (body.reason === 'protected-app' || body.reason === 'invalid-app') ? body.reason : reason);
+                return;
+            }
+            var done;
+            try { done = JSON.parse(text || ''); } catch (e) { done = null; }
+            callback(null, String(done && done.output || '').slice(0, 300));
+        });
+    });
+}
+
 module.exports = {
+    apps: apps,
+    appAction: appAction,
+    APPS_PATH: APPS_PATH,
     run: run,
     wake: wake,
     status: status,

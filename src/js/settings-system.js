@@ -22,6 +22,7 @@
     var pageActive = false;
     var processSourceRow = $('system-info-process-source');
     var processSourceLabel = processSourceRow.querySelector('.setting-label');
+    var appsRow = $('system-info-apps');
     var refreshRow = $('system-info-refresh');
     var refreshLabel = refreshRow.querySelector('.setting-label');
     var updated = $('system-info-updated');
@@ -480,6 +481,94 @@
         }
     }
 
+    var APP_MESSAGES = {
+        'shard-outdated': 'Update the Arn0+ Shard in Vetro to 0.2.0 or newer',
+        'no-shard': 'Install the Arn0+ Shard in Vetro first',
+        'shard-off': 'Switch the Arn0+ Shard on in Vetro',
+        'vetro-not-found': 'Vetro was not found',
+        'protected-app': 'This app is protected and cannot be controlled',
+        'agent-unavailable': 'Vetro\'s root agent is not available',
+        'vetro-disabled': 'Turn on Vetro integration first'
+    };
+    var APP_VERBS = { start: 'Started', stop: 'Stopped', restart: 'Restarted' };
+
+    function appReason(reason) {
+        return APP_MESSAGES[reason] || 'Vetro could not do that (' + String(reason || 'unavailable') + ')';
+    }
+
+    function ownAppId() {
+        try { return tizen.application.getCurrentApplication().appInfo.id; } catch (e) { return ''; }
+    }
+
+    function appName(id, installed) {
+        for (var i = 0; i < installed.length; i++) {
+            if (installed[i].id === id) return installed[i].name || id;
+        }
+        return id;
+    }
+
+    function controllable(id) {
+        return id !== ownAppId() && !/arn0|vetro/i.test(id) && !/^(org\.tizen|com\.samsung)\./i.test(id);
+    }
+
+    function runAppAction(action, id, name) {
+        UI.toast((action === 'restart' ? 'Restarting ' : (action === 'stop' ? 'Stopping ' : 'Starting ')) + name + '…');
+        SystemInfo.vetroAppAction(action, id).then(function (result) {
+            UI.toast(result.ok ? APP_VERBS[action] + ' ' + name : appReason(result.reason));
+            if (result.ok && live) { processLastAt = 0; setTimeout(function () { refreshProcesses(true); }, 1500); }
+        });
+    }
+
+    function chooseAppAction(id, name, running) {
+        var items = [];
+        if (running) {
+            items.push({ label: 'Restart', kind: 'action', run: function () { runAppAction('restart', id, name); } });
+            items.push({ label: 'Stop', kind: 'danger', run: function () { runAppAction('stop', id, name); } });
+        } else {
+            items.push({ label: 'Start', kind: 'action', run: function () { runAppAction('start', id, name); } });
+        }
+        items.push({ label: 'Cancel', kind: 'action', current: true });
+        UI.menu(name, items, { detail: id });
+    }
+
+    function showStartableApps(installed) {
+        var list = installed.filter(function (app) { return app && app.id && controllable(app.id); })
+            .sort(function (a, b) { return String(a.name || a.id).localeCompare(String(b.name || b.id)); })
+            .slice(0, 60)
+            .map(function (app) {
+                return { label: app.name || app.id, kind: 'action', run: function () { chooseAppAction(app.id, app.name || app.id, false); } };
+            });
+        if (!list.length) { UI.toast('No installed apps to start'); return; }
+        UI.menu('Start an app', list);
+    }
+
+    function manageApps() {
+        var vetro = Prefs.get().vetro || {};
+        if (vetro.enabled !== true) {
+            UI.menu('Enable Vetro integration?', [
+                { label: 'Open Vetro integration', run: function () { UI.show('vetro-settings'); } },
+                { label: 'Cancel', kind: 'action' }
+            ], { detail: 'Managing apps needs Vetro and the Arn0+ Shard (0.2.0 or newer).' });
+            return;
+        }
+        UI.toast('Asking Vetro for running apps…');
+        SystemInfo.vetroStatus().then(function (status) {
+            if (!status.ok) return { ok: false, reason: status.reason };
+            var version = String(status.value && status.value.version || '0').split('.').map(Number);
+            if (!(version[0] > 0 || version[1] >= 2)) return { ok: false, reason: 'shard-outdated' };
+            return SystemInfo.vetroApps();
+        }).then(function (result) {
+            if (!result.ok) { UI.toast(appReason(result.reason)); return; }
+            var installed = window.Home && typeof Home.apps === 'function' ? Home.apps() : [];
+            var items = result.apps.filter(controllable).map(function (id) {
+                var name = appName(id, installed);
+                return { label: name, value: name === id ? '' : id, kind: 'action', run: function () { chooseAppAction(id, name, true); } };
+            });
+            items.push({ label: 'Start an app…', kind: 'action', run: function () { showStartableApps(installed); } });
+            UI.menu('Manage apps', items, { detail: items.length > 1 ? 'Running apps' : 'No controllable running apps' });
+        });
+    }
+
     function refreshProcesses(force) {
         if (!live || !pageActive || !UI.isVisible('system-info') || processProbePending) return;
         var now = Date.now();
@@ -574,12 +663,13 @@
         }, POLL_MS);
     }
 
+    appsRow._item = { kind: 'manage-apps' };
     processSourceRow._item = { kind: 'process-source' };
     refreshRow._item = { kind: 'resource-refresh' };
     UI.register('system-info', {
         el: $('system-info'),
         wrap: false,
-        rows: function () { return [[processSourceRow, refreshRow]]; },
+        rows: function () { return [[appsRow, processSourceRow, refreshRow]]; },
         onFocus: function () { UI.refreshHints(); },
         onShow: function () {
             stopLive();
@@ -592,7 +682,8 @@
         },
         onBack: function () { stopLive(); pageActive = false; return false; },
         activate: function (item) {
-            if (item.kind === 'process-source') toggleVetroRankings();
+            if (item.kind === 'manage-apps') manageApps();
+            else if (item.kind === 'process-source') toggleVetroRankings();
             else startLive();
         },
         onKey: function (key) {
@@ -608,7 +699,9 @@
         },
         hints: function () {
             var focused = document.querySelector('#system-info .focused');
-            return focused === processSourceRow
+            return focused === appsRow
+                ? [['OK', 'Manage apps'], ['◀', 'Back']]
+                : focused === processSourceRow
                 ? [['OK', 'Toggle Vetro'], ['◀', 'Back']]
                 : [['OK', 'Start / Stop'], ['◀', 'Back']];
         }

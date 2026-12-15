@@ -10,10 +10,10 @@ const manifest = JSON.parse(readFileSync(new URL('../shards/arn0/manifest.json',
 const OFF = 'busctl --timeout=3 call org.tizen.system.deviced /Org/Tizen/System/DeviceD/Display org.tizen.system.deviced.display ChangeState s lcdoff';
 const GUARDED = /^\[ \$\(\( \$\(date \+%s\) - (\d{10}) \)\) -le 15 \] && (.*)$/;
 
-function call(shard, method, sub) {
+function call(shard, method, sub, url) {
     return new Promise(resolve => {
         const res = { writeHead(code) { this.code = code; }, end(body) { resolve({ code: this.code, body: JSON.parse(body) }); } };
-        const handled = shard.route({ method, resume() {} }, res, sub);
+        const handled = shard.route({ method, url, resume() {} }, res, sub);
         if (handled === false) resolve({ handled: false });
     });
 }
@@ -122,4 +122,45 @@ test('the command refuses to run when the agent starts it too late, so a delayed
         const fresh = ran[0][0].replace(OFF, 'echo ran');
         assert.equal(execFileSync('sh', ['-c', fresh]).toString().trim(), 'ran');
     });
+});
+
+test('GET apps lists running app ids from the fixed app_launcher -r command', async () => {
+    const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: 'Running:\n  org.example.App  1234\n  3201907018807 (Netflix)\n' }));
+    const result = await call(shard, 'GET', 'apps');
+    assert.equal(result.code, 200);
+    assert.deepEqual(result.body.apps, ['org.example.App', '3201907018807']);
+    assert.match(result.body.raw, /org\.example\.App/);
+    assert.deepEqual(ran.map(r => r[0]), ['app_launcher -r']);
+    assert.equal((await call(shard, 'POST', 'apps')).handled, false);
+});
+
+test('app start, stop and restart run fixed app_launcher verbs on a validated id', async () => {
+    const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: '' }));
+    const started = await call(shard, 'POST', 'app/start', '/api/app/start?id=Abc.Player');
+    assert.equal(started.code, 200);
+    assert.equal(started.body.ok, true);
+    await call(shard, 'POST', 'app/stop', '/api/app/stop?id=Abc.Player');
+    await call(shard, 'POST', 'app/restart', '/api/app/restart?id=Abc.Player');
+    assert.deepEqual(ran.map(r => r[0]), [
+        'app_launcher -s Abc.Player',
+        'app_launcher -t Abc.Player',
+        'app_launcher -t Abc.Player; sleep 1; app_launcher -s Abc.Player'
+    ]);
+    const status = (await call(shard, 'GET', 'status')).body;
+    assert.equal(status.last.action, 'restart');
+});
+
+test('app control refuses injected ids, protected apps and unknown verbs without running anything', async () => {
+    const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: '' }));
+    for (const id of ['', 'a;reboot', 'abc.def%20x', 'x'.repeat(80), '$(id)', 'ab']) {
+        const r = await call(shard, 'POST', 'app/restart', '/api/app/restart?id=' + encodeURIComponent(id));
+        assert.deepEqual(r, { code: 400, body: { ok: false, reason: 'invalid-app' } }, id);
+    }
+    for (const id of ['Arn0Lnchr0.svc', 'vetro.core', 'org.tizen.menu-screen', 'com.samsung.tv.home']) {
+        const r = await call(shard, 'POST', 'app/stop', '/api/app/stop?id=' + id);
+        assert.deepEqual(r, { code: 403, body: { ok: false, reason: 'protected-app' } }, id);
+    }
+    assert.equal((await call(shard, 'POST', 'app/reboot', '/api/app/reboot?id=abc.def')).handled, false);
+    assert.equal((await call(shard, 'GET', 'app/stop', '/api/app/stop?id=abc.def')).handled, false);
+    assert.deepEqual(ran, []);
 });

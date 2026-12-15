@@ -126,3 +126,33 @@ test('a local server that is not Vetro never receives the Shard call', async () 
 test('the Shard id matches the one packed in shards/', () => {
     assert.equal(ScreenOff.SHARD_ID, 'arn0');
 });
+
+test('apps lists running ids from the Shard and maps an older Shard to shard-outdated', async () => {
+    const v = await fakeVetro((req, res) => reply(res, 200, { ok: true, apps: ['abc.Player', 'bad id', 'x'] }));
+    try {
+        const result = await new Promise(resolve => ScreenOff.apps(v.port, (reason, ids) => resolve({ reason, ids })));
+        assert.deepEqual(result, { reason: null, ids: ['abc.Player'] });
+        assert.deepEqual(v.seen, [{ method: 'GET', url: '/plugins/arn0/api/apps', body: '' }]);
+    } finally { v.server.close(); }
+    const old = await fakeVetro((req, res) => reply(res, 404, { error: 'Not found' }));
+    try {
+        const result = await new Promise(resolve => ScreenOff.apps(old.port, (reason, ids) => resolve({ reason, ids })));
+        assert.deepEqual(result, { reason: 'shard-outdated', ids: null });
+    } finally { old.server.close(); }
+});
+
+test('appAction posts only to the Shard app route and never sends an unchecked id', async () => {
+    const v = await fakeVetro((req, res) => reply(res, 200, { ok: true }));
+    const act = (action, id) => new Promise(resolve => ScreenOff.appAction(v.port, action, id, resolve));
+    try {
+        assert.equal(await act('restart', 'abc.Player'), null);
+        assert.deepEqual(v.seen, [{ method: 'POST', url: '/plugins/arn0/api/app/restart?id=abc.Player', body: '' }]);
+        assert.equal(await act('restart', 'a;reboot'), 'invalid-app');
+        assert.equal(await act('reboot', 'abc.Player'), 'invalid-app');
+        assert.equal(v.seen.length, 1, 'refused locally, nothing reached Vetro');
+    } finally { v.server.close(); }
+    const blocked = await fakeVetro((req, res) => reply(res, 403, { ok: false, reason: 'protected-app' }));
+    try {
+        assert.equal(await new Promise(resolve => ScreenOff.appAction(blocked.port, 'stop', 'vetro.core', resolve)), 'protected-app');
+    } finally { blocked.server.close(); }
+});

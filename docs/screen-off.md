@@ -14,7 +14,7 @@ runs exactly that one fixed command when Arn0+ asks.
 
 ## Set it up
 
-1. Build the Shard with `npm run pack:shard`, then install the generated `arn0-0.1.2.vplugin`
+1. Build the Shard with `npm run pack:shard`, then install the generated `arn0-0.2.0.vplugin`
    in Vetro using **Shards → Install from file** and switch it **on**. An unsigned file needs
    Vetro's **Developer mode** to be on.
 2. In Arn0+ open **Settings → System → Vetro integration**, switch Vetro **On**, set **Port** if

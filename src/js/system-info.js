@@ -385,7 +385,7 @@
         return (e.name || 'Error') + ': ' + (e.message || String(e));
     }
 
-    function requestCompanionSystemStats(retries, endpoint, errorPrefix, timeoutMs) {
+    function requestCompanionSystemStats(retries, endpoint, errorPrefix, timeoutMs, method) {
         endpoint = endpoint || '/system';
         errorPrefix = errorPrefix || 'system';
         return new Promise(function (resolve) {
@@ -396,13 +396,13 @@
                 settled = true;
                 if (retry && retries > 0) {
                     setTimeout(function () {
-                        requestCompanionSystemStats(retries - 1, endpoint, errorPrefix, timeoutMs).then(resolve);
+                        requestCompanionSystemStats(retries - 1, endpoint, errorPrefix, timeoutMs, method).then(resolve);
                     }, 300);
                 } else resolve(result);
             }
             try {
                 xhr = new XMLHttpRequest();
-                xhr.open('GET', 'http://127.0.0.1:8123' + endpoint, true);
+                xhr.open(method || 'GET', 'http://127.0.0.1:8123' + endpoint, true);
                 xhr.timeout = timeoutMs || 5000;
                 xhr.onload = function () {
                     if (xhr.status !== 200) {
@@ -472,6 +472,30 @@
                 return fallback;
             });
         });
+    }
+
+    function vetroAppPath(path, query) {
+        var port = configuredVetroPort();
+        var parts = port ? ['port=' + encodeURIComponent(port)] : [];
+        Object.keys(query || {}).forEach(function (key) { parts.push(key + '=' + encodeURIComponent(query[key])); });
+        return path + (parts.length ? '?' + parts.join('&') : '');
+    }
+
+    // Running app ids from the Arn0+ Shard (0.2.0 or newer): { ok, apps } or { ok: false, reason }.
+    function vetroApps() {
+        return requestCompanionSystemStats(1, vetroAppPath('/vetro-apps'), 'vetro-apps', 18000).then(function (result) {
+            if (result.ok && window.DevLog) DevLog.log('Manage apps: app_launcher -r -> ' + String(result.value.raw || '').replace(/\s+/g, ' ').slice(0, 300));
+            return result.ok ? { ok: true, apps: result.value.apps || [] } : { ok: false, reason: result.error };
+        });
+    }
+
+    // action: 'start' | 'stop' | 'restart'. Resolves { ok } or { ok: false, reason }.
+    function vetroAppAction(action, id) {
+        return requestCompanionSystemStats(0, vetroAppPath('/vetro-app', { action: action, id: id }), 'vetro-app', 18000, 'POST')
+            .then(function (result) {
+                if (window.DevLog) DevLog.log('Manage apps: ' + action + ' ' + id + ' -> ' + (result.ok ? 'ok ' + String(result.value.output || '').replace(/\s+/g, ' ').slice(0, 200) : result.error));
+                return result.ok ? { ok: true } : { ok: false, reason: result.error };
+            });
     }
 
     function vetroStatus() {
@@ -561,6 +585,8 @@
         localSystemStats: localSystemStats,
         processVisibility: processVisibility,
         vetroStatus: vetroStatus,
+        vetroApps: vetroApps,
+        vetroAppAction: vetroAppAction,
         startService: startResourceBridge,
         actions: function () {
             return [

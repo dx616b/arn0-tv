@@ -113,6 +113,20 @@ var server = http.createServer(function (req, res) {
         });
         return;
     }
+    if (req.method === 'POST' && parsed.pathname === '/vetro-app') {
+        // Start, stop or restart an app through Vetro's "Arn0+" Shard (0.2.0 or newer).
+        loadVetroModules();
+        req.resume();
+        var appPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
+        if (appPort === null) {
+            json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
+            return;
+        }
+        VetroScreenOff.appAction(appPort, String(parsed.query.action || ''), String(parsed.query.id || ''), function (reason, output) {
+            json(res, 200, reason ? { ok: false, reason: reason } : { ok: true, output: output || '' }, origin);
+        });
+        return;
+    }
     if (req.method !== 'GET') {
         json(res, 405, { ok: false }, origin);
         return;
@@ -146,6 +160,18 @@ var server = http.createServer(function (req, res) {
             return;
         }
         VetroScreenOff.status(statusPort, function (result) { json(res, 200, result, origin); });
+        return;
+    }
+    if (parsed.pathname === '/vetro-apps') {
+        loadVetroModules();
+        var appsPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
+        if (appsPort === null) {
+            json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
+            return;
+        }
+        VetroScreenOff.apps(appsPort, function (reason, ids, raw) {
+            json(res, 200, reason ? { ok: false, reason: reason } : { ok: true, apps: ids, raw: raw || '' }, origin);
+        });
         return;
     }
     if (parsed.pathname === '/vetro-processes') {

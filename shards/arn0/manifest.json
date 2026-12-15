@@ -1,11 +1,11 @@
 {
   "id": "arn0",
   "name": "Arn0+",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "apiVersion": 1,
   "permissions": [
     "exec"
   ],
   "author": "dx616b",
-  "description": "Lets the Arn0+ launcher use Vetro for what a web app cannot do, such as turning the TV screen off."
+  "description": "Lets the Arn0+ launcher use Vetro for what a web app cannot do: turn the TV screen off and restart apps."
 }

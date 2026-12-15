@@ -124,3 +124,13 @@ test('network throughput is calculated from interface counter deltas, excluding 
     assert.deepEqual(JSON.parse(JSON.stringify(context.networkRates(current, null, 0))),
         { interfaces: ['eth0'], active: [], rx: null, tx: null });
 });
+
+test('Resource details offers Manage apps that needs Vetro and the Shard, and never lists protected apps', async () => {
+    const { readFileSync } = await import('node:fs');
+    const ui = readFileSync(new URL('../src/js/settings-system.js', import.meta.url), 'utf8');
+    const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
+    assert.match(html, /id="system-info-apps"/);
+    assert.match(ui, /function controllable\(id\)[\s\S]*ownAppId\(\)[\s\S]*arn0\|vetro/);
+    assert.match(ui, /shard-outdated/);
+    assert.match(ui, /'restart'[\s\S]*'stop'[\s\S]*'start'/);
+});

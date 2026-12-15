@@ -2008,10 +2008,12 @@ html.tiles-compact .quick-home-badge {
 }
 
 #system-info-refresh .setting-label,
+#system-info-apps .setting-label,
 #system-info-process-source .setting-label {
     white-space: nowrap;
 }
 
+#system-info-apps,
 #system-info-process-source {
     position: sticky;
     top: 0;
@@ -2028,6 +2030,7 @@ html.tiles-compact .quick-home-badge {
     box-shadow: inset 0 0 0 1px rgba(180, 205, 235, 0.22);
 }
 
+#system-info-apps.focused,
 #system-info-process-source.focused {
     color: var(--bg);
     background: var(--fg);
