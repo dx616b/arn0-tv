@@ -20,6 +20,12 @@ the app id stays `Arn0Lnchr0.Launcher` so Home / Vetro setup matches upstream.
 
 *Desktop-preview captures at 1920×1080; device stats, installed apps, HDMI inputs, and weather are mock data.*
 
+> [!WARNING]
+> **Arn0+ is under active development.** Features, settings and the optional companion service and
+> Vetro Shard can change between releases, and some things may break on certain TVs or firmware
+> (Tizen 9 and 10 especially). Report problems in [issues](https://github.com/dx616b/arn0-tv/issues)
+> or on [Discord](https://discord.gg/qvBjXkKDb6).
+
 **Use at your own risk.** Making this the TV Home button changes undocumented settings. See
 [docs/setup-tv.md](docs/setup-tv.md).
 
