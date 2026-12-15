@@ -238,7 +238,8 @@
         'Clock': 'Set time, date, format, zone, and sync.',
         'Weather': 'Choose a place and °C or °F.',
         'Appearance': 'Set fonts, tiles, focus, and Home style.',
-        'Resource details': 'CPU, RAM, swap, storage, network and system readings from the local companion.',
+        'Resource details': 'Local system readings, with optional Vetro-backed top app rankings.',
+        'Vetro integration': 'Shared Vetro switch, port and end-to-end screen-off test.',
         'Background': 'Set wallpaper mode, sources, and dimming.',
         'Screen saver': 'Set timing, dimming, and optional Vetro screen-off controls.',
         'Clear saved pins': 'Delete all saved photos.',
@@ -336,10 +337,18 @@
             okLabel: 'Select / Preview'
         });
 
+        registerChipPage('vetro-settings', {
+            el: $('vetro-settings'),
+            body: $('vetro-body'),
+            onShow: SettingsVetro.show,
+            activate: SettingsVetro.activate,
+            okLabel: 'Select'
+        });
+
         registerChipPage('screensaver-settings', {
             el: $('screensaver-settings'),
             body: $('screensaver-body'),
-            onShow: SettingsScreensaver.render,
+            onShow: SettingsScreensaver.show,
             activate: SettingsScreensaver.activate,
             okLabel: 'Select'
         });

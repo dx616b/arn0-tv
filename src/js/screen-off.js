@@ -26,20 +26,26 @@
         'vetro-unreachable': 'could not reach Vetro',
         'vetro-not-found': 'Vetro was not found',
         'local-service-unreachable': 'the Arn0+ background service is not running',
-        'local-service-timeout': 'the Arn0+ background service did not answer in time'
+        'local-service-timeout': 'the Arn0+ background service did not answer in time',
+        'vetro-disabled': 'Vetro integration is turned off in Settings → System → Vetro integration'
     };
 
     var busy = false;
     var awaitingWake = false;
 
+    function vetroEnabled() {
+        var p = window.Prefs && Prefs.get().vetro;
+        return !!p && p.enabled === true;
+    }
+
     function enabled() {
-        var p = window.Prefs && Prefs.get().screensaver;
-        return !!p && p.screenOff === true;
+        var prefs = window.Prefs && Prefs.get();
+        return !!prefs && !!prefs.screensaver && prefs.screensaver.screenOff === true && vetroEnabled();
     }
 
     function configuredPort() {
-        var a = window.Prefs && Prefs.get().appearance;
-        var port = Number(a && a.vetroPort);
+        var vetro = window.Prefs && Prefs.get().vetro;
+        var port = Number(vetro && vetro.port);
         return isFinite(port) && Math.floor(port) === port && port >= 1024 && port <= 65535 ? port : 0;
     }
 
@@ -85,6 +91,10 @@
     // callback(reason) is optional; reason is null when the Shard turned the screen off.
     function request(callback) {
         if (busy) return;
+        if (!vetroEnabled()) {
+            if (callback) callback('vetro-disabled');
+            return;
+        }
         busy = true;
         var starting = window.SystemInfo && SystemInfo.startService ? SystemInfo.startService() : Promise.resolve(null);
         starting.then(function () {
@@ -102,6 +112,7 @@
     function onWake() {
         if (!awaitingWake) return;
         awaitingWake = false;
+        if (!vetroEnabled()) return;
         var starting = window.SystemInfo && SystemInfo.startService ? SystemInfo.startService() : Promise.resolve(null);
         starting.then(function () {
             send('/screen-wake', function (reason) {

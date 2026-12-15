@@ -161,9 +161,13 @@
                 'Advanced → Lab includes platform API inventory and render/environment probes in normal installs. They run only ' +
                     'when selected; render benchmarks briefly display a test scene. Results appear in the Lab log. Review model/firmware ' +
                     'details before sharing logs. Experimental power controls are not included in release builds.',
-                'Resource details reads CPU, RAM, swap, storage, network and system counters from Arn0+’s local companion. It does not need Vetro or the Shard.',
-                'Settings → System → Resource details shows per-core CPU, used RAM, swap/ZRAM, storage, network rates, load average, uptime and any available maximum CPU frequency/temperature readings. ' +
-                    'Start live samples every 5 seconds; Stop live pauses. Some readings, such as network rates and per-core percentages, appear after a second sample.'
+                'Resource details reads core CPU, RAM, swap, storage, network and system counters from Arn0+’s local companion. ' +
+                    'These readings do not need Vetro or the Shard. Top app rankings use the local process scan by default; you can ' +
+                    'optionally select Vetro for app attribution, with a local fallback if Vetro is unavailable.',
+                'Settings → System → Resource details shows per-core CPU, used RAM, swap/ZRAM, storage, network rates, load average, uptime ' +
+                    'and any available maximum CPU frequency/temperature readings. Toggle Vetro rankings on or off before starting live updates. ' +
+                    'Start live samples every 5 seconds; Stop live pauses. Some readings, such as network rates and per-core percentages, appear after a second sample. ' +
+                    'Settings → System → Vetro integration controls the shared Vetro switch, port and end-to-end screen-off test; Screen off and app attribution remain separate feature choices.'
             ]
         }
     ];

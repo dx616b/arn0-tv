@@ -26,6 +26,7 @@ function fakeVetro(onRun) {
 
 const run = port => new Promise(resolve => ScreenOff.run(port, resolve));
 const wake = port => new Promise(resolve => ScreenOff.wake(port, resolve));
+const check = port => new Promise(resolve => ScreenOff.status(port, resolve));
 const reply = (res, code, body) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)); };
 
 test('it calls the Shard\'s off route with an empty POST and sends nothing else', async () => {
@@ -45,6 +46,27 @@ test('wake notification calls only the Shard wake route with an empty POST', asy
         assert.equal(await wake(v.port), null);
         assert.deepEqual(v.seen, [{ method: 'POST', url: '/plugins/arn0/api/wake', body: '' }]);
     } finally { v.server.close(); }
+});
+
+test('status check verifies the Arn0+ Shard without issuing a screen-off command', async () => {
+    const v = await fakeVetro((req, res) => {
+        if (req.method === 'GET' && req.url === '/plugins/arn0/api/status') {
+            reply(res, 200, { ok: true, version: '0.1.2', state: 'unknown' });
+            return;
+        }
+        reply(res, 404, { error: 'unexpected route' });
+    });
+    try {
+        assert.deepEqual(await check(v.port), { ok: true, state: 'unknown', version: '0.1.2' });
+        assert.deepEqual(v.seen, [{ method: 'GET', url: '/plugins/arn0/api/status', body: '' }]);
+    } finally { v.server.close(); }
+});
+
+test('status distinguishes a missing or disabled Arn0+ Shard', async () => {
+    for (const [code, reason] of [[404, 'no-shard'], [503, 'shard-off']]) {
+        const v = await fakeVetro((req, res) => reply(res, code, { error: 'Plugin response' }));
+        try { assert.deepEqual(await check(v.port), { ok: false, reason }); } finally { v.server.close(); }
+    }
 });
 
 test('every answer from Vetro or the Shard has its own reason', async () => {

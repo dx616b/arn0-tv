@@ -59,6 +59,7 @@ Full Home / recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
 - **Photo shelf** — pin Live stills, temporary “Use now”, hide bundled wallpapers
 - **Weather** — current + week (Open-Meteo); auto-detect or search a city
 - **Music** — **Radio Browser**, **SomaFM**, custom streams, or Navidrome / Subsonic (random / playlist)
+- **System resources** — Optional Home CPU/RAM/storage readings; Resource details ranks top processes by CPU and RAM using Arn0+ locally, with optional Vetro-backed app attribution and local fallback.
 - **Screen saver** — pan / portrait zoom, captions, weather, music, and a drifting clock; browse radio stations from its Music menu. The opt-in **Keep TV screen saver away** OLED workaround was confirmed on one Samsung S90H ([details](docs/oled-screensaver.md)). Optional **Screen off** uses Vetro and the Arn0+ Shard to turn off the panel after the saver goes black.
 
 ## Navigate the launcher
@@ -84,7 +85,7 @@ Open **Settings** by holding **▲** on Home. It’s one scrollable list; **How 
 | **Home & Appearance** | Top Home layout, Apps row, shelf labels, lower shelf, Quick picks, Consoles, Clock, Weather, Appearance |
 | **Background & Screen saver** | Background, Screen saver, saved pins; Restore bundled photos and Excluded Live photos when available |
 | **Music & Radio** | Music settings: Radio, custom streams, Navidrome / Subsonic, playback, volume |
-| **System** | Navigation sound, TV Settings, Samsung Home |
+| **System** | Resource details, Vetro integration, Navigation sound, TV Settings, Samsung Home |
 | **Advanced** | Refresh app list, Lab, reset settings |
 
 Settings open directly from the list. **Top Home layout** reorders Clock and Weather and controls visibility for Clock, Weather, Music, and Resource usage. **Background** holds wallpaper and Live-source options.
@@ -94,9 +95,10 @@ Vetro is optional for remapping the TV's Home button. Arn0+ and the OLED workaro
 ### Optional Vetro screen-off
 
 Arn0+ includes a companion service for local CPU metrics and communication between Arn0+ and its
-**Arn0+ Vetro Shard**. The service does not turn off the panel itself: when you request screen-off,
-the Shard uses Vetro's root agent to run Samsung's Picture Off command. This feature is opt-in; the
-normal black screensaver works without Vetro.
+**Arn0+ Vetro Shard**. Manage Vetro centrally at **Settings → System → Vetro integration**: enable it,
+set the port, and run the end-to-end screen-off test there. Screen-off and Vetro-backed app rankings
+remain separate, opt-in features; core resource readings and the normal black screensaver work without Vetro.
+Vetro app rankings do not require the Arn0+ Shard.
 
 Install and enable the Shard in Vetro either from **Shards → Library** (search for **Arn0+**) or
 manually:
@@ -104,10 +106,10 @@ manually:
 1. Download `arn0-*.vplugin` from the [latest Arn0+ release](https://github.com/dx616b/arn0-tv/releases/latest).
 2. In Vetro, use **Developer mode → Install from file**, select the downloaded plugin, then enable
    **Arn0+** under **Shards** and allow its `exec` permission.
-3. In Arn0+, open **Settings → Screen saver → Screen off**. Leave the Vetro port on **Auto** unless
-   your Vetro uses a different port. Choose **Test** and confirm; press any remote button to wake
-   the panel.
-4. Set **Screen off → On** to have the panel turn off automatically after the saver fades to black.
+3. In Arn0+, open **Settings → System → Vetro integration**, switch Vetro **On**, set **Port** if
+   needed, and run the end-to-end Test. It turns off the panel; press any remote button to wake it.
+4. Open **Settings → Screen saver** and set **Screen off → On**. This per-feature switch is only
+   available while Vetro and the Arn0+ Shard are connected.
 
 Screen-off has been tested on a Samsung TV running Tizen 9.0, firmware `T-PTMLDDEUC-0090`
 (ARMv7, kernel 5.4). Other TV models and firmware are unverified. If it works or fails for you,

@@ -153,6 +153,81 @@ test('local /system serves extended companion readings without loading Vetro mod
     assert.equal(vetroLoads, 0);
 });
 
+test('local Vetro status route checks the Shard without switching off the screen', async t => {
+    const statuses = [];
+    const source = readFileSync(new URL('../src/service/main.js', import.meta.url), 'utf8')
+        .replace('var PORT = 8123;', 'var PORT = 0;');
+    const context = {
+        console,
+        require(name) {
+            if (name === './vetro-memory.js') return {
+                normalizePort(value) { return value ? Number(value) : 0; }, requestProcesses() {}
+            };
+            if (name === './vetro-screen-off.js') return {
+                status(port, done) { statuses.push(port); done({ ok: true, state: 'unknown', version: '0.1.2' }); },
+                run() {}, wake() {}
+            };
+            if (name === './system-stats.js') return { createReader: () => ({ read: done => done({}) }) };
+            if (name === './cpu-total.js') return { createSampler: () => () => ({}) };
+            return require(name);
+        }
+    };
+    vm.runInNewContext(source, context);
+    await once(context.server, 'listening');
+    t.after(() => new Promise(resolve => { context.server.close(resolve); context.server.closeAllConnections(); }));
+    const base = `http://127.0.0.1:${context.server.address().port}`;
+    const response = await fetch(base + '/vetro-status?port=9005');
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, state: 'unknown', version: '0.1.2' });
+    assert.deepEqual(statuses, [9005]);
+    assert.equal(await (await fetch(base + '/screen-off')).status, 404, 'status checks never issue an off request');
+});
+
+test('local Vetro process route is on-demand, validates the port and returns only the selected app data', async t => {
+    const requests = [];
+    const serviceProcesses = {
+        totalMemoryBytes: 1000,
+        processes: [{ name: 'video-player', appId: 'Samsung.Video', rssBytes: 300, cpuPercent: 45 }]
+    };
+    const source = readFileSync(new URL('../src/service/main.js', import.meta.url), 'utf8')
+        .replace('var PORT = 8123;', 'var PORT = 0;');
+    const context = {
+        console,
+        require(name) {
+            if (name === './vetro-memory.js') return {
+                normalizePort(value) {
+                    if (value === undefined || value === null || value === '') return 0;
+                    if (!/^\d+$/.test(String(value))) return null;
+                    const port = Number(value);
+                    return port >= 1024 && port <= 65535 ? port : null;
+                },
+                requestProcesses(done, port) { requests.push(port); done(serviceProcesses, null); }
+            };
+            if (name === './vetro-screen-off.js') return { run() {}, wake() {} };
+            if (name === './system-stats.js') return { createReader: () => ({ read: done => done({}) }) };
+            if (name === './cpu-total.js') return { createSampler: () => () => ({}) };
+            return require(name);
+        }
+    };
+    vm.runInNewContext(source, context);
+    await once(context.server, 'listening');
+    t.after(() => new Promise(resolve => { context.server.close(resolve); context.server.closeAllConnections(); }));
+    const base = `http://127.0.0.1:${context.server.address().port}`;
+
+    let response = await fetch(base + '/vetro-processes?port=9005');
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, value: serviceProcesses });
+    assert.deepEqual(requests, [9005]);
+
+    response = await fetch(base + '/vetro-processes?port=bad');
+    assert.equal(response.status, 400);
+    assert.deepEqual(requests, [9005]);
+
+    response = await fetch(base + '/vetro-processes', { headers: { Origin: 'https://example.com' } });
+    assert.equal(response.status, 403);
+    assert.deepEqual(requests, [9005]);
+});
+
 test('local POST /screen-off runs the Vetro rule, answers with the reason, and refuses web pages and other methods', async t => {
     const runs = [];
     const wakes = [];

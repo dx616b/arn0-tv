@@ -3,7 +3,9 @@
 var http = require('http');
 var os = require('os');
 var MAX_BODY_CHARS = 65536;
+var MAX_PROCESS_BODY_CHARS = 524288;
 var REQUEST_TIMEOUT_MS = 800;
+var PROCESS_REQUEST_TIMEOUT_MS = 8000;
 var DISCOVERY_TIMEOUT_MS = 6000;
 
 function numberIn(value, min, max) {
@@ -97,6 +99,26 @@ function parseMonitor(body) {
         });
     }
     return parsed;
+}
+
+function parseProcessMonitor(body) {
+    var result;
+    try { result = JSON.parse(String(body || '')); }
+    catch (e) { return null; }
+    var memory = result && result.memory;
+    if (!memory || !numberIn(memory.totalBytes, 1, Number.MAX_VALUE) || !Array.isArray(result.processes)) return null;
+    var processes = result.processes.slice(0, 2048).map(function (entry) {
+        if (!entry || typeof entry.name !== 'string' || !entry.name || entry.name.length > 128) return null;
+        var appId = typeof entry.appId === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(entry.appId)
+            ? entry.appId : null;
+        return {
+            name: entry.name,
+            appId: appId,
+            rssBytes: numberIn(entry.rssBytes, 0, Number.MAX_VALUE) ? entry.rssBytes : null,
+            cpuPercent: numberIn(entry.cpuPercent, 0, 12800) ? entry.cpuPercent : null
+        };
+    }).filter(Boolean);
+    return { totalMemoryBytes: memory.totalBytes, processes: processes };
 }
 
 function hostCandidates(interfaces) {
@@ -224,8 +246,135 @@ function request(callback, customPort, force) {
     attempt(0, null);
 }
 
+function looksLikeVetro(body) {
+    var value;
+    try { value = JSON.parse(String(body || '')); } catch (e) { return false; }
+    return !!value && typeof value.connected === 'boolean' && value.agent !== null && typeof value.agent === 'object';
+}
+
+function probe(endpoint, callback) {
+    var finished = false;
+    var requestHandle = null;
+    var timer = setTimeout(function () {
+        if (requestHandle) requestHandle.abort();
+        finish(false);
+    }, REQUEST_TIMEOUT_MS);
+    function finish(found) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        callback(found);
+    }
+    try {
+        requestHandle = http.get({
+            host: endpoint.host,
+            port: endpoint.port,
+            path: '/exec',
+            headers: { Accept: 'application/json' }
+        }, function (response) {
+            var body = '';
+            if (response.statusCode !== 200) {
+                response.resume();
+                finish(false);
+                return;
+            }
+            response.setEncoding('utf8');
+            response.on('data', function (chunk) {
+                if (body.length < 4096) body += chunk;
+            });
+            response.on('end', function () { finish(looksLikeVetro(body)); });
+            response.on('error', function () { finish(false); });
+        });
+        requestHandle.on('error', function () { finish(false); });
+    } catch (e) {
+        finish(false);
+    }
+}
+
+function findProcessEndpoint(customPort, callback) {
+    var endpoints;
+    try { endpoints = endpointCandidates(os.networkInterfaces(), customPort); }
+    catch (e) { endpoints = endpointCandidates({}, customPort); }
+    var finished = false;
+    var deadline = setTimeout(function () { end(null); }, DISCOVERY_TIMEOUT_MS);
+    function end(endpoint) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(deadline);
+        callback(endpoint);
+    }
+    function attempt(index) {
+        if (finished) return;
+        if (index >= endpoints.length) {
+            end(null);
+            return;
+        }
+        probe(endpoints[index], function (found) {
+            if (finished) return;
+            if (found) end(endpoints[index]);
+            else attempt(index + 1);
+        });
+    }
+    attempt(0);
+}
+
+function requestProcesses(callback, customPort) {
+    findProcessEndpoint(customPort, function (endpoint) {
+        if (!endpoint) {
+            callback(null, 'vetro-not-found');
+            return;
+        }
+        var finished = false;
+        var requestHandle = null;
+        var timer = setTimeout(function () {
+            if (requestHandle) requestHandle.abort();
+            finish(null, 'vetro-process-timeout');
+        }, PROCESS_REQUEST_TIMEOUT_MS);
+        function finish(value, reason) {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            callback(value, reason || null);
+        }
+        try {
+            requestHandle = http.get({
+                host: endpoint.host,
+                port: endpoint.port,
+                path: '/monitor?scope=full&refresh=1',
+                headers: { Accept: 'application/json' }
+            }, function (response) {
+                if (response.statusCode !== 200) {
+                    response.resume();
+                    finish(null, 'vetro-http-' + response.statusCode);
+                    return;
+                }
+                var body = '';
+                response.setEncoding('utf8');
+                response.on('data', function (chunk) {
+                    if (finished) return;
+                    body += chunk;
+                    if (body.length > MAX_PROCESS_BODY_CHARS) {
+                        if (requestHandle) requestHandle.abort();
+                        finish(null, 'vetro-process-response-too-large');
+                    }
+                });
+                response.on('end', function () {
+                    var value = parseProcessMonitor(body);
+                    finish(value, value ? null : 'vetro-process-invalid-response');
+                });
+                response.on('error', function () { finish(null, 'vetro-process-response-error'); });
+            });
+            requestHandle.on('error', function () { finish(null, 'vetro-process-unreachable'); });
+        } catch (e) {
+            finish(null, 'vetro-process-request-error');
+        }
+    });
+}
+
 module.exports = {
     parseMonitor: parseMonitor,
+    parseProcessMonitor: parseProcessMonitor,
+    requestProcesses: requestProcesses,
     normalizePort: normalizePort,
     hostCandidates: hostCandidates,
     endpointCandidates: endpointCandidates,

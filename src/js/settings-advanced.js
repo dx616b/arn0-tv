@@ -87,6 +87,11 @@
         return [
             { label: 'Resource details', run: function () { UI.show('system-info'); } },
             {
+                label: 'Vetro integration',
+                value: window.SettingsVetro && SettingsVetro.summary ? SettingsVetro.summary() : 'Off',
+                run: function () { UI.show('vetro-settings'); }
+            },
+            {
                 label: 'Navigation sound',
                 value: soundSummary(),
                 run: function () { UI.show('sound-settings'); }

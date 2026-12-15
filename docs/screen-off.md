@@ -17,10 +17,11 @@ runs exactly that one fixed command when Arn0+ asks.
 1. Build the Shard with `npm run pack:shard`, then install the generated `arn0-0.1.2.vplugin`
    in Vetro using **Shards → Install from file** and switch it **on**. An unsigned file needs
    Vetro's **Developer mode** to be on.
-2. In Arn0+ open **Settings → Screen saver → Screen off**. Leave the Vetro port on **Auto**, or
-   set the port Vetro uses if it is not 9005, 8099 or 9000. Select **Test** and confirm to try the
-   full screen-off action. **To turn the screen on again, press any button on the remote**.
-3. Set **Screen off → On** to have the screen turn off automatically after the saver goes dark.
+2. In Arn0+ open **Settings → System → Vetro integration**, switch Vetro **On**, set **Port** if
+   needed, then select **Test screen off** and confirm the end-to-end test. **Press any remote button
+   to wake the panel**.
+3. Open **Settings → Screen saver** and set **Screen off → On**. The On choice is available only
+   while Vetro and the Arn0+ Shard are connected.
 
 ## What it sends
 
@@ -45,7 +46,7 @@ Every answer is written to the Lab log as `Screen off via Vetro: …`:
 | `Shard is installed but switched off` | switch it on in Vetro → Shards |
 | `Vetro's root agent is not available` | Vetro's agent is down; restart Vetro |
 | `Vetro did not answer in time` | Vetro's root agent did not finish within the 10 s request deadline; restart Vetro and its root agent if it persists |
-| `could not reach Vetro` / `Vetro was not found` | Vetro is not running, or on another port (set it under Settings → Screen saver → Screen off) |
+| `could not reach Vetro` / `Vetro was not found` | Vetro is not running, or on another port (set it under Settings → System → Vetro integration) |
 | `the Arn0+ background service is not running` | the packaged service did not start |
 
 ## Turning the screen on again

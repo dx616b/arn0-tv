@@ -9,6 +9,7 @@ var VetroMemory = require('./vetro-memory.js');
 var SHARD_ID = 'arn0';
 var OFF_PATH = '/plugins/' + SHARD_ID + '/api/off';
 var WAKE_PATH = '/plugins/' + SHARD_ID + '/api/wake';
+var STATUS_PATH = '/plugins/' + SHARD_ID + '/api/status';
 var REQUEST_TIMEOUT_MS = 10000;
 var PROBE_TIMEOUT_MS = 800;
 var DISCOVERY_TIMEOUT_MS = 6000;
@@ -130,6 +131,29 @@ function find(customPort, callback) {
     attempt(0);
 }
 
+// Safe availability check: reads Shard status without issuing a screen-off command.
+function status(customPort, callback) {
+    find(customPort, function (endpoint) {
+        if (!endpoint) {
+            callback({ ok: false, reason: 'vetro-not-found' });
+            return;
+        }
+        call(endpoint, 'GET', STATUS_PATH, function (reason, text) {
+            if (reason) {
+                callback({ ok: false, reason: reason });
+                return;
+            }
+            var value;
+            try { value = JSON.parse(text || ''); } catch (e) { value = null; }
+            if (!value || value.ok !== true) {
+                callback({ ok: false, reason: 'vetro-refused' });
+                return;
+            }
+            callback({ ok: true, state: value.state || 'unknown', version: value.version || null });
+        });
+    });
+}
+
 // callback(reason) is null when the Shard turned the screen off. Reasons: 'vetro-not-found',
 // 'no-shard' (not installed), 'shard-off' (installed but switched off), 'agent-unavailable',
 // 'vetro-refused', 'vetro-no-answer', ...
@@ -151,8 +175,10 @@ function wake(customPort, callback) {
 module.exports = {
     run: run,
     wake: wake,
+    status: status,
     SHARD_ID: SHARD_ID,
     OFF_PATH: OFF_PATH,
     WAKE_PATH: WAKE_PATH,
+    STATUS_PATH: STATUS_PATH,
     REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS
 };

@@ -138,6 +138,30 @@ var server = http.createServer(function (req, res) {
         json(res, 200, systemStats.processProbe(), origin);
         return;
     }
+    if (parsed.pathname === '/vetro-status') {
+        loadVetroModules();
+        var statusPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
+        if (statusPort === null) {
+            json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
+            return;
+        }
+        VetroScreenOff.status(statusPort, function (result) { json(res, 200, result, origin); });
+        return;
+    }
+    if (parsed.pathname === '/vetro-processes') {
+        loadVetroModules();
+        var processPort = VetroMemory.normalizePort(parsed.query && parsed.query.port);
+        if (processPort === null) {
+            json(res, 400, { ok: false, reason: 'invalid-port' }, origin);
+            return;
+        }
+        VetroMemory.requestProcesses(function (value, reason) {
+            json(res, 200, value ? { ok: true, value: value } : {
+                ok: false, reason: reason || 'vetro-processes-unavailable'
+            }, origin);
+        }, processPort);
+        return;
+    }
     if (parsed.pathname !== '/resources') {
         json(res, 404, { ok: false }, origin);
         return;

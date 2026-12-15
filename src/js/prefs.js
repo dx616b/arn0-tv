@@ -70,6 +70,11 @@
                 panSpeed: 'normal',     // 'slow' | 'normal' | 'fast' (amount is auto from image vs stage)
                 blur: true              // letterbox blur fill (portrait contain)
             },
+            vetro: {
+                enabled: false,         // global permission for optional Vetro-backed features
+                port: 0,                // Vetro service port: 0 = Auto
+                processRanking: false   // use Vetro's app-aware process list in Resource details
+            },
             // Seeded from config.js weather; Settings → Weather edits these.
             weather: {
                 place: 'auto',          // 'off' | 'auto' (IP detect) | 'custom'
@@ -124,7 +129,6 @@
                 tiles: 'comfortable',   // 'comfortable' | 'compact'
                 homeRows: 1,            // 1 = one row; 2 = two rows (Compact tiles only)
                 showSystem: false,      // Home: CPU/RAM/storage line, top-right (opt-in)
-                vetroPort: 0,            // Vetro monitor port: 0 = Auto
                 timezone: null,         // Fixed UTC offset in whole hours (-12..14) to override
                                         // Weather's place; null = automatic
                 timezoneDst: false,     // Adds 1h on top of `timezone` (fixed offsets have no DST)
@@ -185,10 +189,24 @@
                 merge(prefs.weather, saved.weather);
                 merge(prefs.music, saved.music);
                 merge(prefs.appearance, saved.appearance);
-                var vetroPort = Number(prefs.appearance.vetroPort);
-                if (!isFinite(vetroPort) || Math.floor(vetroPort) !== vetroPort || (vetroPort !== 0 && vetroPort < 1024) || vetroPort > 65535) {
-                    prefs.appearance.vetroPort = 0;
+                merge(prefs.vetro, saved.vetro);
+                var savedVetro = saved.vetro && typeof saved.vetro === 'object' ? saved.vetro : {};
+                var savedAppearance = saved.appearance && typeof saved.appearance === 'object' ? saved.appearance : {};
+                if (savedVetro.enabled === undefined) {
+                    prefs.vetro.enabled = saved.screensaver && saved.screensaver.screenOff === true ||
+                        savedAppearance.processSource === 'vetro';
                 }
+                if (savedVetro.port === undefined && savedAppearance.vetroPort !== undefined) {
+                    prefs.vetro.port = savedAppearance.vetroPort;
+                }
+                if (savedVetro.processRanking === undefined) {
+                    prefs.vetro.processRanking = savedAppearance.processSource === 'vetro';
+                }
+                var vetroPort = Number(prefs.vetro.port);
+                if (!isFinite(vetroPort) || Math.floor(vetroPort) !== vetroPort ||
+                        (vetroPort !== 0 && vetroPort < 1024) || vetroPort > 65535) prefs.vetro.port = 0;
+                prefs.vetro.enabled = prefs.vetro.enabled === true;
+                prefs.vetro.processRanking = prefs.vetro.processRanking === true;
                 // Migrate the old single clock alignment into three independently positioned slots.
                 var oldOrder = prefs.appearance.clockPosition === 'left'
                     ? { clock: 1, weather: 2, music: 3 }

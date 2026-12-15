@@ -18,7 +18,7 @@
         chromeHide: 'Hides caption, music and hints. A key brings the text back.',
         clock: 'Fade: fades out after the text. Keep showing: stays until the screen goes dark.',
         keepAwake: 'For OLED TVs whose own saver interrupts this one.',
-        screenOff: 'Requires Vetro and the Arn0+ Shard. Any remote button wakes the screen.',
+        screenOff: 'Requires Vetro integration and the Arn0+ Shard. Check Settings → System → Vetro integration if On is unavailable. Any remote button wakes the screen.',
         pan: 'Slow move across the photo so stills do not burn in. The clock drifts too.',
         panSpeed: 'How fast each drift pass runs, independent of Photo every.',
         blur: 'Soft side fill for tall photos. Off shows plain bars instead.'
@@ -67,7 +67,7 @@
             blocks.push(timingBlock('Change photo every', 'photoEvery'));
         }
         blocks.push(timingBlock('Go dark after', 'dark'));
-        blocks.push({ title: 'Screen off', key: 'screenOff', options: [[true, 'On'], [false, 'Off']], vetro: true });
+        blocks.push({ title: 'Screen off', key: 'screenOff', options: [[true, 'On'], [false, 'Off']] });
         blocks.push(timingBlock('Hide text after', 'chromeHide'));
         blocks.push({ title: 'Clock', key: 'clock', options: [['fade', 'Fade'], ['keep', 'Keep showing']] });
         blocks.push({ title: 'Keep TV screen saver away', key: 'keepAwake', options: [[false, 'Off'], [true, 'On']] });
@@ -109,6 +109,15 @@
         return found ? found.label : '';
     }
 
+    function screenOffNote() {
+        var vetro = Prefs.get().vetro || {};
+        if (vetro.enabled !== true) return 'Vetro integration is Off. Enable it in Settings → System → Vetro integration first.';
+        if (!window.SettingsVetro || !SettingsVetro.screenOffAvailable || !SettingsVetro.screenOffAvailable()) {
+            return 'Vetro or the Arn0+ Shard is not connected; Screen off On is unavailable until it connects.';
+        }
+        return SS_NOTES.screenOff;
+    }
+
     function renderScreensaver() {
         var p = Prefs.get().screensaver;
         var body = $('screensaver-body');
@@ -116,13 +125,15 @@
         screensaverBlocks().forEach(function (b) {
             var block = el('div', 'setting-block');
             block.appendChild(el('h2', '', b.title));
-            var chips = el('div', b.vetro ? 'chips wrap' : 'chips');
+            var chips = el('div', 'chips');
             b.options.forEach(function (o) {
-                chips.appendChild(chip(o[1], p[b.key] === o[0], { key: b.key, value: o[0] }));
+                var option = chip(o[1], p[b.key] === o[0], { key: b.key, value: o[0] });
+                if (b.key === 'screenOff' && o[0] === true &&
+                        (!window.SettingsVetro || !SettingsVetro.screenOffAvailable || !SettingsVetro.screenOffAvailable())) {
+                    option.classList.add('disabled');
+                }
+                chips.appendChild(option);
             });
-            if (b.vetro && window.SettingsVetro && SettingsVetro.appendInlineControls) {
-                SettingsVetro.appendInlineControls(chips);
-            }
             if (b.timing) {
                 var isPreset = b.options.some(function (o) { return p[b.key] === o[0]; });
                 var currentLabel = timeValueLabel(b.timing, p[b.key]);
@@ -141,10 +152,7 @@
                 ));
             }
             block.appendChild(chips);
-            if (b.vetro && window.SettingsVetro && SettingsVetro.inlineStatusNote) {
-                block.appendChild(SettingsVetro.inlineStatusNote());
-            }
-            if (SS_NOTES[b.key]) block.appendChild(note(SS_NOTES[b.key]));
+            if (SS_NOTES[b.key]) block.appendChild(note(b.key === 'screenOff' ? screenOffNote() : SS_NOTES[b.key]));
             body.appendChild(block);
         });
 
@@ -159,11 +167,6 @@
     }
 
     function activateScreensaver(item) {
-        if ((item.kind === 'port' || item.kind === 'screenoff') &&
-                window.SettingsVetro && SettingsVetro.activateInline) {
-            SettingsVetro.activateInline(item);
-            return;
-        }
         if (item.kind === 'preview') {
             Screensaver.open();
             return;
@@ -187,6 +190,13 @@
             });
             return;
         }
+        if (item.key === 'screenOff' && item.value === true && Prefs.get().vetro.enabled !== true) {
+            UI.menu('Enable Vetro integration?', [
+                { label: 'Open Vetro integration', run: function () { UI.show('vetro-settings'); } },
+                { label: 'Cancel', kind: 'action' }
+            ], { detail: 'Vetro must be enabled centrally before this feature can turn the screen off.' });
+            return;
+        }
         Prefs.get().screensaver[item.key] = item.value;
         Prefs.save();
         if (item.key === 'keepAwake' && window.KeepAwake) KeepAwake.sync();
@@ -195,5 +205,16 @@
         SettingsCore.withFocusRestore($('screensaver-body'), renderScreensaver);
     }
 
-    window.SettingsScreensaver = { render: renderScreensaver, activate: activateScreensaver };
+    function showScreensaver() {
+        renderScreensaver();
+        if (window.SettingsVetro && SettingsVetro.checkConnection) {
+            SettingsVetro.checkConnection(function () {
+                if (UI.isVisible('screensaver-settings')) {
+                    SettingsCore.withFocusRestore($('screensaver-body'), renderScreensaver);
+                }
+            }, true);
+        }
+    }
+
+    window.SettingsScreensaver = { render: renderScreensaver, show: showScreensaver, activate: activateScreensaver };
 })();

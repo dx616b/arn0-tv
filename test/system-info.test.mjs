@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
-const { parseMonitor, normalizePort, hostCandidates, endpointCandidates, DISCOVERY_TIMEOUT_MS } = require('../src/service/vetro-memory.js');
+const { parseMonitor, parseProcessMonitor, normalizePort, hostCandidates, endpointCandidates, DISCOVERY_TIMEOUT_MS } = require('../src/service/vetro-memory.js');
 const systemInfoSource = readFileSync(new URL('../src/js/system-info.js', import.meta.url), 'utf8');
 const homeSource = readFileSync(new URL('../src/js/home.js', import.meta.url), 'utf8');
 
@@ -28,6 +28,18 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, op
     };
     FakeXHR.prototype.send = function () {
         this.request.timeout = this.timeout;
+        if (/\/vetro-processes(?:\?|$)/.test(this.request.url)) {
+            this.status = options.vetroProcessStatus || 200;
+            this.responseText = JSON.stringify(options.vetroProcessPayload || { ok: true, value: {} });
+            this.onload();
+            return;
+        }
+        if (/\/vetro-status(?:\?|$)/.test(this.request.url)) {
+            this.status = options.vetroStatusHttp || 200;
+            this.responseText = JSON.stringify(options.vetroStatusPayload || { ok: true, state: 'unknown' });
+            this.onload();
+            return;
+        }
         if (/\/process-probe$/.test(this.request.url)) {
             this.status = options.processProbeStatus || 200;
             this.responseText = JSON.stringify(options.processProbePayload || { ok: true, value: {} });
@@ -78,7 +90,7 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, op
             }
         };
     }
-    const Prefs = { get: () => ({ appearance: { vetroPort } }) };
+    const Prefs = { get: () => ({ vetro: { enabled: options.vetroEnabled !== false, port: vetroPort } }) };
     const window = { tizen, Prefs, __TIZEN_MOCK__: options.preview === true };
     vm.runInNewContext(systemInfoSource, {
         window,
@@ -171,6 +183,32 @@ test('Vetro monitor parser rejects missing or impossible RAM counters', () => {
     assert.equal(parseMonitor('not json'), null);
     assert.equal(parseMonitor(JSON.stringify({ memory: { totalBytes: 0, availableBytes: 0 } })), null);
     assert.equal(parseMonitor(JSON.stringify({ memory: { totalBytes: 100, availableBytes: 101 } })), null);
+});
+
+test('Vetro process parser keeps only validated app ranking fields', () => {
+    const parsed = parseProcessMonitor(JSON.stringify({
+        scope: 'full',
+        memory: { totalBytes: 1000 },
+        processes: [
+            { name: 'video-player', appId: 'Samsung.Video', rssBytes: 300, cpuPercent: 45.5, command: 'hidden' },
+            { name: 'worker', appId: '../unsafe', rssBytes: 150, cpuPercent: 101 },
+            { name: 'bad', appId: 'bad app', rssBytes: -1, cpuPercent: 20000 },
+            { name: '', appId: 'empty', rssBytes: 10, cpuPercent: 1 }
+        ]
+    }));
+    assert.deepEqual(parsed, {
+        totalMemoryBytes: 1000,
+        processes: [
+            { name: 'video-player', appId: 'Samsung.Video', rssBytes: 300, cpuPercent: 45.5 },
+            { name: 'worker', appId: null, rssBytes: 150, cpuPercent: 101 },
+            { name: 'bad', appId: null, rssBytes: null, cpuPercent: null }
+        ]
+    });
+    assert.equal(parseProcessMonitor('not json'), null);
+    assert.deepEqual(parseProcessMonitor(JSON.stringify({ memory: { totalBytes: 100 }, processes: [] })), {
+        totalMemoryBytes: 100, processes: []
+    });
+    assert.equal(parseProcessMonitor(JSON.stringify({ memory: { totalBytes: 100 } })), null);
 });
 
 test('system snapshot uses Vetro RAM figures when the local bridge responds', async () => {
@@ -369,6 +407,64 @@ test('Lab process visibility probe reports readable process counters and top RSS
     assert.ok(logs.includes('  other processes -> 12 visible; checked 12; CPU counters 8; RAM status 5'));
     assert.ok(logs.includes('  top RSS process -> video-player: 40.0 MB, CPU 3.2%'));
     assert.ok(logs.includes('  app IDs not inspected; only process names and RSS are read'));
+});
+
+test('optional Vetro process rankings use the configured port without changing local system readings', async () => {
+    const processData = {
+        totalMemoryBytes: 4096,
+        processes: [{ name: 'video-player', appId: 'Samsung.Video', rssBytes: 1024, cpuPercent: 12.5 }]
+    };
+    const { SystemInfo, requests } = loadSystemInfo(null, 'NORMAL', 9100, {
+        vetroProcessPayload: { ok: true, value: processData }
+    });
+    const result = await SystemInfo.processVisibility('vetro');
+    assert.equal(result.source, 'vetro');
+    assert.deepEqual(JSON.parse(JSON.stringify(result.value.value)), processData);
+    assert.deepEqual(requests.map(request => request.url), [
+        'http://127.0.0.1:8123/vetro-processes?port=9100'
+    ]);
+});
+
+test('optional Vetro process failure falls back to the local process scan', async () => {
+    const localProcesses = { ok: true, value: { topByRss: [{ name: 'player', rssBytes: 100 }] } };
+    const { SystemInfo, requests } = loadSystemInfo(null, 'NORMAL', 0, {
+        vetroProcessPayload: { ok: false, reason: 'vetro-not-found' },
+        processProbePayload: localProcesses
+    });
+    const result = await SystemInfo.processVisibility('vetro');
+    assert.equal(result.source, 'local-fallback');
+    assert.equal(result.vetroError, 'vetro-not-found');
+    assert.deepEqual(JSON.parse(JSON.stringify(result.value.value)), localProcesses.value);
+    assert.deepEqual(requests.map(request => request.url), [
+        'http://127.0.0.1:8123/vetro-processes',
+        'http://127.0.0.1:8123/process-probe'
+    ]);
+});
+
+test('Vetro connection check uses the central port and never contacts Vetro while disabled', async () => {
+    const active = loadSystemInfo(null, 'NORMAL', 9100, {
+        vetroStatusPayload: { ok: true, state: 'unknown', version: '0.1.2' }
+    });
+    const status = await active.SystemInfo.vetroStatus();
+    assert.deepEqual(JSON.parse(JSON.stringify(status)), {
+        ok: true, value: { ok: true, state: 'unknown', version: '0.1.2' }
+    });
+    assert.deepEqual(active.requests.map(request => request.url), [
+        'http://127.0.0.1:8123/vetro-status?port=9100'
+    ]);
+
+    const disabled = loadSystemInfo(null, 'NORMAL', 0, { vetroEnabled: false });
+    assert.deepEqual(JSON.parse(JSON.stringify(await disabled.SystemInfo.vetroStatus())), { ok: false, reason: 'vetro-disabled' });
+    assert.deepEqual(disabled.requests, []);
+});
+
+test('disabled Vetro rankings silently use the local process scan without making Vetro requests', async () => {
+    const localProcesses = { ok: true, value: { topByRss: [{ name: 'player', rssBytes: 100 }] } };
+    const f = loadSystemInfo(null, 'NORMAL', 0, { vetroEnabled: false, processProbePayload: localProcesses });
+    const result = await f.SystemInfo.processVisibility('vetro');
+    assert.equal(result.source, 'local-fallback');
+    assert.equal(result.vetroError, 'vetro-disabled');
+    assert.deepEqual(f.requests.map(request => request.url), ['http://127.0.0.1:8123/process-probe']);
 });
 
 test('Lab companion stats probe reports a failed /cpu request', async () => {

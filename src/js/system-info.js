@@ -134,7 +134,7 @@
 
     function configuredVetroPort() {
         var prefs = window.Prefs && typeof window.Prefs.get === 'function' ? window.Prefs.get() : null;
-        var port = Number(prefs && prefs.appearance && prefs.appearance.vetroPort);
+        var port = Number(prefs && prefs.vetro && prefs.vetro.port);
         return isFinite(port) && Math.floor(port) === port && port >= 1024 && port <= 65535 ? port : 0;
     }
 
@@ -385,7 +385,7 @@
         return (e.name || 'Error') + ': ' + (e.message || String(e));
     }
 
-    function requestCompanionSystemStats(retries, endpoint, errorPrefix) {
+    function requestCompanionSystemStats(retries, endpoint, errorPrefix, timeoutMs) {
         endpoint = endpoint || '/system';
         errorPrefix = errorPrefix || 'system';
         return new Promise(function (resolve) {
@@ -396,14 +396,14 @@
                 settled = true;
                 if (retry && retries > 0) {
                     setTimeout(function () {
-                        requestCompanionSystemStats(retries - 1, endpoint, errorPrefix).then(resolve);
+                        requestCompanionSystemStats(retries - 1, endpoint, errorPrefix, timeoutMs).then(resolve);
                     }, 300);
                 } else resolve(result);
             }
             try {
                 xhr = new XMLHttpRequest();
                 xhr.open('GET', 'http://127.0.0.1:8123' + endpoint, true);
-                xhr.timeout = 5000;
+                xhr.timeout = timeoutMs || 5000;
                 xhr.onload = function () {
                     if (xhr.status !== 200) {
                         finish({ ok: false, error: errorPrefix + '-http-' + xhr.status }, false);
@@ -439,6 +439,56 @@
             if (result.ok || result.error !== 'companion-unreachable') return result;
             return startResourceBridge().then(function () {
                 return requestCompanionSystemStats(2, '/process-probe', 'process-probe');
+            });
+        });
+    }
+
+    function processVisibility(source) {
+        if (source !== 'vetro') {
+            return localProcessProbe().then(function (result) {
+                result.source = 'local';
+                return result;
+            });
+        }
+        var prefs = window.Prefs && typeof window.Prefs.get === 'function' ? window.Prefs.get() : null;
+        if (!prefs || !prefs.vetro || prefs.vetro.enabled !== true) {
+            return localProcessProbe().then(function (fallback) {
+                fallback.source = 'local-fallback';
+                fallback.vetroError = 'vetro-disabled';
+                return fallback;
+            });
+        }
+        var port = configuredVetroPort();
+        var endpoint = '/vetro-processes' + (port ? '?port=' + encodeURIComponent(port) : '');
+        return requestCompanionSystemStats(0, endpoint, 'vetro-processes', 15000).then(function (result) {
+            if (result.ok) {
+                result.source = 'vetro';
+                return result;
+            }
+            var vetroError = result.error || 'vetro-processes-unavailable';
+            return localProcessProbe().then(function (fallback) {
+                fallback.source = fallback.ok ? 'local-fallback' : 'unavailable';
+                fallback.vetroError = vetroError;
+                return fallback;
+            });
+        });
+    }
+
+    function vetroStatus() {
+        var prefs = window.Prefs && typeof window.Prefs.get === 'function' ? window.Prefs.get() : null;
+        if (!prefs || !prefs.vetro || prefs.vetro.enabled !== true) {
+            return Promise.resolve({ ok: false, reason: 'vetro-disabled' });
+        }
+        var port = configuredVetroPort();
+        var endpoint = '/vetro-status' + (port ? '?port=' + encodeURIComponent(port) : '');
+        function requestStatus() {
+            return requestCompanionSystemStats(0, endpoint, 'vetro-status', 18000);
+        }
+        return requestStatus().then(function (result) {
+            if (result.ok || result.error !== 'companion-unreachable') return result.ok
+                ? { ok: true, value: result.value } : { ok: false, reason: result.error };
+            return startResourceBridge().then(requestStatus).then(function (retry) {
+                return retry.ok ? { ok: true, value: retry.value } : { ok: false, reason: retry.error };
             });
         });
     }
@@ -509,7 +559,8 @@
         gbPair: gbPair,
         snapshot: snapshot,
         localSystemStats: localSystemStats,
-        processVisibility: localProcessProbe,
+        processVisibility: processVisibility,
+        vetroStatus: vetroStatus,
         startService: startResourceBridge,
         actions: function () {
             return [

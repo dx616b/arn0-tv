@@ -20,6 +20,8 @@
     var queuedForce = false;
     var revision = 0;
     var pageActive = false;
+    var processSourceRow = $('system-info-process-source');
+    var processSourceLabel = processSourceRow.querySelector('.setting-label');
     var refreshRow = $('system-info-refresh');
     var refreshLabel = refreshRow.querySelector('.setting-label');
     var updated = $('system-info-updated');
@@ -39,7 +41,14 @@
 
     function scrollDetails(direction) {
         var body = $('system-info-body');
-        body.scrollTop = nextDetailScrollTop(body.scrollTop, body.clientHeight, body.scrollHeight, direction);
+        var top = nextDetailScrollTop(body.scrollTop, body.clientHeight, body.scrollHeight, direction);
+        if (typeof body.scrollTo === 'function') {
+            try {
+                body.scrollTo({ top: top, behavior: 'smooth' });
+                return;
+            } catch (e) { /* Older TV WebViews use the direct fallback. */ }
+        }
+        body.scrollTop = top;
     }
 
     function metricCard(container, label) {
@@ -167,7 +176,7 @@
         var block = panel(title);
         var header = el('div', 'resource-process resource-process-header');
         header.appendChild(el('span', 'resource-process-rank', '#'));
-        header.appendChild(el('span', 'resource-process-name', 'Process'));
+        header.appendChild(el('span', 'resource-process-name', 'App / process'));
         header.appendChild(el('span', 'resource-process-ram', 'RAM'));
         header.appendChild(el('span', 'resource-process-cpu', 'CPU'));
         block.appendChild(header);
@@ -341,18 +350,61 @@
         return network.rx != null || network.tx != null;
     }
 
-    function processDisplayName(processName, apps) {
-        if (!Array.isArray(apps)) return processName;
+    function processDisplayName(entry, apps) {
+        var appId = String(entry && entry.appId || '');
+        var processName = String(entry && entry.name || 'Unknown process');
+        if (!Array.isArray(apps)) return appId || processName;
         var matches = apps.filter(function (app) {
             var id = String(app && app.id || '');
             if (!id) return false;
-            return (id.length > 15 ? id.slice(0, 15) : id) === processName;
+            return (appId && id === appId) || (!appId && (id.length > 15 ? id.slice(0, 15) : id) === processName);
         });
-        return matches.length === 1 ? (matches[0].name || matches[0].id) : processName;
+        return matches.length === 1 ? (matches[0].name || matches[0].id) : (appId || processName);
+    }
+
+    function rankVetroProcesses(payload) {
+        var groups = {};
+        var processes = payload && Array.isArray(payload.processes) ? payload.processes : [];
+        processes.forEach(function (entry) {
+            if (!entry || typeof entry.name !== 'string') return;
+            var appId = typeof entry.appId === 'string' ? entry.appId : '';
+            var key = appId ? 'app:' + appId : 'process:' + entry.name;
+            var group = groups[key] || (groups[key] = {
+                name: entry.name, appId: appId || null, rssBytes: 0, cpuPercent: 0,
+                hasRss: false, hasCpu: false
+            });
+            if (typeof entry.rssBytes === 'number' && isFinite(entry.rssBytes) && entry.rssBytes >= 0) {
+                group.rssBytes += entry.rssBytes;
+                group.hasRss = true;
+            }
+            if (typeof entry.cpuPercent === 'number' && isFinite(entry.cpuPercent) && entry.cpuPercent >= 0) {
+                group.cpuPercent += entry.cpuPercent;
+                group.hasCpu = true;
+            }
+        });
+        var all = Object.keys(groups).map(function (key) {
+            var group = groups[key];
+            return {
+                name: group.name,
+                appId: group.appId,
+                rssBytes: group.hasRss ? group.rssBytes : null,
+                cpuPercent: group.hasCpu ? group.cpuPercent : null
+            };
+        });
+        return {
+            totalMemoryBytes: payload && payload.totalMemoryBytes,
+            topByRss: all.filter(function (entry) { return entry.rssBytes != null; })
+                .sort(function (a, b) { return b.rssBytes - a.rssBytes; }).slice(0, 5),
+            topByCpu: all.filter(function (entry) { return entry.cpuPercent != null; })
+                .sort(function (a, b) { return b.cpuPercent - a.cpuPercent; }).slice(0, 5),
+            cpuIntervalAvailable: all.some(function (entry) { return entry.cpuPercent != null; })
+        };
     }
 
     function renderProcesses(result) {
-        var payload = result && result.ok && result.value && result.value.ok ? result.value.value : null;
+        var rawPayload = result && result.ok && result.value && result.value.ok ? result.value.value : null;
+        var source = result && result.source || 'local';
+        var payload = source === 'vetro' ? rankVetroProcesses(rawPayload) : rawPayload;
         var installedApps = window.Home && typeof Home.apps === 'function' ? Home.apps() : [];
         var ramEntries = payload && Array.isArray(payload.topByRss) ? payload.topByRss : [];
         var cpuEntries = payload && Array.isArray(payload.topByCpu) ? payload.topByCpu : [];
@@ -363,7 +415,7 @@
                 item.row.classList.toggle('hidden', !entry);
                 if (!entry) return;
                 setText(item.rank, String(index + 1));
-                setText(item.name, processDisplayName(entry.name, installedApps));
+                setText(item.name, processDisplayName(entry, installedApps));
                 var percentUsed = typeof entry.rssBytes === 'number' && payload.totalMemoryBytes > 0
                     ? ' (' + (entry.rssBytes * 100 / payload.totalMemoryBytes).toFixed(1) + '%)' : '';
                 setText(item.ram, entry.rssBytes == null ? 'N/A' : SystemInfo.bytes(entry.rssBytes) + percentUsed);
@@ -376,15 +428,55 @@
             setText(processCpuPanel.empty, payload && !payload.cpuIntervalAvailable
                 ? 'CPU ranking appears after the next sample.' : 'No readable process CPU counters.');
         }
-        if (payload) {
-            var detail = 'Readable RAM stats: ' + payload.otherMemoryReadable + ' of ' +
+        var detail;
+        if (source === 'vetro') {
+            detail = 'Source: Vetro · apps grouped by ID when available.';
+        } else if (source === 'local-fallback') {
+            detail = 'Vetro unavailable (' + String(result.vetroError || 'unavailable') + '); using Arn0+ local process data.';
+        } else if (payload) {
+            detail = 'Readable RAM stats: ' + payload.otherMemoryReadable + ' of ' +
                 payload.checkedOtherProcesses + ' checked' + (payload.scanLimited ? ' (scan capped)' : '') +
                 ' · process names only; app IDs not mapped';
-            setText(processRamPanel.help, detail);
-            setText(processCpuPanel.help, detail);
         } else {
-            setText(processRamPanel.help, 'Process RAM stats are unavailable from this service.');
-            setText(processCpuPanel.help, 'Process CPU stats are unavailable from this service.');
+            detail = source === 'unavailable' && result.vetroError
+                ? 'Vetro unavailable (' + result.vetroError + '); local process data is unavailable.'
+                : 'Process readings are unavailable from the selected source.';
+        }
+        setText(processRamPanel.help, detail);
+        setText(processCpuPanel.help, detail);
+    }
+
+    function processSource() {
+        var vetro = Prefs.get().vetro || {};
+        return vetro.processRanking === true ? 'vetro' : 'local';
+    }
+
+    function updateProcessSourceLabel() {
+        var vetro = Prefs.get().vetro || {};
+        var label = vetro.processRanking !== true ? 'Off' : (vetro.enabled === true ? 'On' : 'Paused · Vetro off');
+        setText(processSourceLabel, 'Vetro rankings · ' + label);
+    }
+
+    function toggleVetroRankings() {
+        var vetro = Prefs.get().vetro;
+        var enable = vetro.processRanking !== true;
+        if (enable && vetro.enabled !== true) {
+            UI.menu('Enable Vetro integration?', [
+                { label: 'Open Vetro integration', run: function () { UI.show('vetro-settings'); } },
+                { label: 'Cancel', kind: 'action' }
+            ], { detail: 'Enable Vetro centrally before using it for app rankings.' });
+            return;
+        }
+        vetro.processRanking = enable;
+        if (!Prefs.save()) {
+            UI.toast('Could not save Vetro ranking setting');
+            return;
+        }
+        updateProcessSourceLabel();
+        UI.toast(enable ? 'Vetro app rankings enabled' : 'Vetro app rankings disabled');
+        if (live) {
+            processLastAt = 0;
+            refreshProcesses(true);
         }
     }
 
@@ -395,13 +487,19 @@
         processLastAt = now;
         processProbePending = true;
         var requestRevision = revision;
-        SystemInfo.processVisibility().then(function (result) {
-            if (requestRevision === revision && live && pageActive && UI.isVisible('system-info')) renderProcesses(result);
+        var requestedSource = processSource();
+        SystemInfo.processVisibility(requestedSource).then(function (result) {
+            if (requestRevision === revision && requestedSource === processSource() && live && pageActive && UI.isVisible('system-info')) {
+                renderProcesses(result);
+            }
         }).catch(function () {
-            if (requestRevision === revision && live && pageActive && UI.isVisible('system-info')) {
+            if (requestRevision === revision && requestedSource === processSource() && live && pageActive && UI.isVisible('system-info')) {
                 renderProcesses({ ok: false });
             }
-        }).then(function () { processProbePending = false; });
+        }).then(function () {
+            processProbePending = false;
+            if (requestedSource !== processSource() && live && pageActive && UI.isVisible('system-info')) refreshProcesses(true);
+        });
     }
 
     function refresh(force) {
@@ -476,22 +574,27 @@
         }, POLL_MS);
     }
 
+    processSourceRow._item = { kind: 'process-source' };
     refreshRow._item = { kind: 'resource-refresh' };
     UI.register('system-info', {
         el: $('system-info'),
         wrap: false,
-        rows: function () { return [[refreshRow]]; },
+        rows: function () { return [[processSourceRow, refreshRow]]; },
         onFocus: function () { UI.refreshHints(); },
         onShow: function () {
             stopLive();
             previousSample = null;
             pageActive = true;
+            updateProcessSourceLabel();
             $('system-info-body').scrollTop = 0;
             setText(updated, 'Live updates off');
-            setText(note, 'Press Start live to sample detailed resources.');
+            setText(note, 'Toggle Vetro rankings if desired, then press Start live to sample.');
         },
         onBack: function () { stopLive(); pageActive = false; return false; },
-        activate: function () { startLive(); },
+        activate: function (item) {
+            if (item.kind === 'process-source') toggleVetroRankings();
+            else startLive();
+        },
         onKey: function (key) {
             if (key === KEY.UP || key === KEY.DOWN) {
                 scrollDetails(key === KEY.UP ? -1 : 1);
@@ -504,7 +607,10 @@
             return false;
         },
         hints: function () {
-            return [['OK', 'Start / Stop'], ['◀', 'Back']];
+            var focused = document.querySelector('#system-info .focused');
+            return focused === processSourceRow
+                ? [['OK', 'Toggle Vetro'], ['◀', 'Back']]
+                : [['OK', 'Start / Stop'], ['◀', 'Back']];
         }
     });
     document.addEventListener('visibilitychange', function () {

@@ -12,13 +12,16 @@ const pureSource = source.slice(noteStart, noteEnd) + '\n' +
 const ramStart = source.indexOf('    function ramUsage(memory) {');
 const ramEnd = source.indexOf('\n    var metrics', ramStart);
 const scrollStart = source.indexOf('    function nextDetailScrollTop(');
-const scrollEnd = source.indexOf('\n    function scrollDetails(', scrollStart);
+const scrollEnd = source.indexOf('\n    function metricCard(', scrollStart);
 const processNameStart = source.indexOf('    function processDisplayName(');
 const processNameEnd = source.indexOf('\n    function renderProcesses(', processNameStart);
-const context = { DETAIL_SCROLL_STEP: 120 };
+const scrollBody = { scrollTop: 0, clientHeight: 600, scrollHeight: 1200, scrollTo(options) { this.scrollRequest = options; } };
+const context = { DETAIL_SCROLL_STEP: 120, $: () => scrollBody };
 vm.runInNewContext(source.slice(ramStart, ramEnd) + '\nthis.ramUsage = ramUsage;', context);
-vm.runInNewContext(source.slice(scrollStart, scrollEnd) + '\nthis.nextDetailScrollTop = nextDetailScrollTop;', context);
-vm.runInNewContext(source.slice(processNameStart, processNameEnd) + '\nthis.processDisplayName = processDisplayName;', context);
+vm.runInNewContext(source.slice(scrollStart, scrollEnd) +
+    '\nthis.nextDetailScrollTop = nextDetailScrollTop; this.scrollDetails = scrollDetails;', context);
+vm.runInNewContext(source.slice(processNameStart, processNameEnd) +
+    '\nthis.processDisplayName = processDisplayName; this.rankVetroProcesses = rankVetroProcesses;', context);
 vm.runInNewContext(pureSource, context);
 
 test('resource details identifies the Arn0+ companion and never requires Vetro', () => {
@@ -48,10 +51,12 @@ test('resource details reports used RAM bytes and percentage, rejecting invalid 
     assert.doesNotMatch(source, /Available RAM/);
 });
 
-test('Resource Details remote scrolling advances and clamps to the content bounds', () => {
+test('Resource Details remote scrolling advances smoothly and clamps to the content bounds', () => {
     assert.equal(context.nextDetailScrollTop(0, 600, 1200, -1), 0);
     assert.equal(context.nextDetailScrollTop(0, 600, 1200, 1), 120);
     assert.equal(context.nextDetailScrollTop(590, 600, 1200, 1), 600);
+    context.scrollDetails(1);
+    assert.deepEqual(JSON.parse(JSON.stringify(scrollBody.scrollRequest)), { top: 120, behavior: 'smooth' });
     const css = readFileSync(new URL('../src/css/style.css', import.meta.url), 'utf8');
     assert.match(css, /#system-info-refresh \{[^}]*position: sticky/);
     assert.doesNotMatch(css.match(/#system-info-body \.resource-toolbar \{([^}]+)\}/)[1], /background:|position: sticky/);
@@ -64,13 +69,36 @@ test('process names map to unique installed app names when the truncated ID matc
         { id: 'kBn5NKgoTy.svc', name: 'Arn0+ Companion' },
         { id: 'com.samsung.rscmgr', name: 'Resource Manager' }
     ];
-    assert.equal(context.processDisplayName('kBn5NKgoTy.Laun', apps), 'Arn0+ Secondary');
-    assert.equal(context.processDisplayName('kBn5NKgoTy.svc', apps), 'Arn0+ Companion');
-    assert.equal(context.processDisplayName('rscmgr-service', apps), 'rscmgr-service');
-    assert.equal(context.processDisplayName('kBn5NKgoTy.Laun', [
+    assert.equal(context.processDisplayName({ name: 'kBn5NKgoTy.Laun' }, apps), 'Arn0+ Secondary');
+    assert.equal(context.processDisplayName({ name: 'kBn5NKgoTy.svc' }, apps), 'Arn0+ Companion');
+    assert.equal(context.processDisplayName({ name: 'video-player', appId: 'com.samsung.rscmgr' }, apps), 'Resource Manager');
+    assert.equal(context.processDisplayName({ name: 'rscmgr-service' }, apps), 'rscmgr-service');
+    assert.equal(context.processDisplayName({ name: 'kBn5NKgoTy.Laun' }, [
         { id: 'kBn5NKgoTy.Launcher', name: 'First' },
         { id: 'kBn5NKgoTy.LauncherPreview', name: 'Second' }
     ]), 'kBn5NKgoTy.Laun', 'ambiguous prefixes stay as raw process names');
+});
+
+test('Vetro process rankings aggregate process memory and CPU by app ID', () => {
+    const result = JSON.parse(JSON.stringify(context.rankVetroProcesses({
+        totalMemoryBytes: 1000,
+        processes: [
+            { name: 'video-main', appId: 'Samsung.Video', rssBytes: 200, cpuPercent: 12 },
+            { name: 'video-worker', appId: 'Samsung.Video', rssBytes: 100, cpuPercent: 8 },
+            { name: 'system-daemon', appId: null, rssBytes: 500, cpuPercent: null }
+        ]
+    })));
+    assert.deepEqual(result, {
+        totalMemoryBytes: 1000,
+        topByRss: [
+            { name: 'system-daemon', appId: null, rssBytes: 500, cpuPercent: null },
+            { name: 'video-main', appId: 'Samsung.Video', rssBytes: 300, cpuPercent: 20 }
+        ],
+        topByCpu: [
+            { name: 'video-main', appId: 'Samsung.Video', rssBytes: 300, cpuPercent: 20 }
+        ],
+        cpuIntervalAvailable: true
+    });
 });
 
 test('per-core CPU percentages are derived from two companion counter samples', () => {
