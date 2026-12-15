@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Home
+- **Mix** can be added as a Quick pick and shows a thumbnail from one of its enabled sources, without switching providers. Choosing it turns on Bing, NASA APOD and Wallhaven if fewer than two sources are on.
+- **Navidrome random tracks** can be added as a Quick pick from **Add Quick pick → Navidrome**, next to playlists.
+
+### Backgrounds
+- Wallhaven rotates across all selected topics and keeps each picture tied to its topic. Adding a topic keeps the pictures you have; removing or replacing topics drops pictures that are no longer selected, and stale in-flight requests are discarded.
+- Wallhaven leaves out anime and people pictures unless a topic explicitly asks for them.
+- Solid icon backgrounds are fully opaque.
+
+### System
+- **Settings → System → Vetro integration** is the one place for Vetro: a master switch (off by default for new installs; existing Screen off and Vetro ranking users stay on), the port, and an end-to-end screen-off test.
+- Screen off **On** is available only while Vetro and the Arn0+ Shard are connected.
+- Resource details has a direct Vetro rankings On/Off toggle. App rankings group processes by app ID and fall back to local data if Vetro does not answer within 8 seconds.
+
+### Documentation
+- Making Arn0+ the TV Home button is supported only through Vetro; the setup guide and README say so. Added an active-development note.
+
 ## 0.9.17
 
 ### Screensaver

@@ -56,10 +56,11 @@ Setup and recovery notes: [docs/setup-tv.md](docs/setup-tv.md).
 
 - **Home** — clock, apps, and a lower shelf for HDMI consoles or customizable Quick picks; normal remote
 - **Live backgrounds** — Bing, NASA APOD, Wikimedia, Wallhaven (SFW), Unsplash, Immich shared album, or **Mix**
-  (Mix Mode Off = one source; On = multi-select roster)
+  (Mix Mode Off = one source; On = multi-select roster). Wallhaven can use several topics at once and leaves out
+  anime and people pictures unless a topic asks for them.
 - **Photo shelf** — pin Live stills, temporary “Use now”, hide bundled wallpapers
 - **Weather** — current + week (Open-Meteo); auto-detect or search a city
-- **Music** — **Radio Browser**, **SomaFM**, custom streams, or Navidrome / Subsonic (random / playlist)
+- **Music** — **Radio Browser**, **SomaFM**, custom streams, or Navidrome / Subsonic (random tracks or a playlist)
 - **System resources** — Optional Home CPU/RAM/storage readings; Resource details ranks top processes by CPU and RAM using Arn0+ locally, with optional Vetro-backed app attribution and local fallback.
 - **Screen saver** — pan / portrait zoom, captions, weather, music, and a drifting clock; browse radio stations from its Music menu. The opt-in **Keep TV screen saver away** OLED workaround was confirmed on one Samsung S90H ([details](docs/oled-screensaver.md)). Optional **Screen off** uses Vetro and the Arn0+ Shard to turn off the panel after the saver goes black.
 
@@ -131,7 +132,7 @@ stations fall back to their station name when song information is unavailable. S
 
 ### Quick picks and consoles
 
-Set **Lower shelf** to **Quick picks** in Settings, then choose **Quick picks → Add shortcut**. Pin apps, consoles, music, wallpaper, or system shortcuts. The shelf holds up to 23 entries. Hold **OK** to move one, press **▼** to remove it, or **▲** for console options.
+Set **Lower shelf** to **Quick picks** in Settings, then choose **Quick picks → Add shortcut**. Pin apps, consoles, music (radio, SomaFM, Navidrome random tracks or a playlist), wallpaper, Live sources including **Mix**, or system shortcuts. Choosing a **Mix** shortcut turns on Bing, NASA APOD and Wallhaven if fewer than two sources are on. The shelf holds up to 23 entries. Hold **OK** to move one, press **▼** to remove it, or **▲** for console options.
 
 The shortcut picker stays open when a category is empty or fails to load, and after adding a shortcut, so you can continue choosing. **◀** returns to the parent menu; **Back** closes the picker. Empty USB lists show a message without dropping you back to Home.
 
