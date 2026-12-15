@@ -46,6 +46,14 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, op
             this.onload();
             return;
         }
+        if (options.wrtService && /\/cpu$/.test(this.request.url)) {
+            if (options.cpuReady) {
+                this.status = 200;
+                this.responseText = JSON.stringify({ ok: true, source: 'all-cores', load: 0.25, coreCount: 4 });
+                this.onload();
+            } else this.onerror();
+            return;
+        }
         if (warmups-- > 0) {
             this.status = 200;
             this.responseText = JSON.stringify({ ok: false, reason: 'warming-up' });
@@ -92,6 +100,15 @@ function loadSystemInfo(vetroPayload, memoryStatus = 'NORMAL', vetroPort = 0, op
     }
     const Prefs = { get: () => ({ vetro: { enabled: options.vetroEnabled !== false, port: vetroPort } }) };
     const window = { tizen, Prefs, __TIZEN_MOCK__: options.preview === true };
+    if (options.wrtService) {
+        window.arn0Service = function (id) {
+            this.start = () => {
+                events.push('wrt-start:' + id);
+                if (options.wrtStartError) throw new Error('service API failed');
+                return new Promise(() => {});
+            };
+        };
+    }
     vm.runInNewContext(systemInfoSource, {
         window,
         tizen,
@@ -297,6 +314,33 @@ test('resource samples explicitly start the matching release or test service fir
         assert.equal(snapshot.vetroResources.memory.totalBytes, 1000);
         assert.equal(snapshot.vetroError, null);
     }
+});
+
+test('Tizen web-service API starts the companion and waits for /cpu readiness', async () => {
+    const { SystemInfo, requests, launches, events } = loadSystemInfo({
+        ok: true, resources: { memory: { totalBytes: 1000, availableBytes: 500 } }
+    }, 'NORMAL', 9005, {
+        appId: 'Arn0Lnchr0.Launcher', wrtService: true, cpuReady: true
+    });
+    const snapshot = await SystemInfo.snapshot({ includeVetro: true });
+    assert.deepEqual(launches, []);
+    assert.deepEqual(events, ['wrt-start:Arn0Lnchr0.svc', 'request', 'request']);
+    assert.deepEqual(requests.map(request => request.url), [
+        'http://127.0.0.1:8123/cpu', 'http://127.0.0.1:8123/resources?port=9005'
+    ]);
+    assert.equal(snapshot.vetroResources.memory.totalBytes, 1000);
+});
+
+test('a synchronous wrt:service failure falls back to the legacy launcher', async () => {
+    const { SystemInfo, launches, events } = loadSystemInfo({
+        ok: true, resources: { memory: { totalBytes: 1000, availableBytes: 500 } }
+    }, 'NORMAL', 0, {
+        appId: 'Arn0Lnchr0.Launcher', wrtService: true, wrtStartError: true, cpuReady: true
+    });
+    const snapshot = await SystemInfo.snapshot({ includeVetro: true });
+    assert.deepEqual(launches, ['Arn0Lnchr0.svc']);
+    assert.deepEqual(events, ['wrt-start:Arn0Lnchr0.svc', 'launch', 'request', 'request']);
+    assert.equal(snapshot.vetroResources.memory.totalBytes, 1000);
 });
 
 test('bridge connection retries preserve the custom port while the service starts', async () => {
