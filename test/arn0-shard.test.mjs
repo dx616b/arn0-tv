@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 const require = createRequire(import.meta.url);
@@ -124,30 +128,59 @@ test('the command refuses to run when the agent starts it too late, so a delayed
     });
 });
 
-test('GET apps lists running app ids from the fixed app_launcher -r command', async () => {
-    const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: 'Running:\n  org.example.App  1234\n  3201907018807 (Netflix)\n' }));
+test('GET apps lists running app ids from app_launcher -S, as Vetro itself reads them', async () => {
+    const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: 'Running apps:\n\torg.example.App (1234)\n    3201907018807  (4321)\n\torg.example.App (9999)\n' }));
     const result = await call(shard, 'GET', 'apps');
     assert.equal(result.code, 200);
     assert.deepEqual(result.body.apps, ['org.example.App', '3201907018807']);
-    assert.match(result.body.raw, /org\.example\.App/);
-    assert.deepEqual(ran.map(r => r[0]), ['app_launcher -r']);
+    assert.deepEqual(ran.map(r => r[0]), ['app_launcher -S']);
     assert.equal((await call(shard, 'POST', 'apps')).handled, false);
 });
 
-test('app start, stop and restart run fixed app_launcher verbs on a validated id', async () => {
-    const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: '' }));
+test('app start, stop and restart run fixed app_launcher scripts on a validated id', async () => {
+    const { shard, ran } = shardWith(() => Promise.resolve({ exit_code: 0, stdout: 'CLOSED\n' }));
     const started = await call(shard, 'POST', 'app/start', '/api/app/start?id=Abc.Player');
     assert.equal(started.code, 200);
     assert.equal(started.body.ok, true);
     await call(shard, 'POST', 'app/stop', '/api/app/stop?id=Abc.Player');
     await call(shard, 'POST', 'app/restart', '/api/app/restart?id=Abc.Player');
-    assert.deepEqual(ran.map(r => r[0]), [
-        'app_launcher -s Abc.Player',
-        'app_launcher -t Abc.Player',
-        'app_launcher -t Abc.Player; sleep 1; app_launcher -s Abc.Player'
-    ]);
+    assert.equal(ran[0][0], 'app_launcher -s Abc.Player');
+    assert.match(ran[1][0], /app_launcher -t Abc\.Player >\/dev\/null 2>&1;[\s\S]*app_launcher -k Abc\.Player/);
+    assert.ok(!ran[1][0].includes('app_launcher -s'), 'stop never starts the app');
+    assert.ok(ran[2][0].startsWith(ran[1][0] + '; sleep 1; app_launcher -s Abc.Player'));
     const status = (await call(shard, 'GET', 'status')).body;
     assert.equal(status.last.action, 'restart');
+});
+
+test('the stop script ends an app with -t, then -k only if its process is still there', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fake-launcher-'));
+    const log = join(dir, 'log');
+    const victim = spawn('sleep', ['30']);
+    try {
+        writeFileSync(join(dir, 'app_launcher'), [
+            '#!/bin/sh',
+            'echo "$@" >> ' + log,
+            'case "$1" in',
+            '  -S) printf "Running apps:\\n\\tabc.Player (' + victim.pid + ')\\n";;',
+            '  -k) kill ' + victim.pid + ';;',
+            'esac'
+        ].join('\n'));
+        chmodSync(join(dir, 'app_launcher'), 0o755);
+        let script;
+        const { shard } = shardWith(cmd => { script = cmd; return Promise.resolve({ exit_code: 0, stdout: '' }); });
+        await call(shard, 'POST', 'app/stop', '/api/app/stop?id=abc.Player');
+        // async, so this process can reap the killed child (a zombie still has a /proc entry)
+        const sh = (cmd) => promisify(execFile)('sh', ['-c', cmd], { env: { ...process.env, PATH: dir + ':' + process.env.PATH } }).then(r => r.stdout.trim());
+        const out = await sh(script);
+        assert.equal(out, 'CLOSED');
+        const calls = readFileSync(log, 'utf8').trim().split('\n');
+        assert.ok(calls.indexOf('-t abc.Player') >= 0 && calls.indexOf('-k abc.Player') > calls.indexOf('-t abc.Player'), calls.join('|'));
+        // an app that is not running is reported closed without a kill
+        writeFileSync(log, '');
+        const idle = await sh(script.replace(/abc\.Player/g, 'other.App'));
+        assert.equal(idle, 'CLOSED');
+        assert.ok(!readFileSync(log, 'utf8').includes('-k'), 'nothing to kill');
+    } finally { victim.kill(); rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('app control refuses injected ids, protected apps and unknown verbs without running anything', async () => {

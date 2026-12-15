@@ -32,10 +32,10 @@ key. `GET .../api/status` reports the current state (`unknown`, `off` or `awake`
 | Command | Why |
 | --- | --- |
 | `busctl ... ChangeState s lcdoff` | Picture Off (above). |
-| `app_launcher -r` | `GET /api/apps`: list the running apps for Manage apps. |
+| `app_launcher -S` | `GET /api/apps`: list the running apps (`appId (pid)` lines) for Manage apps. |
 | `app_launcher -s <id>` | `POST /api/app/start?id=<id>`: start an app. |
-| `app_launcher -t <id>` | `POST /api/app/stop?id=<id>`: stop an app. |
-| `app_launcher -t <id>; sleep 1; app_launcher -s <id>` | `POST /api/app/restart?id=<id>`: restart an app. |
+| `app_launcher -t <id>`, then `app_launcher -k <id>` only if the app's process is still there after 2 s | `POST /api/app/stop?id=<id>`: stop an app, the same way Vetro's Task manager closes one. |
+| the stop commands, then `sleep 1; app_launcher -s <id>` | `POST /api/app/restart?id=<id>`: restart an app. |
 
 `<id>` must match `[A-Za-z0-9._-]{3,64}` or the request is refused with `invalid-app`. Apps whose id
 contains `vetro` or `arn0`, and the TV's own `org.tizen.*` and `com.samsung.*` apps, are refused with

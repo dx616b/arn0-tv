@@ -21,12 +21,35 @@ var VERSION = '0.2.0';
 // request is ever placed in a command. Vetro, Arn0+ and the TV's own system apps are refused.
 var ID_RE = /^[A-Za-z0-9._-]{3,64}$/;
 var PROTECTED_RE = /vetro|arn0|^org\.tizen\.|^com\.samsung\./i;
+// The same app_launcher verbs Vetro's own Task manager uses: -S lists running apps as "appId (pid)",
+// -t asks an app to end, -k kills it if its process is still there, -s starts it.
+var RUNNING = 'app_launcher -S';
+function pidOf(id) {
+  return "app_launcher -S 2>/dev/null | sed -n 's/^[[:space:]]*" + id.replace(/\./g, '\\.') + "[[:space:]]*(\\([0-9]*\\)).*/\\1/p' | head -n 1";
+}
+function waitGone() { return 'i=0; while [ -d /proc/$P ] && [ $i -lt 8 ]; do sleep 0.25; i=$((i+1)); done'; }
+function stopScript(id) {
+  return 'P=$(' + pidOf(id) + '); app_launcher -t ' + id + ' >/dev/null 2>&1; ' +
+    'if [ -n "$P" ]; then ' + waitGone() + '; ' +
+    'if [ -d /proc/$P ]; then app_launcher -k ' + id + ' >/dev/null 2>&1; ' + waitGone() + '; fi; fi; ' +
+    'if [ -n "$P" ] && [ -d /proc/$P ]; then echo LEFT; else echo CLOSED; fi';
+}
 var APP_ACTIONS = {
   start: function (id) { return 'app_launcher -s ' + id; },
-  stop: function (id) { return 'app_launcher -t ' + id; },
-  restart: function (id) { return 'app_launcher -t ' + id + '; sleep 1; app_launcher -s ' + id; }
+  stop: stopScript,
+  restart: function (id) { return stopScript(id) + '; sleep 1; app_launcher -s ' + id; }
 };
-var RUNNING = 'app_launcher -r';
+
+// "appId (pid)" lines of app_launcher -S, after a header line.
+function runningIds(stdout) {
+  var seen = {};
+  var out = [];
+  String(stdout || '').split('\n').forEach(function (line) {
+    var m = /^\s*(\S+)\s*\((\d+)\)/.exec(line);
+    if (m && ID_RE.test(m[1]) && !seen[m[1]]) { seen[m[1]] = true; out.push(m[1]); }
+  });
+  return out;
+}
 
 function appIdOf(req) {
   var m = /[?&]id=([^&#]*)/.exec(String((req && req.url) || ''));
@@ -35,14 +58,6 @@ function appIdOf(req) {
   return ID_RE.test(id) ? id : null;
 }
 
-function runningIds(stdout) {
-  var seen = {};
-  var out = [];
-  (String(stdout || '').match(/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+|\b\d{8,}\b/g) || []).forEach(function (id) {
-    if (ID_RE.test(id) && !seen[id]) { seen[id] = true; out.push(id); }
-  });
-  return out;
-}
 
 function json(res, body, code) {
   res.writeHead(code || 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -87,7 +102,7 @@ module.exports = function (ctx) {
         if (!id) { json(res, { ok: false, reason: 'invalid-app' }, 400); return true; }
         if (PROTECTED_RE.test(id)) { json(res, { ok: false, reason: 'protected-app' }, 403); return true; }
         var act = appMatch[1];
-        ctx.execute(APP_ACTIONS[act](id), 12000).then(function (r) {
+        ctx.execute(APP_ACTIONS[act](id), 20000).then(function (r) {
           var ok = !!r && !r.exit_code && !r.timed_out;
           last = { at: Date.now(), action: act, ok: ok };
           json(res, { ok: ok, reason: ok ? undefined : 'refused', output: String((r && r.stdout) || '').slice(0, 300) }, ok ? 200 : 502);

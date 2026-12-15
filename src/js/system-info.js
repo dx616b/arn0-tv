@@ -491,7 +491,7 @@
 
     // action: 'start' | 'stop' | 'restart'. Resolves { ok } or { ok: false, reason }.
     function vetroAppAction(action, id) {
-        return requestCompanionSystemStats(0, vetroAppPath('/vetro-app', { action: action, id: id }), 'vetro-app', 18000, 'POST')
+        return requestCompanionSystemStats(0, vetroAppPath('/vetro-app', { action: action, id: id }), 'vetro-app', 30000, 'POST')
             .then(function (result) {
                 if (window.DevLog) DevLog.log('Manage apps: ' + action + ' ' + id + ' -> ' + (result.ok ? 'ok ' + String(result.value.output || '').replace(/\s+/g, ' ').slice(0, 200) : result.error));
                 return result.ok ? { ok: true } : { ok: false, reason: result.error };

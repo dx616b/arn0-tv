@@ -14,6 +14,7 @@ var APPS_PATH = '/plugins/' + SHARD_ID + '/api/apps';
 var APP_ID_RE = /^[A-Za-z0-9._-]{3,64}$/;
 var APP_ACTIONS = { start: 1, stop: 1, restart: 1 };
 var REQUEST_TIMEOUT_MS = 10000;
+var APP_ACTION_TIMEOUT_MS = 24000;   // stop waits up to 4 s for the app to leave, restart adds 1 s
 var PROBE_TIMEOUT_MS = 800;
 var DISCOVERY_TIMEOUT_MS = 6000;
 
@@ -31,13 +32,13 @@ function reasonOf(statusCode, text) {
     return 'vetro-http-' + statusCode;
 }
 
-function call(endpoint, method, path, callback) {
+function call(endpoint, method, path, callback, timeoutMs) {
     var done = false;
     var req = null;
     var timer = setTimeout(function () {
         if (req) req.abort();
         finish('vetro-no-answer', null);
-    }, REQUEST_TIMEOUT_MS);
+    }, timeoutMs || REQUEST_TIMEOUT_MS);
     function finish(reason, text) {
         if (done) return;
         done = true;
@@ -208,7 +209,7 @@ function appAction(customPort, action, id, callback) {
             var done;
             try { done = JSON.parse(text || ''); } catch (e) { done = null; }
             callback(null, String(done && done.output || '').slice(0, 300));
-        });
+        }, APP_ACTION_TIMEOUT_MS);
     });
 }
 
