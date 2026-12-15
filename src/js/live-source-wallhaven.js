@@ -25,16 +25,21 @@
             : WALLHAVEN + path;
     }
 
-    // Anime is excluded unless the topic explicitly asks for it (e.g. a custom "anime" topic).
-    function wallhavenAnimeWanted(topicKey) {
-        var topic = wallhavenTopicMeta(topicKey == null ? wallhavenTopicKeys()[0] : topicKey);
-        return /anime/i.test(topic.query || '');
+    // Anime and People are excluded unless the topic explicitly asks for them (e.g. "anime", "people").
+    var WALLHAVEN_OPT_IN = { anime: /anime/i, people: /people|person/i };
+
+    function wallhavenTopicQuery(topicKey) {
+        return wallhavenTopicMeta(topicKey == null ? wallhavenTopicKeys()[0] : topicKey).query || '';
     }
 
-    function wallhavenCategoryFlags(topicKey) { return wallhavenAnimeWanted(topicKey) ? '111' : '101'; }
+    function wallhavenCategoryFlags(topicKey) {
+        var q = wallhavenTopicQuery(topicKey);
+        return '1' + (WALLHAVEN_OPT_IN.anime.test(q) ? '1' : '0') + (WALLHAVEN_OPT_IN.people.test(q) ? '1' : '0');
+    }
 
     function wallhavenCategoryAllowed(category, topicKey) {
-        return String(category || '').toLowerCase() !== 'anime' || wallhavenAnimeWanted(topicKey);
+        var test = WALLHAVEN_OPT_IN[String(category || '').toLowerCase()];
+        return !test || test.test(wallhavenTopicQuery(topicKey));
     }
 
     function wallhavenTopicKeys() {

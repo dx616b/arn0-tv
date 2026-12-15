@@ -52,14 +52,19 @@ test('Wallhaven: pictures above 1080p are left out', function () {
     assert.equal(WALL.parseWallhavenImage({ id: 'uhd', path: 'https://w.wallhaven.cc/full/u/uhd.jpg', dimension_x: 3840, dimension_y: 2160 }), null);
 });
 
-test('Wallhaven: anime is excluded unless the topic explicitly asks for it', function () {
+test('Wallhaven: anime and people are excluded unless the topic explicitly asks for them', function () {
     const anime = { id: 'a1', path: 'https://w.wallhaven.cc/full/a/a1.jpg', category: 'anime', dimension_x: 1920, dimension_y: 1080 };
     assert.equal(WALL.parseWallhavenImage(anime, 'nature'), null);
     assert.equal(WALL.parseWallhavenImage(anime, 'any'), null);
     assert.notEqual(WALL.parseWallhavenImage(anime, 'custom:anime girl'), null);
-    assert.ok(WALL.wallhavenSearchPath(1, '', 'nature').includes('categories=101'));
-    assert.ok(WALL.wallhavenSearchPath(1, '', 'custom:anime').includes('categories=111'));
+    assert.ok(WALL.wallhavenSearchPath(1, '', 'nature').includes('categories=100'));
+    assert.ok(WALL.wallhavenSearchPath(1, '', 'custom:anime').includes('categories=110'));
     assert.equal(WALL.wallhavenCategoryAllowed('general', 'nature'), true);
+    const people = { id: 'p1', path: 'https://w.wallhaven.cc/full/p/p1.jpg', category: 'people', dimension_x: 1920, dimension_y: 1080 };
+    assert.equal(WALL.parseWallhavenImage(people, 'nature'), null);
+    assert.notEqual(WALL.parseWallhavenImage(people, 'custom:people'), null);
+    assert.ok(WALL.wallhavenSearchPath(1, '', 'nature').includes('categories=100'));
+    assert.ok(WALL.wallhavenSearchPath(1, '', 'custom:people').includes('categories=101'));
 });
 
 test('Wallhaven: selected topics rotate as separate searches and custom topics persist', function () {
