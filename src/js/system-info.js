@@ -149,19 +149,64 @@
     }
 
     // on-boot does not guarantee that the service is running immediately after installing/updating
-    // the widget. Start our own packaged service before explicitly requested resource samples.
+    // the widget. Tizen 9/10 require wrt:service to start packaged web services reliably.
     function startResourceBridge() {
         var application = window.tizen && tizen.application;
-        if (window.__TIZEN_MOCK__ || !application || typeof application.launch !== 'function'
-            || typeof application.getCurrentApplication !== 'function') return Promise.resolve(null);
+        if (window.__TIZEN_MOCK__ || !application || typeof application.getCurrentApplication !== 'function') {
+            return Promise.resolve(null);
+        }
         return new Promise(function (resolve) {
             var settled = false;
-            var timer = setTimeout(function () { finish('service-start-timeout'); }, 3000);
+            var fallbackStarted = false;
+            var timer = null;
             function finish(reason) {
                 if (settled) return;
                 settled = true;
-                clearTimeout(timer);
+                if (timer !== null) clearTimeout(timer);
                 resolve(reason || null);
+            }
+            function waitUntilReady(remaining, onTimeout) {
+                if (settled) return;
+                var xhr;
+                try {
+                    xhr = new XMLHttpRequest();
+                    xhr.open('GET', 'http://127.0.0.1:8123/cpu', true);
+                    xhr.timeout = 1500;
+                    xhr.onload = function () {
+                        if (xhr.status === 200) finish(null);
+                        else retry();
+                    };
+                    xhr.onerror = retry;
+                    xhr.ontimeout = retry;
+                    xhr.send();
+                } catch (e) { retry(); }
+                function retry() {
+                    if (settled) return;
+                    if (remaining <= 1) onTimeout();
+                    else timer = setTimeout(function () { waitUntilReady(remaining - 1, onTimeout); }, 1000);
+                }
+            }
+            function startLegacyService(afterLaunch) {
+                if (fallbackStarted || settled) return;
+                fallbackStarted = true;
+                if (typeof application.launch !== 'function') {
+                    finish('service-start-unavailable');
+                    return;
+                }
+                var launchTimer = setTimeout(function () { finish('service-start-timeout'); }, 3000);
+                try {
+                    application.launch(afterLaunch.serviceId, function () {
+                        clearTimeout(launchTimer);
+                        if (afterLaunch.pollAfterLaunch) waitUntilReady(5, function () { finish('service-start-timeout'); });
+                        else finish(null);
+                    }, function (error) {
+                        clearTimeout(launchTimer);
+                        finish('service-start-' + String(error && error.name || 'failed').toLowerCase());
+                    });
+                } catch (e) {
+                    clearTimeout(launchTimer);
+                    finish('service-start-' + String(e && e.name || 'failed').toLowerCase());
+                }
             }
             try {
                 var info = application.getCurrentApplication().appInfo;
@@ -170,8 +215,26 @@
                     finish('service-identity-unavailable');
                     return;
                 }
-                application.launch(packageId + '.svc', function () { finish(null); }, function (error) {
-                    finish('service-start-' + String(error && error.name || 'failed').toLowerCase());
+                var serviceId = packageId + '.svc';
+                var Service = window.arn0Service;
+                if (typeof Service !== 'function') {
+                    startLegacyService({ serviceId: serviceId, pollAfterLaunch: false });
+                    return;
+                }
+                try {
+                    var startResult = new Service(serviceId).start();
+                    // Tizen 10 may leave this promise pending even after the service starts.
+                    if (startResult && typeof startResult.catch === 'function') {
+                        startResult.catch(function () {
+                            startLegacyService({ serviceId: serviceId, pollAfterLaunch: true });
+                        });
+                    }
+                } catch (e) {
+                    startLegacyService({ serviceId: serviceId, pollAfterLaunch: true });
+                    return;
+                }
+                waitUntilReady(10, function () {
+                    startLegacyService({ serviceId: serviceId, pollAfterLaunch: true });
                 });
             } catch (e) {
                 finish('service-start-' + String(e && e.name || 'failed').toLowerCase());
