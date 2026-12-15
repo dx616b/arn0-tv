@@ -25,6 +25,11 @@
     <!-- Lets the TV start the app in the background at power-on so opening it is faster -->
     <tizen:metadata key="http://samsung.com/tv/metadata/prelaunch.support" value="true"/>
 
+    <!-- Tizen 10's wrt-service-launcher refuses to start a packaged web service without
+         this Samsung metadata key ("does not have valid service metadata"), so the
+         companion would not start at boot or come back after the TV stops it. -->
+    <tizen:metadata key="http://samsung.com/tv/metadata/allow.bgservice" value="true"/>
+
     <!-- Keep the WebView process when another app is foreground. As Home, disabling this
          forces a cold activate on many Home presses; platform app_launcher then times out
          near ~5s when resume hangs. JS must still gate network/decode on document.hidden. -->

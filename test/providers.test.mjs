@@ -52,9 +52,14 @@ test('Wallhaven: pictures above 1080p are left out', function () {
     assert.equal(WALL.parseWallhavenImage({ id: 'uhd', path: 'https://w.wallhaven.cc/full/u/uhd.jpg', dimension_x: 3840, dimension_y: 2160 }), null);
 });
 
-test('Wallhaven: all site categories stay available under topic filtering', function () {
-    ctx.window.LiveState.wallhavenCategory = 'general';
-    assert.notEqual(WALL.parseWallhavenImage({ id: 'a1', path: 'https://w.wallhaven.cc/full/a/a1.jpg', category: 'anime', dimension_x: 1920, dimension_y: 1080 }), null);
+test('Wallhaven: anime is excluded unless the topic explicitly asks for it', function () {
+    const anime = { id: 'a1', path: 'https://w.wallhaven.cc/full/a/a1.jpg', category: 'anime', dimension_x: 1920, dimension_y: 1080 };
+    assert.equal(WALL.parseWallhavenImage(anime, 'nature'), null);
+    assert.equal(WALL.parseWallhavenImage(anime, 'any'), null);
+    assert.notEqual(WALL.parseWallhavenImage(anime, 'custom:anime girl'), null);
+    assert.ok(WALL.wallhavenSearchPath(1, '', 'nature').includes('categories=101'));
+    assert.ok(WALL.wallhavenSearchPath(1, '', 'custom:anime').includes('categories=111'));
+    assert.equal(WALL.wallhavenCategoryAllowed('general', 'nature'), true);
 });
 
 test('Wallhaven: selected topics rotate as separate searches and custom topics persist', function () {
