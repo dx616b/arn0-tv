@@ -251,7 +251,7 @@
                 if (saved.quickRows === 2) prefs.quickRows = 2;
                 if (Array.isArray(saved.quickPicks)) {
                     prefs.quickPicks = saved.quickPicks.filter(function (item) {
-                        return item && ['app', 'radio', 'radio-list', 'soma', 'playlist', 'background', 'live-provider', 'console', 'screensaver', 'samsung-home', 'tvsettings'].indexOf(item.type) >= 0;
+                        return item && ['app', 'radio', 'radio-list', 'soma', 'playlist', 'navidrome-random', 'background', 'live-provider', 'console', 'screensaver', 'samsung-home', 'tvsettings'].indexOf(item.type) >= 0;
                     }).slice(0, 23);
                 }
                 if (typeof saved.quickAllAppsPosition === 'number' && saved.quickAllAppsPosition >= 0) {

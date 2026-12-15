@@ -75,6 +75,7 @@
     var mixSourceLabels = LiveRoster.mixSourceLabels;
     var switchableProviders = LiveRoster.switchableProviders;
     var mixModeOn = LiveRoster.mixModeOn;
+    var sourceConfigured = LiveRoster.sourceConfigured;
     var needsSetup = LiveRoster.needsSetup;
     var deriveLiveProvider = LiveRoster.deriveLiveProvider;
     var migrateLiveMultiSelect = LiveRoster.migrateLiveMultiSelect;
@@ -296,11 +297,24 @@
         pickList: pickList,
         providerPreview: providerPreview,
         warmProviderPreview: function (key) {
-            if (!key || key === 'mix' || !LiveRoster.sourceConfigured(key)) {
-                return Promise.resolve(null);
-            }
+            if (!key) return Promise.resolve(null);
             var existing = providerPreview(key);
             if (existing) return Promise.resolve(existing);
+            if (key === 'mix') {
+                var sources = orderedMixKeys().filter(sourceConfigured);
+                function warmMixSource(index) {
+                    if (index >= sources.length) return Promise.resolve(providerPreview('mix'));
+                    return LiveFill.fillSourceQueue(sources[index], 1).then(function () {
+                        notify();
+                        return providerPreview('mix') || warmMixSource(index + 1);
+                    }, function (e) {
+                        DevLog.log('Quick pick: Mix preview from ' + sources[index] + ' failed — ' + (e && e.message || e));
+                        return warmMixSource(index + 1);
+                    });
+                }
+                return warmMixSource(0);
+            }
+            if (!LiveRoster.sourceConfigured(key)) return Promise.resolve(null);
             return LiveFill.fillSourceQueue(key, 2).then(function () {
                 notify();
                 return providerPreview(key);

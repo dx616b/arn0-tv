@@ -298,6 +298,10 @@
     function fillSourceQueue(name, limit) {
         if (name === 'photos') return Promise.resolve();
         var q = sourceQueue(name);
+        var wallhavenGeneration = name === 'wallhaven' ? (LiveState.wallhavenGeneration || 0) : null;
+        function staleWallhavenFill() {
+            return name === 'wallhaven' && wallhavenGeneration !== (LiveState.wallhavenGeneration || 0);
+        }
         var cap = typeof limit === 'number' && limit > 0 ? limit : effectiveAhead();
         if (name === 'bing') cap = Math.min(cap, BING_WINDOW);
         // Home checks Live wallpaper periodically; don't start a fill or cache write when this
@@ -315,7 +319,8 @@
         }
 
         var fetched = false;
-        q.filling = Promise.resolve().then(function () {
+        var fillingPromise;
+        fillingPromise = Promise.resolve().then(function () {
             var guard = 0;
             var dirty = false;
 
@@ -324,12 +329,15 @@
             }
 
             function step() {
+                // A Wallhaven topic/category reset invalidates this source fill without touching other sources.
+                if (staleWallhavenFill()) return;
                 // Another app owns the screen: stop topping up. Home show / ensureLive will
                 // kick backgroundFill again when we return.
                 if (document.hidden) return;
                 if (reached()) return;
                 if (guard++ > 80) return;
                 return pullFresh(name).then(function (res) {
+                    if (staleWallhavenFill() || (name === 'wallhaven' && res && res.stale)) return;
                     // A successful pull may advance a provider cursor even when every entry is a
                     // duplicate, so persist after pulls, but not after a full-queue no-op.
                     fetched = true;
@@ -407,19 +415,22 @@
             }
 
             return step().then(function () {
-                if (dirty) notify();
+                if (dirty && !staleWallhavenFill()) notify();
             });
         }).then(function () {
+            if (q.filling !== fillingPromise) return;
             q.filling = null;
-            if (fetched) saveCache(provider());
+            if (fetched && !staleWallhavenFill()) saveCache(provider());
         }, function (err) {
+            if (q.filling !== fillingPromise || staleWallhavenFill()) return;
             q.filling = null;
             // Keep whatever is already queued when the provider fails.
             if (q.buf.length || pickCountFor(name)) return;
             throw err;
         });
 
-        return q.filling;
+        q.filling = fillingPromise;
+        return fillingPromise;
     }
 
     // Resolve as soon as the picker has `want` catalog entries (do not wait for Live ahead).

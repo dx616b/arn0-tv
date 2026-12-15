@@ -91,11 +91,16 @@
         }
     }
 
+    function topicIntersection(previous, next) {
+        return (previous || []).filter(function (key) { return (next || []).indexOf(key) >= 0; });
+    }
+
     function setWallhavenCategory(key) {
         var meta = wallhavenCategoryMeta(key);
+        if (LiveState.wallhavenCategory === meta.key) return;
         LiveState.wallhavenCategory = meta.key;
         saveWallhavenStore();
-        resetWallhavenState();
+        resetWallhavenState([], LiveState.wallhavenTopics);
     }
 
     function setWallhavenTopics(values) {
@@ -106,22 +111,26 @@
             if (topic.custom && LiveState.wallhavenCustomTopics.indexOf(topic.query) < 0) return;
             if (topics.indexOf(topic.key) < 0) topics.push(topic.key);
         });
-        if (topics.join('|') === LiveState.wallhavenTopics.join('|')) return;
+        var previous = LiveState.wallhavenTopics.slice();
+        if (topics.join('|') === previous.join('|')) return;
         LiveState.wallhavenTopics = topics;
         saveWallhavenStore();
-        resetWallhavenState();
+        // Keep pictures/search progress only for topics that remain selected. Adding a topic is
+        // additive; removing/replacing one drops its tagged entries immediately.
+        resetWallhavenState(topicIntersection(previous, topics), topics);
     }
 
     function addWallhavenCustomTopic(query) {
         query = String(query || '').trim().slice(0, 80);
         if (!query) return '';
-        if (LiveState.wallhavenCustomTopics.indexOf(query) < 0) {
-            LiveState.wallhavenCustomTopics.push(query);
-        }
+        var previous = LiveState.wallhavenTopics.slice();
+        if (LiveState.wallhavenCustomTopics.indexOf(query) < 0) LiveState.wallhavenCustomTopics.push(query);
         var key = 'custom:' + query;
         if (LiveState.wallhavenTopics.indexOf(key) < 0) LiveState.wallhavenTopics.push(key);
-        saveWallhavenStore();
-        resetWallhavenState();
+        if (previous.join('|') !== LiveState.wallhavenTopics.join('|')) {
+            saveWallhavenStore();
+            resetWallhavenState(topicIntersection(previous, LiveState.wallhavenTopics), LiveState.wallhavenTopics);
+        }
         return key;
     }
 
@@ -129,43 +138,70 @@
         query = String(query || '').trim();
         var key = 'custom:' + query;
         var before = LiveState.wallhavenCustomTopics.length;
+        var previous = LiveState.wallhavenTopics.slice();
         LiveState.wallhavenCustomTopics = LiveState.wallhavenCustomTopics.filter(function (q) { return q !== query; });
         LiveState.wallhavenTopics = LiveState.wallhavenTopics.filter(function (topic) { return topic !== key; });
         if (before !== LiveState.wallhavenCustomTopics.length) {
             saveWallhavenStore();
-            resetWallhavenState();
+            if (previous.join('|') !== LiveState.wallhavenTopics.join('|')) {
+                resetWallhavenState(topicIntersection(previous, LiveState.wallhavenTopics), LiveState.wallhavenTopics);
+            }
         }
     }
 
     function clearWallhavenSettings() {
         try { localStorage.removeItem(WALLHAVEN_STORE); } catch (e) { /* ignore */ }
+        var previous = LiveState.wallhavenTopics.slice();
         applyWallhavenStore();
-        resetWallhavenState();
+        saveWallhavenStore();
+        resetWallhavenState(topicIntersection(previous, LiveState.wallhavenTopics), LiveState.wallhavenTopics);
     }
 
-    function resetWallhavenState() {
-        // A search still running is for an old category/topic selection: discard it.
+    function resetWallhavenState(keepTopics, activeTopics) {
+        keepTopics = Array.isArray(keepTopics) ? keepTopics.slice() : [];
+        activeTopics = Array.isArray(activeTopics) ? activeTopics.slice() : LiveState.wallhavenTopics.slice();
+        var keepMap = {};
+        keepTopics.forEach(function (topic) { keepMap[topic] = true; });
+        function keepEntry(entry) {
+            return entry && entry.source === 'wallhaven' && !!keepMap[entry.whTopic];
+        }
+        // Search responses and fills from the previous topic set may still be in flight.
+        LiveState.wallhavenGeneration = (LiveState.wallhavenGeneration || 0) + 1;
         LiveState.wallhavenInflight = null;
         Object.keys(LiveState.pickCatalog || {}).forEach(function (key) {
-            if (LiveState.pickCatalog[key] && LiveState.pickCatalog[key].source === 'wallhaven') {
-                delete LiveState.pickCatalog[key];
-            }
+            var entry = LiveState.pickCatalog[key];
+            if (entry && entry.source === 'wallhaven' && !keepEntry(entry)) delete LiveState.pickCatalog[key];
         });
         if (LiveState.pickTarget) delete LiveState.pickTarget.wallhaven;
         Object.keys(LiveState.thumbWarm || {}).forEach(function (key) {
-            if (key.indexOf('wallhaven:') === 0) delete LiveState.thumbWarm[key];
+            if (key.indexOf('wallhaven:') === 0 && !LiveState.pickCatalog[key]) delete LiveState.thumbWarm[key];
         });
-        LiveState.items = (LiveState.items || []).filter(function (w) { return w.source !== 'wallhaven'; });
-        if (!LiveState.stream) return;
-        LiveState.stream.plan = LiveState.stream.plan.filter(function (w) { return w.source !== 'wallhaven'; });
-        LiveState.stream.wallhavenPage = 1;
-        LiveState.stream.wallhavenSeed = '';
-        LiveState.stream.wallhavenWrapped = false;
-        LiveState.stream.wallhavenTopicCursor = 0;
-        LiveState.stream.wallhavenTopicSearches = {};
-        if (LiveState.stream.queues && LiveState.stream.queues.wallhaven) {
-            LiveState.stream.queues.wallhaven.buf = [];
-            LiveState.stream.queues.wallhaven.filling = null;
+        LiveState.items = (LiveState.items || []).filter(function (entry) {
+            return entry.source !== 'wallhaven' || keepEntry(entry);
+        });
+        if (LiveState.stream) {
+            LiveState.stream.plan = (LiveState.stream.plan || []).filter(function (entry) {
+                return entry.source !== 'wallhaven' || keepEntry(entry);
+            });
+            LiveState.stream.wallhavenPage = 1;
+            LiveState.stream.wallhavenSeed = '';
+            LiveState.stream.wallhavenWrapped = false;
+            var oldSearches = LiveState.stream.wallhavenTopicSearches || {};
+            var keptSearches = {};
+            keepTopics.forEach(function (topic) {
+                if (oldSearches[topic]) keptSearches[topic] = oldSearches[topic];
+            });
+            LiveState.stream.wallhavenTopicSearches = keptSearches;
+            var nextTopic = activeTopics.filter(function (topic) { return !keepMap[topic]; })[0];
+            LiveState.stream.wallhavenTopicCursor = nextTopic ? activeTopics.indexOf(nextTopic) : 0;
+            var queue = LiveState.stream.queues && LiveState.stream.queues.wallhaven;
+            if (queue) {
+                queue.buf = (queue.buf || []).filter(keepEntry);
+                queue.filling = null;
+            }
+        }
+        if (window.LiveSources && LiveSources.cache && LiveSources.cache.saveCache) {
+            LiveSources.cache.saveCache(undefined, true);
         }
     }
 

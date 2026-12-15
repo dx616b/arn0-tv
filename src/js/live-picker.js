@@ -16,6 +16,7 @@
     function pickBatch() { return LiveHooks.pickBatch.apply(null, arguments); }
     function provider() { return LiveHooks.provider.apply(null, arguments); }
     function sourceQueue() { return LivePool.sourceQueue.apply(null, arguments); }
+    function orderedMixKeys() { return LivePool.orderedMixKeys.apply(null, arguments); }
     function waitForPickCount() { return LiveHooks.waitForPickCount.apply(null, arguments); }
 
     function pickCountFor(name) {
@@ -164,9 +165,24 @@
         var entries = Object.keys(LiveState.pickCatalog || {}).map(function (key) {
             return LiveState.pickCatalog[key];
         });
-        function usable(entry) { return entry && (entry.thumb || entry.file); }
+        function usable(entry) {
+            return entry && !LiveHistory.isExcluded(entry) && (entry.thumb || entry.file);
+        }
         if (name === 'mix') {
-            return LiveState.items.find(usable) || entries.find(usable) || null;
+            var mixKeys = orderedMixKeys();
+            function usableMix(entry) { return usable(entry) && mixKeys.indexOf(entry.source) >= 0; }
+            var mixed = LiveState.items.find(usableMix) || entries.find(usableMix);
+            if (mixed) return mixed;
+            for (var i = 0; i < mixKeys.length; i++) {
+                if (mixKeys[i] === 'photos') {
+                    var savedPreview = providerPreview('photos');
+                    if (savedPreview) return savedPreview;
+                }
+                var mixQueue = sourceQueue(mixKeys[i]);
+                var queued = mixQueue && mixQueue.buf.find(usable);
+                if (queued) return queued;
+            }
+            return null;
         }
         var found = entries.find(function (entry) { return entry && entry.source === name && usable(entry); });
         if (found) return found;

@@ -42,6 +42,7 @@
         // every provider: such a photo is never queued, planned or shown again.
         failedFiles: {},
         wallhavenInflight: null,
+        wallhavenGeneration: 0,
         wallhavenDetailDownUntil: 0,
     };
 })();

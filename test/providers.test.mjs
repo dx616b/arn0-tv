@@ -78,6 +78,100 @@ test('Wallhaven: selected topics rotate as separate searches and custom topics p
     }
 });
 
+test('Wallhaven topic changes keep only selected tagged pictures; adding a topic is additive', function () {
+    const c = createLauncherSandbox();
+    const stores = c.window.LiveStores;
+    function entry(id, topic) {
+        return { key: 'wallhaven:' + id, source: 'wallhaven', whTopic: topic, file: id + '.jpg', thumb: id + '-thumb.jpg' };
+    }
+    stores.setWallhavenTopics(['nature']);
+    const nature = entry('nature-1', 'nature');
+    const space = entry('space-1', 'space');
+    const car = entry('car-1', 'cars');
+    c.window.LiveState.items = [nature, space];
+    c.window.LiveState.pickCatalog = { [nature.key]: nature, [space.key]: space, [car.key]: car };
+    c.window.LiveState.stream.plan = [nature, space];
+    c.window.LivePool.sourceQueue('wallhaven').buf = [nature, space];
+
+    stores.setWallhavenTopics(['nature', 'space']);
+    assert.deepEqual(c.window.LiveState.items.map(item => item.whTopic), ['nature']);
+    assert.deepEqual(Object.keys(c.window.LiveState.pickCatalog), [nature.key]);
+    assert.deepEqual(c.window.LiveState.stream.plan.map(item => item.whTopic), ['nature']);
+    assert.deepEqual(c.window.LivePool.sourceQueue('wallhaven').buf.map(item => item.whTopic), ['nature']);
+
+    c.window.LiveState.items.push(space);
+    c.window.LiveState.pickCatalog[space.key] = space;
+    c.window.LiveState.stream.plan.push(space);
+    c.window.LivePool.sourceQueue('wallhaven').buf.push(space);
+    stores.setWallhavenTopics(['space']);
+    assert.deepEqual(c.window.LiveState.items.map(item => item.whTopic), ['space']);
+    assert.deepEqual(Object.keys(c.window.LiveState.pickCatalog), [space.key]);
+    assert.deepEqual(c.window.LiveState.stream.plan.map(item => item.whTopic), ['space']);
+    assert.deepEqual(c.window.LivePool.sourceQueue('wallhaven').buf.map(item => item.whTopic), ['space']);
+
+    stores.setWallhavenTopics(['cars']);
+    assert.equal(c.window.LiveState.items.some(item => item.source === 'wallhaven'), false);
+    assert.equal(Object.keys(c.window.LiveState.pickCatalog).some(key => key.indexOf('wallhaven:') === 0), false);
+});
+
+test('Wallhaven queue filling rotates across selected topics and keeps each result tagged', async function () {
+    const c = createLauncherSandbox();
+    const calls = [];
+    c.window.LiveCore.xhrGet = function (url) {
+        calls.push(url);
+        const topic = new URL(url).searchParams.get('q');
+        return Promise.resolve({
+            data: [0, 1].map(function (i) {
+                return {
+                    id: topic + i, path: 'https://w.wallhaven.cc/full/' + topic + i + '.jpg',
+                    category: 'general', dimension_x: 1920, dimension_y: 1080, file_size: 100000
+                };
+            }),
+            meta: { seed: 'seed-' + topic }
+        });
+    };
+    vm.runInContext(fs.readFileSync(path.join(root, 'src/js/live-source-wallhaven.js'), 'utf8'), c, { filename: 'live-source-wallhaven.js' });
+    vm.runInContext(fs.readFileSync(path.join(root, 'src/js/live-fill.js'), 'utf8'), c, { filename: 'live-fill.js' });
+    c.window.LiveStores.addWallhavenCustomTopic('night sky');
+    c.window.LiveStores.addWallhavenCustomTopic('sports cars');
+    await c.window.LiveFill.fillSourceQueue('wallhaven', 4);
+    const topics = Array.from(c.window.LivePool.sourceQueue('wallhaven').buf, entry => entry.whTopic).sort();
+    assert.deepEqual(topics, ['custom:night sky', 'custom:night sky', 'custom:sports cars', 'custom:sports cars']);
+    assert.deepEqual(calls.map(url => new URL(url).searchParams.get('q')).sort(), ['night sky', 'sports cars']);
+});
+
+test('Wallhaven topic reset prevents an old in-flight fill from clobbering the new topic', async function () {
+    const c = createLauncherSandbox();
+    const pending = [];
+    c.window.LiveCore.xhrGet = function (url) {
+        return new Promise(resolve => pending.push({ topic: new URL(url).searchParams.get('q'), resolve }));
+    };
+    vm.runInContext(fs.readFileSync(path.join(root, 'src/js/live-source-wallhaven.js'), 'utf8'), c, { filename: 'live-source-wallhaven.js' });
+    vm.runInContext(fs.readFileSync(path.join(root, 'src/js/live-fill.js'), 'utf8'), c, { filename: 'live-fill.js' });
+    c.window.LiveStores.setWallhavenTopics(['nature']);
+    const oldFill = c.window.LiveFill.fillSourceQueue('wallhaven', 2);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(pending[0].topic, 'nature');
+
+    c.window.LiveStores.setWallhavenTopics(['space']);
+    const newFill = c.window.LiveFill.fillSourceQueue('wallhaven', 1);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(pending[1].topic, 'space');
+
+    function result(topic) {
+        return { data: [{ id: topic, path: 'https://w.wallhaven.cc/full/' + topic + '.jpg', category: 'general',
+            dimension_x: 1920, dimension_y: 1080, file_size: 100000 }], meta: { seed: topic } };
+    }
+    pending[0].resolve(result('nature'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(c.window.LivePool.sourceQueue('wallhaven').filling, newFill,
+        'the stale fill must not clear the new fill handle');
+    pending[1].resolve(result('space'));
+    await newFill;
+    await oldFill;
+    assert.deepEqual(Array.from(c.window.LivePool.sourceQueue('wallhaven').buf, entry => entry.whTopic), ['space']);
+});
+
 test('Screensaver and Home try the full picture, then its fallbacks, and never the preview', function () {
     const urls = plain(PHOTO.photoUrls({
         file: 'full.jpg', fileFallback: 'fallback.jpg', fileFallbacks: ['second.jpg', 'full.jpg'], thumb: 'preview.jpg'

@@ -108,12 +108,12 @@
     // CSS rule regardless of specificity.
     function iconBgBoost() {
         var v = Prefs.get().appearance.iconBg;
-        return v === 'solid' ? 0.4 : (v === 'subtle' ? 0.2 : 0);
+        return v === 'solid' ? 0.54 : (v === 'subtle' ? 0.2 : 0);
     }
 
     function glassBg(bg, alpha) {
         alpha = alpha == null ? 0.46 : alpha;
-        alpha = Math.min(0.95, alpha + iconBgBoost());
+        alpha = Math.min(1, alpha + iconBgBoost());
         if (!bg) return 'rgba(255,255,255,0.12)';
         return String(bg)
             .replace(/#([0-9a-fA-F]{3,6})\b/g, function (_, h) { return hexToRgba(h, alpha); })
@@ -484,6 +484,7 @@
         }
         if (item.type === 'live-provider') return liveProviderShortName(item.provider);
         if (item.type === 'console') return item.label || ('HDMI ' + item.hdmi);
+        if (item.type === 'navidrome-random') return 'Random';
         if (item.type === 'screensaver') return 'Screen Saver';
         if (item.type === 'samsung-home') return 'Samsung';
         if (item.type === 'tvsettings') return 'TV Settings';
@@ -500,6 +501,7 @@
         if (item.type === 'radio-list') return 'Your list · all streams';
         if (item.type === 'soma') return 'SomaFM · ' + (item.label || 'Station');
         if (item.type === 'playlist') return 'Playlist · ' + (item.label || 'Playlist');
+        if (item.type === 'navidrome-random') return 'Navidrome · Random tracks';
         if (item.type === 'live-provider') return 'Live photos · ' + liveProviderShortName(item.provider);
         if (item.type === 'console') return 'Console · ' + (item.label || 'HDMI ' + item.hdmi);
         if (item.type === 'background') {
@@ -517,7 +519,7 @@
         if (item.type === 'radio') return isCustomRadio(item) ? 'URL' : 'RADIO RECORD';
         if (item.type === 'radio-list') return 'LIST';
         if (item.type === 'soma') return 'SOMAFM';
-        if (item.type === 'playlist') return 'MUSIC';
+        if (item.type === 'playlist' || item.type === 'navidrome-random') return 'MUSIC';
         if (item.type === 'live-provider') return 'LIVE';
         if (item.type === 'console') return 'HDMI ' + item.hdmi;
         if (item.type === 'background') {
@@ -539,7 +541,7 @@
         if (item.type === 'radio') return isCustomRadio(item) ? '#2d6f73' : '#3d4f87';
         if (item.type === 'radio-list') return '#1f6e52';
         if (item.type === 'soma') return '#7a3d8f';
-        if (item.type === 'playlist') return '#80532d';
+        if (item.type === 'playlist' || item.type === 'navidrome-random') return '#80532d';
         if (item.type === 'live-provider') return '#28667c';
         if (item.type === 'background') {
             return { photo: '#326956', live: '#2c6077', off: '#454951' }[item.mode] || '#454951';
@@ -608,6 +610,7 @@
                 'radio-list': somaIcon,
                 soma: somaIcon,
                 playlist: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h9v1.8H3zm0 4h9v1.8H3zm0 4h7v1.8H3zm13-7.5 5-1v8.2a1.6 1.6 0 1 1-1.4-1.6V7l-2 .4v5.3a1.6 1.6 0 1 1-1.4-1.6V5.5z"/></svg>',
+                'navidrome-random': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h9v1.8H3zm0 4h9v1.8H3zm0 4h7v1.8H3zm13-7.5 5-1v8.2a1.6 1.6 0 1 1-1.4-1.6V7l-2 .4v5.3a1.6 1.6 0 1 1-1.4-1.6V5.5z"/></svg>',
                 background: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5H3v14h18zM5 7h14v10H5zm2 8 3.2-4 2.4 3 1.8-2 2.6 3z"/><circle cx="9" cy="10" r="1.2"/></svg>',
                 'live-provider': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5H3v14h18zM5 7h14v10H5zm2 8 3.2-4 2.4 3 1.8-2 2.6 3z"/><circle cx="9" cy="10" r="1.2"/><path d="M17.5 3.5a3 3 0 0 0-2.9 2.4A2.2 2.2 0 0 0 15.2 10h4.5a1.8 1.8 0 0 0 .1-3.6 2.5 2.5 0 0 0-2.3-2.9z"/></svg>',
                 screensaver: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 3.1a9 9 0 1 0 7.7 13.6A7.4 7.4 0 0 1 13.2 3.1z"/></svg>',
@@ -2049,7 +2052,7 @@
             { label: 'App', value: 'Browse', run: openQuickApps },
             { label: 'Console', value: 'Browse', run: openQuickConsoles },
             { label: 'Radio station', value: 'Browse', run: openQuickRadio },
-            { label: 'Navidrome playlist', value: 'Browse', run: openQuickPlaylists },
+            { label: 'Navidrome', value: 'Random tracks or playlist', run: openQuickNavidrome },
             { label: 'Background mode', value: 'Browse', run: openQuickBackground },
             { label: 'Screen Saver', value: 'Jump straight to it', run: function () {
                 addQuickPick({ type: 'screensaver', label: 'Screen Saver' });
@@ -2181,8 +2184,23 @@
         RadioPicker.open({ add: true, onBack: quickPickerRoot, onSelect: addQuickPick });
     }
 
-    function openQuickPlaylists() {
-        var root = quickPickerRoot;
+    function openQuickNavidrome() {
+        if (!window.Subsonic || !Subsonic.configured()) {
+            UI.toast('Configure Navidrome in Music settings first');
+            return;
+        }
+        quickActionMenu('Add Navidrome Quick pick', [
+            {
+                label: 'Random tracks',
+                value: 'Add',
+                run: function () { addQuickPick({ type: 'navidrome-random', id: 'random', label: 'Random tracks' }); }
+            },
+            { label: 'Choose playlist', value: 'Browse', run: function () { openQuickPlaylists(openQuickNavidrome); } }
+        ], { onBack: quickPickerRoot });
+    }
+
+    function openQuickPlaylists(onBack) {
+        var root = onBack || quickPickerRoot;
         if (!window.Subsonic || !Subsonic.configured()) {
             UI.toast('Configure Navidrome in Music settings first');
             return;
@@ -2316,6 +2334,14 @@
             var wasPlaying = Music.isPlaying();
             Music.setSource('playlist', { id: pick.id, name: pick.name || pick.label });
             if (!wasPlaying) Music.play();
+        } else if (pick.type === 'navidrome-random') {
+            if (!window.Subsonic || !Subsonic.configured()) {
+                UI.toast('Configure Navidrome in Music settings first');
+                return;
+            }
+            var wasRandomPlaying = Music.isPlaying();
+            Music.setSource('random');
+            if (!wasRandomPlaying) Music.play();
         } else if (pick.type === 'console') {
             openInput({ hdmi: pick.hdmi, label: pick.label || ('HDMI ' + pick.hdmi), method: pick.method });
         } else if (pick.type === 'background') {

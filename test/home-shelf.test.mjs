@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { createLauncherSandbox } from './harness.mjs';
+
+const homeSource = readFileSync(new URL('../src/js/home.js', import.meta.url), 'utf8');
+const prefsSource = readFileSync(new URL('../src/js/prefs.js', import.meta.url), 'utf8');
 
 test('new shelf preferences keep Consoles as the non-breaking default', function () {
     var ctx = createLauncherSandbox();
@@ -124,6 +129,40 @@ test('live provider shortcut artwork uses that provider cached pick', function (
     assert.equal(ctx.LiveWallpaper.providerPreview('bing').thumb, 'https://images.example/bing-thumb.jpg');
 });
 
+test('Mix quick-pick artwork warms from an enabled source without selecting Mix', async function () {
+    var ctx = createLauncherSandbox();
+    var originalProvider = ctx.Prefs.get().wallpaper.liveProvider;
+    var fills = [];
+    ctx.LiveState.pickCatalog = {};
+    ctx.LiveFill.fillSourceQueue = function (source, count) {
+        fills.push({ source: source, count: count });
+        ctx.LiveState.pickCatalog[source + ':preview'] = {
+            key: source + ':preview', source: source,
+            thumb: 'https://images.example/' + source + '-thumb.jpg',
+            file: 'https://images.example/' + source + '.jpg'
+        };
+        return Promise.resolve();
+    };
+    var preview = await ctx.LiveWallpaper.warmProviderPreview('mix');
+    assert.ok(preview && preview.thumb);
+    assert.ok(fills.length > 0);
+    assert.ok(fills[0].source !== 'mix', 'Mix artwork comes from one of its enabled providers');
+    assert.equal(fills[0].count, 1);
+    assert.equal(ctx.Prefs.get().wallpaper.liveProvider, originalProvider, 'warming artwork does not change the active provider');
+});
+
+test('Navidrome random is selectable from the Navidrome Quick pick submenu', function () {
+    const start = homeSource.indexOf('    function quickPickFullLabel(item) {');
+    const end = homeSource.indexOf('\n    function quickPickBadge(', start);
+    const ctx = {};
+    vm.runInNewContext(homeSource.slice(start, end) + '\nthis.quickPickFullLabel = quickPickFullLabel;', ctx);
+    assert.equal(ctx.quickPickFullLabel({ type: 'navidrome-random' }), 'Navidrome · Random tracks');
+    assert.match(homeSource, /label: 'Navidrome',[\s\S]*run: openQuickNavidrome/);
+    assert.match(homeSource, /function openQuickNavidrome\(\)[\s\S]*label: 'Random tracks'[\s\S]*type: 'navidrome-random'/);
+    assert.match(homeSource, /pick\.type === 'navidrome-random'[\s\S]*Music\.setSource\('random'\)/);
+    assert.match(prefsSource, /'navidrome-random'/);
+});
+
 test('quick shelf choices load and ignore unsupported shortcut kinds', function () {
     var ctx = createLauncherSandbox({
         prefs: {
@@ -134,6 +173,7 @@ test('quick shelf choices load and ignore unsupported shortcut kinds', function 
                 { type: 'radio', id: 'jazz', label: 'Jazz' },
                 { type: 'radio-list', id: 'yourlist', label: 'Your list' },
                 { type: 'soma', id: 'groove-salad', label: 'SomaFM · Groove Salad' },
+                { type: 'navidrome-random', label: 'Random tracks' },
                 { type: 'live-provider', provider: 'bing', label: 'Live · Bing' },
                 { type: 'console', hdmi: 2, label: 'PlayStation' },
                 { type: 'screensaver', label: 'Screen saver' },
@@ -147,5 +187,5 @@ test('quick shelf choices load and ignore unsupported shortcut kinds', function 
     assert.equal(prefs.shelfMode, 'quick');
     assert.equal(prefs.quickRows, 2);
     assert.deepEqual(Array.from(prefs.quickPicks, function (item) { return item.type; }),
-        ['app', 'radio', 'radio-list', 'soma', 'live-provider', 'console', 'screensaver', 'tvsettings', 'samsung-home']);
+        ['app', 'radio', 'radio-list', 'soma', 'navidrome-random', 'live-provider', 'console', 'screensaver', 'tvsettings', 'samsung-home']);
 });

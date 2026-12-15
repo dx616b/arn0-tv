@@ -75,8 +75,9 @@
                     'Unsplash, and Immich. Unsplash needs an Access Key; Immich needs a shared album link.',
                 'Choose one Live source, or turn on Mix and select several. Mix rotates among the selected ' +
                     'sources without using the same source twice in a row.',
-                'Wallhaven can be filtered by topic. Unsplash can use a collection. Portrait photos can be ' +
-                    'skipped or allowed.',
+                'Wallhaven can use several topics at once. Results carry their topic: adding a topic keeps selected-topic pictures and ' +
+                    'fetches the new one; removing or replacing topics drops pictures no longer selected. Unsplash can use a collection. ' +
+                    'Portrait photos can be skipped or allowed.',
                 'Pin a Live photo to keep it available offline. From the screen saver, hold OK and choose ' +
                     'Keep this picture. You can also pin one from Background settings.',
                 'Wallpaper dimming has Off, Light, Medium, and Strong levels. It darkens the Home wallpaper, ' +
@@ -98,8 +99,8 @@
                     'name when song information is unavailable. Old Radio Record entries stay saved but cannot play.',
                 'On the Music page, go to Radio → Your list → Add custom stream URL. Use a ' +
                     'direct audio-stream address, not a web page, YouTube link, or playlist file.',
-                'The Home controls and radio Quick picks use the same Music settings. A Quick pick can start ' +
-                    'a station, SomaFM channel, playlist, or your full custom-stream list.',
+                'The Home controls and music Quick picks use the same Music settings. Quick picks can start ' +
+                    'a radio station, SomaFM channel, Navidrome random tracks, a playlist, or your full custom-stream list.',
                 'On Home, the music controls and track text stay together as one group. The group is centered ' +
                     'when the text is short, expands into available space as it grows, and scrolls the text ' +
                     'only when it no longer fits. Highlighting the controls keeps the current scroll position.'

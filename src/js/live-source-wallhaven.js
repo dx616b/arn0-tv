@@ -178,11 +178,15 @@
     // Several fills can ask for the same page at once; they share one request.
     function fetchWallhavenPage() {
         if (LiveState.wallhavenInflight) return LiveState.wallhavenInflight;
-        var p = fetchWallhavenPageNow().then(function (r) {
-            LiveState.wallhavenInflight = null;
+        var generation = LiveState.wallhavenGeneration || 0;
+        var p;
+        p = fetchWallhavenPageNow().then(function (r) {
+            if (LiveState.wallhavenInflight === p) LiveState.wallhavenInflight = null;
+            if (generation !== (LiveState.wallhavenGeneration || 0)) return { entries: [], stale: true };
             return r;
         }, function (e) {
-            LiveState.wallhavenInflight = null;
+            if (LiveState.wallhavenInflight === p) LiveState.wallhavenInflight = null;
+            if (generation !== (LiveState.wallhavenGeneration || 0)) return { entries: [], stale: true };
             throw e;
         });
         LiveState.wallhavenInflight = p;
