@@ -22,8 +22,8 @@ the app id stays `Arn0Lnchr0.Launcher` so Home / Vetro setup matches upstream.
 
 > [!WARNING]
 > **Arn0+ is under active development.** Features and settings, including the optional companion
-> service and Vetro Shard, can change between releases. Report problems in
-> [issues](https://github.com/dx616b/arn0-tv/issues) or on [Discord](https://discord.gg/qvBjXkKDb6).
+> service and Vetro Shard, can change between releases. If something doesn't work, feel free to
+> [open an issue](https://github.com/dx616b/arn0-tv/issues/new) or ask on [Discord](https://discord.gg/qvBjXkKDb6).
 
 To use Arn0+ as the TV Home button, see [docs/setup-tv.md](docs/setup-tv.md).
 
