@@ -269,7 +269,7 @@
                     if (!entryMatchesSource(w, name) || LiveHistory.isExcluded(w)) return false;
                     // Drop Wallhaven rows from stale category/topic searches after a settings change.
                     if (name === 'wallhaven') {
-                        if (w.whCat && !wallhavenCategoryAllowed(w.whCat)) return false;
+                        if (w.whCat && !wallhavenCategoryAllowed(w.whCat, w.whTopic)) return false;
                         if (!wallhavenTopicAllowed(w.whTopic)) return false;
                     }
                     return true;

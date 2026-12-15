@@ -25,10 +25,17 @@
             : WALLHAVEN + path;
     }
 
-    // Search all Wallhaven categories; user-selected topic queries provide the subject filter.
-    function wallhavenCategoryFlags() { return '111'; }
+    // Anime is excluded unless the topic explicitly asks for it (e.g. a custom "anime" topic).
+    function wallhavenAnimeWanted(topicKey) {
+        var topic = wallhavenTopicMeta(topicKey == null ? wallhavenTopicKeys()[0] : topicKey);
+        return /anime/i.test(topic.query || '');
+    }
 
-    function wallhavenCategoryAllowed() { return true; }
+    function wallhavenCategoryFlags(topicKey) { return wallhavenAnimeWanted(topicKey) ? '111' : '101'; }
+
+    function wallhavenCategoryAllowed(category, topicKey) {
+        return String(category || '').toLowerCase() !== 'anime' || wallhavenAnimeWanted(topicKey);
+    }
 
     function wallhavenTopicKeys() {
         return LiveState.wallhavenTopics && LiveState.wallhavenTopics.length
@@ -45,8 +52,8 @@
     }
 
     function wallhavenSearchPath(page, seed, topicKey) {
-        var cat = wallhavenCategoryFlags();
         if (topicKey == null) topicKey = wallhavenTopicKeys()[0];
+        var cat = wallhavenCategoryFlags(topicKey);
         var topic = wallhavenTopicMeta(topicKey);
         // Exact 1080p only — Wallhaven has no resize CDN; `atleast` would still return 4K originals.
         // purity=100 SFW only (sketchy/nsfw need an API key per docs).
@@ -106,7 +113,7 @@
     function parseWallhavenImage(w, topicKey) {
         if (!w || !w.path || !w.id) return null;
         // Honour selected category even if the API ignores a bad flags string.
-        if (!wallhavenCategoryAllowed(w.category)) return null;
+        if (!wallhavenCategoryAllowed(w.category, topicKey)) return null;
         // Landscape preferred (API ratios=16x9); still drop portraits unless Portrait photos is On.
         if (!PhotoUtil.allowPortrait() && w.dimension_x > 0 && w.dimension_y > 0 &&
                 w.dimension_x < w.dimension_y) {
