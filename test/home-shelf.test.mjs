@@ -163,6 +163,12 @@ test('Navidrome random is selectable from the Navidrome Quick pick submenu', fun
     assert.match(prefsSource, /'navidrome-random'/);
 });
 
+test('Mix is offered as a Live provider Quick pick and turns on free sources when selected', function () {
+    assert.match(homeSource, /function openQuickLiveProviders\(\)[\s\S]*concat\(\['mix'\]\)/);
+    assert.match(homeSource, /function ensureMixRoster\(\)[\s\S]*\['bing', 'nasa', 'wallhaven'\][\s\S]*setMixSource/);
+    assert.match(homeSource, /pick\.provider === 'mix'\) ensureMixRoster\(\)/);
+});
+
 test('quick shelf choices load and ignore unsupported shortcut kinds', function () {
     var ctx = createLauncherSandbox({
         prefs: {

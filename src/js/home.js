@@ -2277,6 +2277,11 @@
     function openQuickLiveProviders() {
         var available = window.LiveWallpaper && LiveWallpaper.switchableProviders
             ? LiveWallpaper.switchableProviders() : [];
+        if (available.indexOf('mix') < 0 && window.LiveRoster && LiveRoster.sourceConfigured &&
+                ['bing', 'nasa', 'wikimedia', 'wallhaven', 'unsplash', 'immich', 'photos']
+                    .filter(LiveRoster.sourceConfigured).length >= 2) {
+            available = available.concat(['mix']);
+        }
         var providers = (window.LiveWallpaper && LiveWallpaper.PROVIDERS || [])
             .filter(function (provider) { return available.indexOf(provider.key) >= 0; });
         if (!providers.length) {
@@ -2302,7 +2307,15 @@
         }), { onBack: openQuickBackground });
     }
 
+    // Mix needs two sources on; if fewer are, turn on Bing, NASA APOD and Wallhaven.
+    function ensureMixRoster() {
+        if (!window.LiveRoster || !LiveRoster.enabledSourceKeys) return;
+        if (LiveRoster.enabledSourceKeys().filter(LiveRoster.sourceConfigured).length >= 2) return;
+        ['bing', 'nasa', 'wallhaven'].forEach(function (key) { LiveRoster.setMixSource(key, true); });
+    }
+
     function activateLiveProviderPick(pick) {
+        if (pick.provider === 'mix') ensureMixRoster();
         if (!window.LiveWallpaper || !LiveWallpaper.switchableProviders ||
                 LiveWallpaper.switchableProviders().indexOf(pick.provider) < 0) {
             UI.toast('Set up this live source in Background settings first');
