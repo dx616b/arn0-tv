@@ -18,3 +18,12 @@ test('the companion service declares the Tizen web-service type and package-pref
     assert.match(service[2], /<tizen:content\s+src="service\/main\.js"\s*\/>/);
     assert.match(service[2], /<tizen:name>Arn0\+ Companion<\/tizen:name>/);
 });
+
+test('the package keeps the Tizen 10 background-service metadata', () => {
+    // Tizen 10's wrt-service-launcher rejects a service package without this key, so
+    // boot and auto-restart fail until the app starts the service itself.
+    assert.match(
+        config,
+        /<tizen:metadata\s+key="http:\/\/samsung\.com\/tv\/metadata\/allow\.bgservice"\s+value="true"\s*\/>/
+    );
+});

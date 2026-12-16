@@ -16,6 +16,11 @@
 - Screen off **On** is available only while Vetro and the Arn0+ Shard are connected.
 - Resource details has a direct Vetro rankings On/Off toggle. App rankings group processes by app ID and fall back to local data if Vetro does not answer within 8 seconds.
 
+### Companion
+- Home CPU, RAM and storage readings now start the packaged companion through Tizen's `wrt:service` API and wait for its local port before falling back to the older `application.launch` call. Fixes the companion not starting on some Tizen 9 and Tizen 10 TVs (#96).
+- The companion declares the Tizen web-service type and the background-service metadata Tizen 10's launcher requires for boot and auto-restart.
+- Lab logs report which start path ran and whether the local port answered.
+
 ### Documentation
 - Making Arn0+ the TV Home button is supported only through Vetro; the setup guide and README say so. Added an active-development note.
 

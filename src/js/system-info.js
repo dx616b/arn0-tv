@@ -158,11 +158,18 @@
         return new Promise(function (resolve) {
             var settled = false;
             var fallbackStarted = false;
+            var wrtAttempted = false;
             var timer = null;
+            // The Lab log is the only place a TV-side start failure is visible: the calls themselves
+            // resolve either way. One line per attempt, throttled by the callers.
+            function note(message) {
+                if (DevLog && typeof DevLog.log === 'function') DevLog.log('Companion: ' + message);
+            }
             function finish(reason) {
                 if (settled) return;
                 settled = true;
                 if (timer !== null) clearTimeout(timer);
+                note(reason ? 'not started (' + reason + ')' : '/cpu answered on 8123');
                 resolve(reason || null);
             }
             function waitUntilReady(remaining, onTimeout) {
@@ -189,6 +196,8 @@
             function startLegacyService(afterLaunch) {
                 if (fallbackStarted || settled) return;
                 fallbackStarted = true;
+                note('launching ' + afterLaunch.serviceId + ' with application.launch' +
+                    (wrtAttempted ? ' (fallback)' : ' (wrt:service unavailable)'));
                 if (typeof application.launch !== 'function') {
                     finish('service-start-unavailable');
                     return;
@@ -222,6 +231,8 @@
                     return;
                 }
                 try {
+                    wrtAttempted = true;
+                    note('starting ' + serviceId + ' with wrt:service');
                     var startResult = new Service(serviceId).start();
                     // Tizen 10 may leave this promise pending even after the service starts.
                     if (startResult && typeof startResult.catch === 'function') {
