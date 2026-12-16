@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Home
+- Pinned Home tiles and Quick picks find an app again after a reinstall or update changes its app id, falling back to the saved label or brand.
+
 ## 0.9.18
 
 ### Home

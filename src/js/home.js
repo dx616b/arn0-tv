@@ -562,18 +562,26 @@
         }, function () { quickProviderWarming[key] = false; });
     }
 
+    function resolveQuickApp(item) {
+        return Apps.curated(state.apps, { apps: [{
+            id: item.id, label: item.label, brand: item.brand
+        }] })[0] || null;
+    }
+
     function quickPickTile(item, index) {
         var wrap = el('div', 'quick-item');
         var face;
         if (item.type === 'app') {
-            var app = state.apps.find(function (a) { return a.id === item.id; });
-            var appItem = {
-                kind: 'app',
-                id: item.id,
-                label: item.label || (app && app.name) || 'App',
-                brand: app ? findBrand(app) : findBrand(item.brand || ''),
-                iconPath: app && app.iconPath || ''
-            };
+            var appItem = resolveQuickApp(item);
+            if (!appItem) {
+                appItem = {
+                    kind: 'app',
+                    id: item.id,
+                    label: item.label || 'App',
+                    brand: findBrand(item.brand || ''),
+                    iconPath: ''
+                };
+            }
             face = tileFace(appItem);
         } else if (item.type === 'console') {
             var brand = findBrand(item.brand || '') || { bg: '#2a2f3a', fg: '#fff', mark: null };
@@ -2339,7 +2347,7 @@
     function runQuickPick(pick) {
         if (!pick) return;
         if (pick.type === 'app') {
-            launchApp({ id: pick.id, label: pick.label });
+            launchApp(resolveQuickApp(pick) || { id: pick.id, label: pick.label });
         } else if (pick.type === 'radio' || pick.type === 'soma' || pick.type === 'radio-list') {
             RadioPicker.play(pick);
         } else if (pick.type === 'live-provider') {

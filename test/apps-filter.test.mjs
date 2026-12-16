@@ -56,3 +56,39 @@ test('Samsung Home is listed under its brand name, and TV Settings only when bui
     const withBuiltins = apps.allSorted(installed, false, true);
     assert.deepEqual(withBuiltins.map((i) => i.kind).sort(), ['app', 'app', 'tvsettings']);
 });
+
+
+test('a pinned app whose id changed is found by its saved label', () => {
+    const apps = appsApi();
+    const installed = [app('MoonLightS.MoonlightWasm', 'Moonlight'), app('rJeHak5zRg.Spotify', 'Spotify')];
+    const items = apps.curated(installed, { apps: [{ id: 'OldPkg.Moonlight', label: 'Moonlight' }] });
+    assert.equal(items.length, 1);
+    assert.equal(items[0].id, 'MoonLightS.MoonlightWasm');
+    assert.equal(items[0].label, 'Moonlight');
+});
+
+test('saved labels match app names with extra words, but prefer the exact id', () => {
+    const apps = appsApi();
+    const moved = apps.curated([app('NewPkg.Moonlight', 'Moonlight Game Streaming')], {
+        apps: [{ id: 'OldPkg.Moonlight', label: 'Moonlight' }]
+    });
+    assert.equal(moved[0].id, 'NewPkg.Moonlight');
+    const both = apps.curated([
+        app('OldPkg.Moonlight', 'Moonlight'),
+        app('NewPkg.Moonlight', 'Moonlight')
+    ], { apps: [{ id: 'OldPkg.Moonlight', label: 'Moonlight' }] });
+    assert.equal(both[0].id, 'OldPkg.Moonlight');
+    const unrelated = apps.curated([app('NewPkg.Other', 'Other')], {
+        apps: [{ id: 'OldPkg.Moonlight', label: 'Moonlight' }]
+    });
+    assert.equal(unrelated.length, 0);
+});
+
+test('a pinned app whose id changed can fall back to its saved brand', () => {
+    const apps = appsApi();
+    const items = apps.curated([app('com.samsung.tv.csfs', 'csfs')], {
+        apps: [{ id: 'OldPkg.Home', label: 'Samsung Home', brand: 'samsunghome' }]
+    });
+    assert.equal(items.length, 1);
+    assert.equal(items[0].label, 'Samsung Home');
+});
