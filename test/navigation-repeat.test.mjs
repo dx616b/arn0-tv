@@ -38,7 +38,8 @@ test('held directional input repeats at one fixed cadence and stops on keyup', (
     const controller = repeat.create(key => { calls.push(key); return true; }, () => view, () => hidden);
 
     assert.equal(controller.start(39, view), true);
-    assert.equal(runNext(timers), repeat.REPEAT_INTERVAL_MS);
+    assert.equal(runNext(timers), repeat.INITIAL_DELAY_MS);
+    assert.ok(repeat.INITIAL_DELAY_MS >= 400, 'a normal press is not repeated');
     assert.deepEqual(calls, [39]);
     assert.equal(runNext(timers), repeat.REPEAT_INTERVAL_MS);
     assert.deepEqual(calls, [39, 39]);
