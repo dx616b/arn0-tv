@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.18
 
 ### Home
 - Direction keys move one item per press again: the app's hold repeat now waits 450 ms before starting, like the TV's own repeat, instead of moving twice on a slightly longer press (#117).
