@@ -25,6 +25,7 @@ Trademarks belong to their owners; used here only to identify apps and devices.
 - internet.svg: original globe mark for the TV browser tile (CC0)
 - livetv.svg: original TV mark for the Live TV tile (CC0)
 - tvsettings.svg: original symmetric rounded gear mark for the TV Settings tile (CC0)
+- pc.svg: original desktop monitor + tower mark for the PC tile (CC0)
 - hdmi.svg, hdmi1.svg–hdmi4.svg: original HDMI plug + label marks for console tiles (CC0)
 - usb.svg: original USB flash-drive mark for USB drive tiles (CC0)
 - samsunghome.svg: original house mark for the Samsung Home tile (CC0)

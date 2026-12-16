@@ -39,7 +39,7 @@ window.BRANDS = [
     { key: 'nvidia', match: /nvidia|shield/i, mark: 'nvidia', bg: 'linear-gradient(135deg,#076800,#76b900)', fg: '#fff', pad: [18, 14] },
     { key: 'chromecast', match: /chromecast|google.?tv/i, mark: 'chromecast', bg: 'linear-gradient(135deg,#1a73e8,#4285f4)', fg: '#fff', pad: [20, 20] },
     { key: 'raspberrypi', match: /raspberry|raspi|\brpi\b/i, mark: 'raspberrypi', bg: 'linear-gradient(135deg,#6b2d5c,#c51a4a)', fg: '#fff', pad: [18, 18] },
-    { key: 'pc', match: /(^|\s)pc(\s|$)|windows.?pc|gaming.?pc/i, text: 'PC', bg: 'linear-gradient(135deg,#1e293b,#475569)', fg: '#fff' }
+    { key: 'pc', match: /(^|\s)pc(\s|$)|windows.?pc|gaming.?pc/i, mark: 'pc', bg: 'linear-gradient(135deg,#1e293b,#475569)', fg: '#fff', pad: [18, 18] }
 ];
 
 /* Max length for console rename — keeps Home names one line at a readable size. */
