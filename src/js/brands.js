@@ -6,8 +6,8 @@
  * `label` optionally replaces the app's own (often technical) name on its tile.
  */
 window.BRANDS = [
-    { key: 'livetv', match: /livetv|live.?tv|tv-viewer|channel/i, text: 'TV', bg: 'linear-gradient(135deg,#0a1f3d,#1a4a8a)', fg: '#fff' },
-    { key: 'tvsettings', mark: 'tvsettings', bg: 'linear-gradient(135deg,#1e293b,#475569)', fg: '#fff', pad: [22, 22] },
+    { key: 'livetv', match: /livetv|live.?tv|tv-viewer|channel/i, mark: 'livetv', bg: 'linear-gradient(135deg,#0a1f3d,#1a4a8a)', fg: '#fff', pad: [18, 18] },
+    { key: 'tvsettings', mark: 'tvsettings', bg: 'linear-gradient(135deg,#1e293b,#475569)', fg: '#fff', pad: [18, 18] },
     { key: 'usb', mark: 'usb', bg: 'linear-gradient(135deg,#0f766e,#14b8a6)', fg: '#fff', pad: [14, 28] },
     { key: 'samsunghome', match: /\bcsfs\b/i, label: 'Samsung Home', mark: 'samsunghome', bg: 'linear-gradient(135deg,#0f2f5f,#1f4e8c)', fg: '#fff', pad: [24, 28] },
     { key: 'internet', match: /internet|browser|org\.tizen\.browser/i, mark: 'internet', bg: 'linear-gradient(135deg,#0c4a6e,#0284c7)', fg: '#fff' },

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Home
+- New **TV** and **TV Settings** tile icons: the TV tile gets a TV mark, and the TV Settings gear is now symmetric and rounded.
 - **Mix** can be added as a Quick pick and shows a thumbnail from one of its enabled sources, without switching providers. Choosing it turns on Bing, NASA APOD and Wallhaven if fewer than two sources are on.
 - **Navidrome random tracks** can be added as a Quick pick from **Add Quick pick → Navidrome**, next to playlists.
 
