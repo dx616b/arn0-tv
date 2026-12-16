@@ -1993,7 +1993,8 @@
             home.classList.add('home-idle');
             var hints = $('hints');
             if (hints) hints.classList.add('idle-hidden');
-            var focused = home.querySelector('.focused');
+            var appearance = Prefs.get().appearance || {};
+            var focused = appearance.selectionFade === false ? null : home.querySelector('.focused');
             if (focused) {
                 focused.classList.add('idle-focus-hidden');
                 idleFocusEl = focused;

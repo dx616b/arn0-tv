@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Home
+- Appearance has a **Selection fade** switch (On by default): turn it Off to keep the selected Home tile highlighted instead of fading it after three seconds without input.
 - **Mix** can be added as a Quick pick and shows a thumbnail from one of its enabled sources, without switching providers. Choosing it turns on Bing, NASA APOD and Wallhaven if fewer than two sources are on.
 - **Navidrome random tracks** can be added as a Quick pick from **Add Quick pick → Navidrome**, next to playlists.
 
