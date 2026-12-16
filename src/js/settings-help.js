@@ -25,7 +25,9 @@
                 'Removing an app from Home only removes its Home tile; it remains installed and available in ' +
                     'All apps. Removing a console or Quick pick removes that shortcut. Consoles can be added ' +
                     'again in Settings → Home & Appearance → Consoles; Quick picks can be added again from the + tile.',
-                'Hold OK on an app in All apps to add it to Home instead of launching it.'
+                'Hold OK on an app in All apps to add it to Home instead of launching it. The last All apps tile opens ' +
+                    'Show hidden apps; hold OK on an app there to keep it in All apps, or hold again to remove that choice. ' +
+                    'These choices use exact app IDs, so versions stay separate and removed apps disappear on Refresh.'
             ]
         },
         {

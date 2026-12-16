@@ -19,11 +19,17 @@ function setup(count = 20) {
     let resets = 0;
     let boost = 0;
     let cols = 5;
-    const ctx = vm.createContext({ allGridSignature: null, GRID_COLS: 5, state: { apps: [], showEverything: false },
+    const ctx = vm.createContext({ allGridSignature: null, GRID_COLS: 5, state: { apps: [], showHiddenApps: false },
         $: id => id === 'all-grid' ? grid : label,
-        Apps: { allSorted: () => items },
         Appearance: { gridCols: () => cols }, iconBgBoost: () => boost,
-        appTile(item, deferred) { assert.equal(deferred, true); builds++; return { _item: item, _loadIcon: () => loads++ }; },
+        allAppItems: () => ({ items: items.slice(), appCount: items.length }),
+        allAppsModeItem: hiddenMode => ({ kind: 'all-apps-mode', hiddenMode }),
+        allAppsModeTile: item => ({ _item: item }),
+        appTile(item, deferred) {
+            assert.equal(deferred, true);
+            builds++;
+            return { _item: item, _loadIcon: item.kind === 'all-apps-mode' ? null : () => loads++ };
+        },
         UI: { children: node => node.children, resetScroll: node => { resets++; node._pos = 0; } } });
     ctx.window = ctx;
     for (const name of ['renderAll', 'warmAllIcons']) vm.runInContext(fn(name), ctx);
@@ -42,8 +48,9 @@ test('reopening unchanged All apps retains its tiles, loaded images and scroll p
     f.ctx.warmAllIcons(first);
     assert.equal(f.grid.children[0], first);
     assert.equal(f.grid.children[0].loadedImage.ready, true);
+    assert.equal(f.grid.children.length, 21, 'the app grid has one mode-switch tile');
     assert.equal(f.grid._pos, -400);
-    assert.equal(f.builds(), 20);
+    assert.equal(f.builds(), 20, 'app tiles are not rebuilt when the grid is unchanged');
     assert.equal(f.resets(), 1);
     assert.equal(f.loads(), 15, 'cached nearby tiles are not loaded again');
 });
@@ -93,6 +100,6 @@ test('app updates invalidate processed icons even when the icon path is unchange
 test('a cleared grid is rebuilt even when its catalogue signature is unchanged', () => {
     const f = setup(2);
     f.ctx.renderAll();f.grid.innerHTML = '';f.ctx.renderAll();
-    assert.equal(f.grid.children.length, 2);
+    assert.equal(f.grid.children.length, 3);
     assert.equal(f.builds(), 4);
 });

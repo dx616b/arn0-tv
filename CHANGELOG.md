@@ -3,8 +3,8 @@
 ## Unreleased
 
 ### Home
-- Pinned Home tiles and Quick picks find an app again after a reinstall or update changes its app id, falling back to the saved label or brand.
-- All apps keeps filtering hidden system helpers, but no longer mistakes a product id ending in `Test` (such as Moonlight WebRTC) for a test app.
+- All apps keeps hidden system helpers out by default, but **Show hidden apps** lets you explicitly include selected app IDs; the choice persists, stale IDs are pruned on refresh, and apps sharing a name remain separate.
+- App IDs containing `Test` inside a product name (such as Moonlight WebRTC) are no longer mistaken for test apps.
 
 ## 0.9.18
 

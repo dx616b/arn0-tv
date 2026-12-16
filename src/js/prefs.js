@@ -144,7 +144,8 @@
             shelfMode: 'consoles',      // 'consoles' | 'quick' | 'hidden'; existing installs keep Consoles
             quickRows: 1,                // legacy; rows are no longer forced, kept for old saves
             quickPicks: [],              // app / radio / playlist / background shortcut definitions
-            quickAllAppsPosition: null   // Quick picks: null means after the last shortcut
+            quickAllAppsPosition: null,  // Quick picks: null means after the last shortcut
+            includedAppIds: []           // Apps explicitly included from All apps → Show hidden apps
         };
     }
 
@@ -275,6 +276,14 @@
                 }
                 if (typeof saved.quickAllAppsPosition === 'number' && saved.quickAllAppsPosition >= 0) {
                     prefs.quickAllAppsPosition = Math.floor(saved.quickAllAppsPosition);
+                }
+                if (Array.isArray(saved.includedAppIds)) {
+                    var included = Object.create(null);
+                    prefs.includedAppIds = saved.includedAppIds.filter(function (id) {
+                        if (typeof id !== 'string' || !id.trim() || included[id]) return false;
+                        included[id] = true;
+                        return true;
+                    });
                 }
             } else {
                 var legacy = localStorage.getItem(LEGACY_WALLPAPER_KEY);

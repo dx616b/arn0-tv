@@ -126,33 +126,6 @@
         });
     }
 
-    function matchingLabel(app, label) {
-        if (!label) return false;
-        var wanted = String(label).trim().toLowerCase();
-        if (!wanted) return false;
-        var name = String(app.name || '').trim().toLowerCase();
-        if (name === wanted || shortName(app.name || '').trim().toLowerCase() === wanted) return true;
-        var escaped = wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        return new RegExp('(^|[^a-z0-9])' + escaped + '([^a-z0-9]|$)').test(name);
-    }
-
-    // A pinned app can change its id after an update or when installed from another package
-    // build (e.g. Moonlight). If the stored id is gone, fall back to the saved match regex,
-    // label or brand instead of dropping the tile.
-    function staleCandidates(apps, entry, used) {
-        var re = entry.match ? new RegExp(entry.match, 'i') : null;
-        var free = apps.filter(function (a) { return !used[a.id]; });
-        var byName = free.filter(function (a) {
-            return (re && (re.test(a.id) || re.test(a.name))) || matchingLabel(a, entry.label);
-        });
-        if (byName.length) return byName;
-        if (!entry.brand) return [];
-        return free.filter(function (a) {
-            var brand = findBrand(a);
-            return brand && brand.key === entry.brand;
-        });
-    }
-
     function curated(apps, cfg) {
         var used = {};
         var out = [];
@@ -167,7 +140,6 @@
                 if (entry.id) return a.id === entry.id;
                 return re && (re.test(a.id) || re.test(a.name));
             });
-            if (!candidates.length && entry.id) candidates = staleCandidates(apps, entry, used);
             // Prefer a visible consumer app when several match (e.g. Netflix and a Netflix service).
             var app = candidates.find(isConsumer) || candidates[0];
             if (app) {
@@ -178,10 +150,29 @@
         return out;
     }
 
+    function inclusionSet(ids) {
+        var out = Object.create(null);
+        (ids || []).forEach(function (id) { if (typeof id === 'string') out[id] = true; });
+        return out;
+    }
+
+    function visibleWithInclusions(apps, ids) {
+        var included = inclusionSet(ids);
+        return apps.filter(function (app) { return isConsumer(app) || included[app.id]; });
+    }
+
+    function hiddenWithInclusions(apps, ids) {
+        var included = inclusionSet(ids);
+        return apps.filter(function (app) { return !isConsumer(app) || included[app.id]; });
+    }
+
     // withBuiltins: also list TV Settings, which is an action rather than an installed app.
-    function allSorted(apps, showEverything, withBuiltins) {
+    // includeHidden is reserved for apps the user explicitly chose by exact id.
+    function allSorted(apps, showEverything, withBuiltins, includeHidden) {
         var items = apps
-            .filter(function (a) { return showEverything ? a.show : isConsumer(a); })
+            .filter(function (a) {
+                return includeHidden ? true : (showEverything ? a.show : isConsumer(a));
+            })
             .map(function (a) { return toItem(a, {}); });
         if (withBuiltins) items.push(tvSettingsItem({}));
         return items.sort(function (x, y) { return x.label.localeCompare(y.label); });
@@ -240,6 +231,8 @@
         launchable: launchable,
         curated: curated,
         allSorted: allSorted,
+        visibleWithInclusions: visibleWithInclusions,
+        hiddenWithInclusions: hiddenWithInclusions,
         isConsumer: isConsumer,
         describe: describe,
         launch: launch,

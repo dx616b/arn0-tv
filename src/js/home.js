@@ -20,7 +20,7 @@
         lastFetch: 0,
         loadingApps: false,
         pendingApps: null,
-        showEverything: false, // All apps: bypass the consumer filter
+        showHiddenApps: false, // All apps: browse excluded apps to explicitly include by id
         tvMode: false,         // HDMI shown inside the launcher
         hdmi: {},              // last known { port: connected }
         discoveredInputs: null // TV HDMI ports when prefs.inputs is still null
@@ -2135,7 +2135,7 @@
     }
 
     function openAddAppToConsoleRow() {
-        var apps = Apps.allSorted(state.apps, state.showEverything);
+        var apps = appsAvailableToPick();
         if (!apps.length) {
             UI.toast('No apps available yet');
             return;
@@ -2158,7 +2158,7 @@
 
     function openQuickApps() {
         var root = quickPickerRoot;
-        var apps = Apps.allSorted(state.apps, false);
+        var apps = appsAvailableToPick();
         // Some Samsung TVs expose both Live TV entry-point ids. They share the TV brand/label,
         // so offer one shortcut and prefer the same id used by the default Home tile.
         var liveTvApps = apps.filter(function (app) {
@@ -2413,7 +2413,12 @@
             var target = holdEl;
             holdEl = null;
             var item = target && target._item;
-            if (item) addAppToHome(item);
+            if (!item) return;
+            if (UI.isVisible('all') && state.showHiddenApps && item.kind === 'app') {
+                toggleIncludedApp(item);
+            } else {
+                addAppToHome(item);
+            }
         }, HOLD_MS);
     }
 
@@ -2461,18 +2466,118 @@
 
     var allGridSignature = null;
 
+    function includedAppIds() {
+        return Prefs.get().includedAppIds || [];
+    }
+
+    function appsAvailableToPick() {
+        return Apps.allSorted(Apps.visibleWithInclusions(state.apps, includedAppIds()), true, false, true);
+    }
+
+    function allAppsModeItem(hiddenMode) {
+        return {
+            kind: 'all-apps-mode',
+            hiddenMode: !!hiddenMode,
+            label: hiddenMode ? 'Back to All apps' : 'Show hidden apps'
+        };
+    }
+
+    function allAppsModeTile(item) {
+        var wrap = el('div', 'app');
+        var face = el('div', 'tile all-tile');
+        face.innerHTML = item.hiddenMode
+            ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 11H7.83l4.88-4.88L11.3 4.7 4 12l7.3 7.3 1.41-1.42L7.83 13H19z"/></svg>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>';
+        wrap.appendChild(face);
+        wrap.appendChild(el('div', 'label', item.label));
+        wrap._item = item;
+        return wrap;
+    }
+
+    function disambiguateAppLabels(items) {
+        var counts = Object.create(null);
+        var decoratedCounts = Object.create(null);
+        items.forEach(function (item) {
+            var key = String(item.label || '').toLowerCase();
+            counts[key] = (counts[key] || 0) + 1;
+        });
+        items.forEach(function (item) {
+            var key = String(item.label || '').toLowerCase();
+            if (counts[key] < 2) return;
+            item.label += ' · ' + (item.version || item.id);
+            decoratedCounts[item.label] = (decoratedCounts[item.label] || 0) + 1;
+        });
+        items.forEach(function (item) {
+            if (decoratedCounts[item.label] > 1) item.label += ' · ' + item.id;
+        });
+        return items;
+    }
+
+    function setShowHiddenApps(value) {
+        state.showHiddenApps = !!value;
+        allGridSignature = null;
+        renderAll();
+        var first = UI.children($('all-grid'))[0];
+        if (first) UI.focusOn(first);
+    }
+
+    function toggleIncludedApp(item) {
+        if (!item || !item.id) return;
+        var prefs = Prefs.get();
+        var ids = includedAppIds().slice();
+        var index = ids.indexOf(item.id);
+        var included = index < 0;
+        if (included) ids.push(item.id);
+        else ids.splice(index, 1);
+        prefs.includedAppIds = ids;
+        Prefs.save();
+        log((included ? 'Included ' : 'Removed inclusion for ') + item.id);
+        UI.toast((included ? 'Added ' : 'Removed ') + item.label + (included ? ' to' : ' from') + ' All apps');
+        allGridSignature = null;
+        renderAll();
+        var tiles = UI.children($('all-grid'));
+        var tile = tiles.find(function (node) { return node._item && node._item.id === item.id; }) ||
+            tiles[tiles.length - 1];
+        if (tile) UI.focusOn(tile);
+    }
+
+    function allAppItems() {
+        var ids = includedAppIds();
+        var apps = state.showHiddenApps
+            ? Apps.hiddenWithInclusions(state.apps, ids)
+            : Apps.visibleWithInclusions(state.apps, ids);
+        var items = Apps.allSorted(apps, true, !state.showHiddenApps, true);
+        items.forEach(function (item) { item.included = ids.indexOf(item.id) >= 0; });
+        disambiguateAppLabels(items);
+        return { items: items, appCount: items.length };
+    }
+
     function renderAll() {
         var grid = $('all-grid');
-        var items = Apps.allSorted(state.apps, state.showEverything, true);
+        var result = allAppItems();
+        var items = result.items.slice();
+        items.push(allAppsModeItem(state.showHiddenApps));
         var cols = window.Appearance && Appearance.gridCols ? Appearance.gridCols() : GRID_COLS;
-        var signature = JSON.stringify([iconBgBoost(), cols, items]);
-        $('all-count').textContent = items.length + ' apps';
+        var signature = JSON.stringify([state.showHiddenApps, iconBgBoost(), cols, items]);
+        $('all-count').textContent = state.showHiddenApps
+            ? (result.appCount + ' other apps') : (result.appCount + ' apps');
         // Keep loaded <img> elements and the current scroll position across visits. Recreating
         // them would flash placeholders even when the processed image data is already cached.
         if (signature === allGridSignature && grid.children.length === items.length) return;
         grid.innerHTML = '';
         UI.resetScroll(grid);
-        items.forEach(function (item) { grid.appendChild(appTile(item, true)); });
+        items.forEach(function (item) {
+            if (item.kind === 'all-apps-mode') {
+                grid.appendChild(allAppsModeTile(item));
+                return;
+            }
+            var tile = appTile(item, true);
+            if (state.showHiddenApps && item.included) {
+                tile.classList.add('app-included');
+                tile.querySelector('.label').textContent = 'Included · ' + item.label;
+            }
+            grid.appendChild(tile);
+        });
         allGridSignature = signature;
     }
 
@@ -3015,13 +3120,49 @@
         }
     }
 
+    // Persisted app selections are exact IDs. A successful catalogue refresh prunes removed apps;
+    // a replacement ID remains a separate choice instead of inheriting the old selection.
+    function pruneAppReferences(installedApps) {
+        var installed = Object.create(null);
+        installedApps.forEach(function (app) {
+            if (app && app.id) installed[app.id] = true;
+        });
+        function exists(id) { return !!(id && installed[id]); }
+        var prefs = Prefs.get();
+        var changed = false;
+        function keep(list, predicate) {
+            if (!Array.isArray(list)) return list;
+            var next = list.filter(predicate);
+            if (next.length !== list.length) changed = true;
+            return next;
+        }
+        prefs.includedAppIds = keep(prefs.includedAppIds, function (id) { return exists(id); });
+        if (Array.isArray(prefs.home)) {
+            prefs.home = keep(prefs.home, function (entry) {
+                return !entry || entry.hdmi != null || entry.action === 'tvsettings' || !entry.id || exists(entry.id);
+            });
+        }
+        if (Array.isArray(prefs.inputs)) {
+            prefs.inputs = keep(prefs.inputs, function (entry) {
+                return !entry || !entry.app || entry.usb || !entry.id || exists(entry.id);
+            });
+        }
+        if (Array.isArray(prefs.quickPicks)) {
+            prefs.quickPicks = keep(prefs.quickPicks, function (item) {
+                return !item || item.type !== 'app' || !item.id || exists(item.id);
+            });
+        }
+        if (changed) Prefs.save();
+        return changed;
+    }
+
     var listeners = [];
 
-    function setApps(apps) {
+    function setApps(apps, forceRender) {
         var sig = JSON.stringify(apps.map(function (a) {
             return [a.id, a.name, a.show, a.iconPath || '', a.version || ''];
         }));
-        if (sig === state.appsSig) return;
+        if (sig === state.appsSig && !forceRender) return;
         var previous = Object.create(null);
         state.apps.forEach(function (app) { previous[app.id] = app; });
         apps.forEach(function (app) {
@@ -3043,12 +3184,13 @@
         state.loadingApps = true;
         state.lastFetch = Date.now();
         return Apps.getInstalledApps().then(function (apps) {
+            var pruned = pruneAppReferences(apps);
             var list = Apps.launchable(apps).map(function (a) {
                 return { id: a.id, name: a.name, show: a.show, iconPath: a.iconPath || '', version: a.version || '' };
             });
             writeCache(list);
-            if (document.hidden) state.pendingApps = list;
-            else setApps(list);
+            if (document.hidden) state.pendingApps = { apps: list, forceRender: pruned };
+            else setApps(list, pruned);
         }).catch(function (err) {
             if (!document.hidden) UI.toast('Could not list apps: ' + DevLog.errorText(err));
             log('App list failed: ' + DevLog.errorText(err));
@@ -3292,8 +3434,18 @@
                 return UI.chunk(UI.children($('all-grid')), cols);
             },
             onShow: renderAll,
+            onLeave: function () {
+                state.showHiddenApps = false;
+                allGridSignature = null;
+            },
             onFocus: warmAllIcons,
-            activate: launchApp,
+            activate: function (item) {
+                if (item && item.kind === 'all-apps-mode') {
+                    setShowHiddenApps(!state.showHiddenApps);
+                    return;
+                }
+                launchApp(item);
+            },
             onKey: function (k) {
                 if (k !== KEY.ENTER) return false;
                 var focused = document.querySelector('#all .focused');
@@ -3304,6 +3456,15 @@
                 return true;
             },
             hints: function () {
+                var focused = document.querySelector('#all .focused');
+                var item = focused && focused._item;
+                if (item && item.kind === 'all-apps-mode') {
+                    return [['OK', state.showHiddenApps ? 'All apps' : 'Show hidden'], ['Back', 'Home']];
+                }
+                if (state.showHiddenApps) {
+                    var hold = item && item.included ? 'Remove from All apps' : 'Keep in All apps';
+                    return [['OK', 'Open'], ['Hold OK', hold], ['Back', 'Home']];
+                }
                 return [['OK', 'Open'], ['Hold OK', 'Add to Home'], ['Back', 'Home']];
             }
         });
@@ -3416,7 +3577,7 @@
             if (state.pendingApps) {
                 var pendingApps = state.pendingApps;
                 state.pendingApps = null;
-                setApps(pendingApps);
+                setApps(pendingApps.apps, pendingApps.forceRender);
             }
             // Cheap DOM first so the compositor can show the existing Home frame.
             updateClock();
