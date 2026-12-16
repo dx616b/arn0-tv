@@ -33,12 +33,21 @@ test('store and numeric ids are still listed', () => {
     assert.equal(apps.isConsumer(app('3201907018807', 'YouTube')), true);
 });
 
-test('system reverse-domain ids, hidden apps and noise stay out', () => {
+test('installed apps are listed even when the TV reports show=false', () => {
+    const apps = appsApi();
+    assert.equal(apps.isConsumer(app('MoonLightS.MoonlightWasm', 'Moonlight', false)), true);
+    assert.equal(apps.isConsumer(app('org.omegatube.app', 'OmegaTube', false)), true);
+    const items = apps.allSorted([app('MoonLightS.MoonlightWasm', 'Moonlight', false)], false);
+    assert.deepEqual(items.map((i) => i.id), ['MoonLightS.MoonlightWasm']);
+    assert.equal(apps.allSorted([app('x', 'x', false)], false).length, 0);
+});
+
+test('system reverse-domain ids, internal apps and noise stay out', () => {
     const apps = appsApi();
     assert.equal(apps.isConsumer(app('org.tizen.volume-setting', 'Volume')), false);
     assert.equal(apps.isConsumer(app('com.samsung.tv.ep-dataservice-app', 'Data')), false);
-    assert.equal(apps.isConsumer(app('org.omegatube.app', 'OmegaTube', false)), false);
     assert.equal(apps.isConsumer(app('org.example.updater-service', 'Updater Service')), false);
+    assert.equal(apps.isConsumer(app('adplatform.ADPlayer', 'ADPlayer')), false);
 });
 
 test('app items retain the installed version for icon/grid cache invalidation', () => {

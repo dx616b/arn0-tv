@@ -2,7 +2,9 @@
 (function () {
     'use strict';
 
-    // Samsung's `show` flag still lets many services through (e.g. ep-dataservice-app).
+    // Samsung's `show` flag is not reliable: it still lets many services through (e.g.
+    // ep-dataservice-app), yet can be false for installed user apps such as Moonlight (e.g.
+    // after a reinstall). List apps by their id/name instead of trusting `show`.
     // Store apps have ids like "AbCdEfGhIj.Name"; a few consumer apps ship preinstalled with system ids.
     var STORE_ID = /^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$/;
     var NUMERIC_ID = /^\d{9,13}$/;
@@ -106,7 +108,7 @@
 
     function isConsumer(app) {
         if (PRELOADED.indexOf(app.id) >= 0) return true;
-        if (!app.show || INTERNAL.indexOf(app.id) >= 0) return false;
+        if (INTERNAL.indexOf(app.id) >= 0) return false;
         var community = COMMUNITY_ID.test(app.id) && !SYSTEM_ID.test(app.id);
         if (!STORE_ID.test(app.id) && !NUMERIC_ID.test(app.id) && !community) return false;
         return !NOISE.test(app.name + ' ' + app.id);
@@ -179,7 +181,7 @@
     // withBuiltins: also list TV Settings, which is an action rather than an installed app.
     function allSorted(apps, showEverything, withBuiltins) {
         var items = apps
-            .filter(function (a) { return showEverything ? a.show : isConsumer(a); })
+            .filter(function (a) { return showEverything ? true : isConsumer(a); })
             .map(function (a) { return toItem(a, {}); });
         if (withBuiltins) items.push(tvSettingsItem({}));
         return items.sort(function (x, y) { return x.label.localeCompare(y.label); });
