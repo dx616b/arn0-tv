@@ -297,6 +297,11 @@
             var item = header[name] || {};
             if (headerNodes[name]) headerNodes[name].style.order = String(item.position || 1);
         });
+        if (p.selectionFade === false) {
+            Array.prototype.forEach.call(home.querySelectorAll('.idle-focus-hidden'), function (node) {
+                node.classList.remove('idle-focus-hidden');
+            });
+        }
         home.classList.toggle('header-plate-off', p.homePlate === false);
         var screensaver = document.getElementById('screensaver');
         if (screensaver) screensaver.classList.remove('clock-hidden');

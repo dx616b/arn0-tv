@@ -6,8 +6,8 @@
  * `label` optionally replaces the app's own (often technical) name on its tile.
  */
 window.BRANDS = [
-    { key: 'livetv', match: /livetv|live.?tv|tv-viewer|channel/i, text: 'TV', bg: 'linear-gradient(135deg,#0a1f3d,#1a4a8a)', fg: '#fff' },
-    { key: 'tvsettings', mark: 'tvsettings', bg: 'linear-gradient(135deg,#1e293b,#475569)', fg: '#fff', pad: [22, 22] },
+    { key: 'livetv', match: /livetv|live.?tv|tv-viewer|channel/i, mark: 'livetv', bg: 'linear-gradient(135deg,#0a1f3d,#1a4a8a)', fg: '#fff', pad: [18, 18] },
+    { key: 'tvsettings', mark: 'tvsettings', bg: 'linear-gradient(135deg,#1e293b,#475569)', fg: '#fff', pad: [18, 18] },
     { key: 'usb', mark: 'usb', bg: 'linear-gradient(135deg,#0f766e,#14b8a6)', fg: '#fff', pad: [14, 28] },
     { key: 'samsunghome', match: /\bcsfs\b/i, label: 'Samsung Home', mark: 'samsunghome', bg: 'linear-gradient(135deg,#0f2f5f,#1f4e8c)', fg: '#fff', pad: [24, 28] },
     { key: 'internet', match: /internet|browser|org\.tizen\.browser/i, mark: 'internet', bg: 'linear-gradient(135deg,#0c4a6e,#0284c7)', fg: '#fff' },
@@ -39,7 +39,7 @@ window.BRANDS = [
     { key: 'nvidia', match: /nvidia|shield/i, mark: 'nvidia', bg: 'linear-gradient(135deg,#076800,#76b900)', fg: '#fff', pad: [18, 14] },
     { key: 'chromecast', match: /chromecast|google.?tv/i, mark: 'chromecast', bg: 'linear-gradient(135deg,#1a73e8,#4285f4)', fg: '#fff', pad: [20, 20] },
     { key: 'raspberrypi', match: /raspberry|raspi|\brpi\b/i, mark: 'raspberrypi', bg: 'linear-gradient(135deg,#6b2d5c,#c51a4a)', fg: '#fff', pad: [18, 18] },
-    { key: 'pc', match: /(^|\s)pc(\s|$)|windows.?pc|gaming.?pc/i, text: 'PC', bg: 'linear-gradient(135deg,#1e293b,#475569)', fg: '#fff' }
+    { key: 'pc', match: /(^|\s)pc(\s|$)|windows.?pc|gaming.?pc/i, mark: 'pc', bg: 'linear-gradient(135deg,#1e293b,#475569)', fg: '#fff', pad: [18, 18] }
 ];
 
 /* Max length for console rename — keeps Home names one line at a readable size. */

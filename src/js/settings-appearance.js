@@ -79,6 +79,13 @@
                 options: [['off', 'Off'], ['subtle', 'Subtle'], ['solid', 'Solid']]
             },
             {
+                title: 'Selection fade',
+                key: 'selectionFade',
+                note: 'Fades the selected Home tile after three seconds without input. ' +
+                    'Off keeps the selection highlighted.',
+                options: [[true, 'On'], [false, 'Off']]
+            },
+            {
                 title: 'Focus',
                 key: 'focus',
                 note: 'Home tiles only. Settings and menus keep a fixed simple highlight.',

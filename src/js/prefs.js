@@ -126,6 +126,7 @@
                 names: 'always',        // app names under tiles: 'always' | 'focused' | 'never'
                 // Curated presets: scale+ring, scale only, or ring only.
                 focus: 'both',          // 'both' | 'scale' | 'ring'
+                selectionFade: true,    // Home: fade the selected tile after idle
                 tiles: 'comfortable',   // 'comfortable' | 'compact'
                 homeRows: 1,            // 1 = one row; 2 = two rows (Compact tiles only)
                 showSystem: false,      // Home: CPU/RAM/storage line, top-right (opt-in)
