@@ -4,7 +4,7 @@
 
 ### Home
 - Pinned Home tiles and Quick picks find an app again after a reinstall or update changes its app id, falling back to the saved label or brand.
-- All apps lists every installed app regardless of the TV's `show` flag (for example Moonlight after a reinstall), instead of hiding apps the TV marks hidden.
+- All apps keeps filtering hidden system helpers, but no longer mistakes a product id ending in `Test` (such as Moonlight WebRTC) for a test app.
 
 ## 0.9.18
 

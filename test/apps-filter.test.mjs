@@ -33,13 +33,14 @@ test('store and numeric ids are still listed', () => {
     assert.equal(apps.isConsumer(app('3201907018807', 'YouTube')), true);
 });
 
-test('installed apps are listed even when the TV reports show=false', () => {
+test('hidden apps stay out, but a product id ending in Test is not a test app', () => {
     const apps = appsApi();
-    assert.equal(apps.isConsumer(app('MoonLightS.MoonlightWasm', 'Moonlight', false)), true);
-    assert.equal(apps.isConsumer(app('org.omegatube.app', 'OmegaTube', false)), true);
-    const items = apps.allSorted([app('MoonLightS.MoonlightWasm', 'Moonlight', false)], false);
-    assert.deepEqual(items.map((i) => i.id), ['MoonLightS.MoonlightWasm']);
-    assert.equal(apps.allSorted([app('x', 'x', false)], false).length, 0);
+    const moonlight = app('MlWrtcTst1.MoonlightWebRTCTest', 'Moonlight WebRTC Client');
+    assert.equal(apps.isConsumer(moonlight), true);
+    assert.equal(apps.allSorted([moonlight], false)[0].id, moonlight.id);
+    assert.equal(apps.isConsumer(app('rJeHak5zRg.Spotify', 'Spotify', false)), false);
+    assert.equal(apps.allSorted([app('rJeHak5zRg.Spotify', 'Spotify', false)], true).length, 0);
+    assert.equal(apps.isConsumer(app('org.example.Test', 'Test App')), false);
 });
 
 test('system reverse-domain ids, internal apps and noise stay out', () => {

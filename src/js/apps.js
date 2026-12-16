@@ -2,9 +2,7 @@
 (function () {
     'use strict';
 
-    // Samsung's `show` flag is not reliable: it still lets many services through (e.g.
-    // ep-dataservice-app), yet can be false for installed user apps such as Moonlight (e.g.
-    // after a reinstall). List apps by their id/name instead of trusting `show`.
+    // Samsung's `show` flag still lets many services through (e.g. ep-dataservice-app).
     // Store apps have ids like "AbCdEfGhIj.Name"; a few consumer apps ship preinstalled with system ids.
     var STORE_ID = /^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$/;
     var NUMERIC_ID = /^\d{9,13}$/;
@@ -21,7 +19,9 @@
         'ZODRT12q2l.WebAccountExtension', 'ByJlgt0XeD.CastSettingsApp', 'tv6pbVMQFF.PrivacyChoices',
         '2022ePop01.SmartTV', 'w2VwCK465D.OTApp', 'J9fZJDMi1v.SecurityCenter'
     ];
-    var NOISE = /service|worker|preview|promotion|plugin|launcher|test|sdk|^ep[ -]|factory|daemon|dummy|agent|e-?manual|account|adplayer|privacy|security/i;
+    // Match "test" as a standalone name/id segment, not inside a legitimate product id such as
+    // Moonlight WebRTC's "MoonlightWebRTCTest".
+    var NOISE = /service|worker|preview|promotion|plugin|launcher|(^|[^a-z0-9])test($|[^a-z0-9])|sdk|^ep[ -]|factory|daemon|dummy|agent|e-?manual|account|adplayer|privacy|security/i;
 
     function withTimeout(promise, ms, what) {
         return new Promise(function (resolve, reject) {
@@ -108,7 +108,7 @@
 
     function isConsumer(app) {
         if (PRELOADED.indexOf(app.id) >= 0) return true;
-        if (INTERNAL.indexOf(app.id) >= 0) return false;
+        if (!app.show || INTERNAL.indexOf(app.id) >= 0) return false;
         var community = COMMUNITY_ID.test(app.id) && !SYSTEM_ID.test(app.id);
         if (!STORE_ID.test(app.id) && !NUMERIC_ID.test(app.id) && !community) return false;
         return !NOISE.test(app.name + ' ' + app.id);
@@ -181,7 +181,7 @@
     // withBuiltins: also list TV Settings, which is an action rather than an installed app.
     function allSorted(apps, showEverything, withBuiltins) {
         var items = apps
-            .filter(function (a) { return showEverything ? true : isConsumer(a); })
+            .filter(function (a) { return showEverything ? a.show : isConsumer(a); })
             .map(function (a) { return toItem(a, {}); });
         if (withBuiltins) items.push(tvSettingsItem({}));
         return items.sort(function (x, y) { return x.label.localeCompare(y.label); });
