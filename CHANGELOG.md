@@ -8,6 +8,9 @@
 - **Mix** can be added as a Quick pick and shows a thumbnail from one of its enabled sources, without switching providers. Choosing it turns on Bing, NASA APOD and Wallhaven if fewer than two sources are on.
 - **Navidrome random tracks** can be added as a Quick pick from **Add Quick pick → Navidrome**, next to playlists.
 
+### Screensaver
+- When the screen saver text has faded, holding OK now opens the screen saver menu directly instead of needing a second press. A short tap still reveals the text and toggles play/pause.
+
 ### Backgrounds
 - Wallhaven rotates across all selected topics and keeps each picture tied to its topic. Adding a topic keeps the pictures you have; removing or replacing topics drops pictures that are no longer selected, and stale in-flight requests are discarded.
 - Wallhaven leaves out anime and people pictures unless a topic explicitly asks for them.

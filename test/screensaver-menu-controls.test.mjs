@@ -72,14 +72,15 @@ test('held OK repeats cannot select the first item until the opening key is rele
 });
 
 function controls() {
-    const counts = { next: 0, prev: 0, right: 0, left: 0, holds: [] };
+    const counts = { next: 0, prev: 0, right: 0, left: 0, holds: [], shows: 0 };
     const ctx = vm.createContext({ directionDown: 0, menuOpen: false, dark: false, screenIsOff: false, chromeHidden: false,
         enterTimer: null, UI: { KEY }, touchChrome() {},
         musicReady: () => true, canAdvance: () => true,
         Music: { next: () => counts.next++, prev: () => counts.prev++ },
         prevPhoto: () => counts.left++, stepForward: () => counts.right++,
         startHold: key => counts.holds.push(key), openMenu() {}, close() {},
-        clearTimeout() {}, menuKey() {}, wakeFromDark() {}, showChrome() {} });
+        clearTimeout() {}, menuKey() {}, wakeFromDark() {},
+        showChrome() { counts.shows++; ctx.chromeHidden = false; } });
     const base = source.indexOf("UI.register('screensaver', {");
     const start = source.indexOf('function (k)', source.indexOf('onKey:', base));
     const end = source.indexOf('\n            },\n            onBack:', start) + '\n            }'.length;
@@ -99,4 +100,50 @@ test('screen saver arrows act immediately, once per press, and only OK starts a 
     handler(KEY.ENTER);
     assert.deepEqual(counts.holds, [KEY.ENTER]);
     assert.doesNotMatch(source, /openShortcut|ss-hold-direction/);
+});
+
+test('holding OK while the saver text is faded reveals it and starts the menu hold in one go', () => {
+    const { ctx, counts, handler } = controls();
+    ctx.chromeHidden = true;
+    handler(KEY.ENTER);
+    assert.equal(counts.shows, 1);
+    assert.equal(ctx.chromeHidden, false);
+    assert.deepEqual(counts.holds, [KEY.ENTER]);
+});
+
+test('the saver hold started while text is faded opens the menu when held and toggles play when tapped', () => {
+    const start = source.indexOf('    function startHold(');
+    const end = source.indexOf('\n    }', start) + '\n    }'.length;
+    const holdSource = source.slice(start, end);
+    const keyupStart = source.indexOf("    document.addEventListener('keyup', function (e) {");
+    const keyupEnd = source.indexOf('\n    });', keyupStart) + '\n    });'.length;
+    const keyupSource = source.slice(keyupStart, keyupEnd);
+    let keyup = null;
+    let callback = null;
+    let opens = 0;
+    let toggles = 0;
+    const ctx = vm.createContext({
+        directionDown: 0, open: true, menuOpen: false, menuArmed: false, UI: { KEY },
+        HOLD_MS: 400, enterTimer: null, holdKey: 0, holdFired: false,
+        window: {}, HoldRing: { start() {} },
+        togglePlay() { toggles++; },
+        setTimeout(fn) { callback = fn; ctx.enterTimer = 1; return 1; },
+        clearTimeout() { ctx.enterTimer = null; },
+        document: { addEventListener(event, cb) { if (event === 'keyup') keyup = cb; } }
+    });
+    vm.runInContext(holdSource + '\n' + keyupSource, ctx);
+
+    // Tap: releasing OK before the hold time reveals/toggles play instead of opening the menu.
+    ctx.startHold(KEY.ENTER, () => { opens++; });
+    keyup({ keyCode: KEY.ENTER });
+    assert.equal(toggles, 1);
+    assert.equal(opens, 0);
+
+    // Hold: the menu opens at HOLD_MS and releasing OK does not also toggle play.
+    ctx.startHold(KEY.ENTER, () => { opens++; });
+    callback();
+    assert.equal(opens, 1);
+    keyup({ keyCode: KEY.ENTER });
+    assert.equal(toggles, 1);
+    assert.equal(opens, 1);
 });

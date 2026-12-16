@@ -2395,6 +2395,9 @@
                 }
                 if (chromeHidden) {
                     showChrome();
+                    // Holding OK while the text is faded opens the menu without a second press;
+                    // a short tap reveals the text and toggles play/pause as usual.
+                    if (k === UI.KEY.ENTER) startHold(k, openMenu);
                     return true;
                 }
                 if (menuOpen) return menuKey(k);
