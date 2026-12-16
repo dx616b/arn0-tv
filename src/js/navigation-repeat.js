@@ -2,6 +2,9 @@
 
 /* Normalize held directional-key repeats to one fixed navigation cadence. */
 (function () {
+    // The TV's native repeat waits about half a second before firing; starting our own repeat
+    // that early turned ordinary presses on slower remotes into two moves (#117).
+    var INITIAL_DELAY_MS = 450;
     var REPEAT_INTERVAL_MS = 200;
     var DIRECTION_KEYS = { 37: true, 38: true, 39: true, 40: true };
 
@@ -39,7 +42,7 @@
                 if (!DIRECTION_KEYS[nextKey]) return false;
                 key = nextKey;
                 view = currentView;
-                timer = setTimeout(repeat, REPEAT_INTERVAL_MS);
+                timer = setTimeout(repeat, INITIAL_DELAY_MS);
                 return true;
             },
             isActive: function (testKey) { return key === testKey; },
@@ -51,6 +54,7 @@
     }
 
     window.NavigationRepeat = {
+        INITIAL_DELAY_MS: INITIAL_DELAY_MS,
         REPEAT_INTERVAL_MS: REPEAT_INTERVAL_MS,
         create: create
     };

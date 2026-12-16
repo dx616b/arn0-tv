@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Home
+- Direction keys move one item per press again: the app's hold repeat now waits 450 ms before starting, like the TV's own repeat, instead of moving twice on a slightly longer press (#117).
 - **Mix** can be added as a Quick pick and shows a thumbnail from one of its enabled sources, without switching providers. Choosing it turns on Bing, NASA APOD and Wallhaven if fewer than two sources are on.
 - **Navidrome random tracks** can be added as a Quick pick from **Add Quick pick → Navidrome**, next to playlists.
 
