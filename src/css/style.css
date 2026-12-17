@@ -993,7 +993,7 @@ html.tiles-compact #home.home-apps-multi .input .port {
 }
 
 .app .label {
-    margin-top: 18px;
+    margin-top: 12px;
     font-size: 26px;
     font-weight: 500;
     color: var(--faint);
@@ -1662,7 +1662,7 @@ html.tiles-compact .quick-home-badge {
 }
 
 .tiles-compact .app .label {
-    margin-top: 14px;
+    margin-top: 10px;
     font-size: 22px;
 }
 
