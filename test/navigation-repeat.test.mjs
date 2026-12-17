@@ -30,7 +30,7 @@ function runNext(timers) {
     return timer.delay;
 }
 
-test('held directional input repeats at one fixed cadence and stops on keyup', () => {
+test('held directional input accelerates after the first repeat and stops on keyup', () => {
     const { repeat, timers } = setup();
     const calls = [];
     let view = 'home';
@@ -43,6 +43,8 @@ test('held directional input repeats at one fixed cadence and stops on keyup', (
     assert.deepEqual(calls, [39]);
     assert.equal(runNext(timers), repeat.REPEAT_INTERVAL_MS);
     assert.deepEqual(calls, [39, 39]);
+    assert.equal(runNext(timers), repeat.ACCELERATED_INTERVAL_MS);
+    assert.deepEqual(calls, [39, 39, 39]);
 
     controller.keyup(39);
     assert.equal(timers.size, 0);
