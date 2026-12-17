@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="512mm"
+   height="512mm"
+   viewBox="0 0 512 512"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.3 (0d15f75, 2025-12-25)"
+   sodipodi:docname="stacktv.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <title
+     id="title1">Stack TV</title>
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="0.42"
+     inkscape:cx="966.66667"
+     inkscape:cy="967.85714"
+     inkscape:window-width="1920"
+     inkscape:window-height="1057"
+     inkscape:window-x="-8"
+     inkscape:window-y="-8"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g2" />
+  <defs
+     id="defs1" />
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       id="g2"
+       transform="matrix(3.7673882,0,0,3.7673882,0.37797586,198.88115)">
+      <path
+         d="m 8.8535,3.1468222 c -4.3,0 -8.0312,3.0567001 -8.0312,7.4140998 0,3.4133 2.3082,6.0137 6.1016,6.7617 l 3.0664,0.58594 c 1.4867,0.292 2.4023,1.1379 2.4023,2.3086 0,1.4307 -1.2002,2.4062 -3.1602,2.4062 -3.0667,0 -4.4578,-1.8535 -4.6484,-3.9668 L 0,19.793262 c 0.316,3.252 2.9706,7.3828 9.168,7.3828 5.3427,0 8.2832,-3.6758 8.2832,-7.2852 0,-3.284 -2.2125,-6.1124 -6.4805,-6.9258 l -3.0039,-0.58398 c -1.5493,-0.292 -2.2129,-1.1056 -2.2129,-2.2109 0,-1.2679997 1.2011,-2.4706997 3.0664,-2.4706997 2.7187,0 3.5718,1.8192 3.7305,2.8925997 L 17.041,9.2932823 C 16.56633,6.5945823 14.4495,3.1467822 8.8535,3.1467822 Z m 54.852,0 c -4.8013,0 -9.0424,2.8712001 -10.76,7.4511998 l 5.5879,15.408 c 1.5707,0.75867 3.349,1.168 5.2344,1.168 6.956,0 9.9282,-4.8772 10.656,-8.0625 l -4.7754,-1.3984 c -0.44267,1.6587 -1.9915,4.3242 -5.8809,4.3242 -3.3507,0 -6.4492,-2.5028 -6.4492,-6.8281 0,-4.844 3.3827,-7.0546997 6.3867,-7.0546997 3.952,0 5.3747,2.6976997 5.7227,4.2909997 l 4.7109,-1.5273 C 73.41193,7.6022223 70.4397,3.1467222 63.7046,3.1467222 Z m -22.754,0.48633 -8.4434,23.0549998 h 5.25 l 1.6113,-4.6816 h 8.6641 l 1.6113,4.6816 h 5.4395 L 46.7366,3.6331522 Z m -23.055,0.00195 v 4.9102001 h 6.8926 V 26.688305 h 4.9941 V 8.5453053 H 36.709 V 3.6351052 Z m 59.057,0 V 26.688105 h 4.9941 v -6.1777 l 2.5293,-2.8945 6.0391,9.0723 h 6.2285 l -8.7578,-13.07 8.7266,-9.9823998 H 90.1371 L 81.9476,13.325305 V 3.6358052 Z m -33.189,5.7207001 2.6895,7.9667997 h -5.4395 z"
+         fill="#141619"
+         id="path1" />
+      <path
+         d="m 118.5,3.6125357 -5.4434,0.019531 0.01,0.025391 h -15.088 v 4.9102 h 6.8926 V 26.710658 h 4.9961 V 8.5676577 h 4.9863 l 6.5781,18.0700003 h 5.9062 l 8.373,-23.0060003 -5.4434,-0.019531 -5.8828,17.1780003 z"
+         fill="#36d122"
+         id="path2"
+         style="fill:#00000f;fill-opacity:1" />
+    </g>
+  </g>
+  <metadata
+     id="metadata1">
+    <rdf:RDF>
+      <cc:Work
+         rdf:about="">
+        <dc:title>Stack TV</dc:title>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+</svg>
