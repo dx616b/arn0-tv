@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.19
 
 ### Home
 - All apps keeps hidden system helpers out by default, but **Show hidden apps** lets you explicitly include selected app IDs; the choice persists, stale IDs are pruned on refresh, and apps sharing a name remain separate.
