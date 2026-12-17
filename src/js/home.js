@@ -2629,7 +2629,7 @@
                 grid.appendChild(allAppsModeTile(item));
                 return;
             }
-            var tile = appTile(item, true);
+            var tile = appTile(item, false);
             if (state.showHiddenApps && item.included) {
                 tile.classList.add('app-included');
                 tile.querySelector('.label').textContent = 'Included · ' + item.label;
@@ -2639,30 +2639,8 @@
         allGridSignature = signature;
     }
 
-    // All apps can contain hundreds of entries. Keep the grid available for focus navigation,
-    // but only decode/process the focused row and one row ahead. Processing four rows at once
-    // made the first focus and fast remote navigation stutter on TV hardware.
-    function warmAllIcons(focused) {
-        var grid = $('all-grid');
-        var tiles = UI.children(grid);
-        var index = tiles.indexOf(focused);
-        if (index < 0) return;
-        var cols = window.Appearance && Appearance.gridCols ? Appearance.gridCols() : GRID_COLS;
-        var row = Math.floor(index / cols);
-        var rowCount = Math.ceil(tiles.length / cols);
-        var first = row;
-        var end = Math.min(rowCount, row + 2);
-        for (var r = first; r < end; r++) {
-            var from = r * cols;
-            var to = Math.min(tiles.length, from + cols);
-            for (var i = from; i < to; i++) {
-                if (tiles[i]._loadIcon) {
-                    tiles[i]._loadIcon();
-                    tiles[i]._loadIcon = null;
-                }
-            }
-        }
-    }
+    // All app icons are loaded when the grid is rendered; focus movement does no icon work.
+    function warmAllIcons() {}
 
     var labLogHooked = false;
 
