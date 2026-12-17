@@ -72,10 +72,11 @@
         m.className = 'mark';
         m.src = 'img/tiles/' + brand.key + '.svg';
         if (brand.pad && opts && opts.pad) {
-            m.style.top = brand.pad[0] + '%';
-            m.style.height = (100 - 2 * brand.pad[0]) + '%';
-            m.style.left = brand.pad[1] + '%';
-            m.style.width = (100 - 2 * brand.pad[1]) + '%';
+            var pad = opts.home && brand.homePad ? brand.homePad : brand.pad;
+            m.style.top = pad[0] + '%';
+            m.style.height = (100 - 2 * pad[0]) + '%';
+            m.style.left = pad[1] + '%';
+            m.style.width = (100 - 2 * pad[1]) + '%';
         }
         return m;
     }
@@ -385,7 +386,7 @@
                 word.style.color = item.brand.fg;
                 tile.appendChild(word);
             } else {
-                tile.appendChild(markEl(item.brand, { pad: true }));
+                tile.appendChild(markEl(item.brand, { pad: true, home: true }));
             }
         } else {
             tile.style.background = glassBg('hsl(' + hue(item.label) + ',32%,28%)');
