@@ -1645,7 +1645,8 @@ html.tiles-compact .quick-home-badge {
     /* Same tile width as Home comfortable apps. */
     grid-template-columns: repeat(5, calc((1680px - 4 * 36px) / 5));
     column-gap: 36px;
-    row-gap: 34px;
+    /* Three standard rows should fit the All apps viewport without a focus nudge. */
+    row-gap: 24px;
     transition: transform 0.22s ease-out;
 }
 
