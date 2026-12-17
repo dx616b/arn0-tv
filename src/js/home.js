@@ -2071,6 +2071,15 @@
         }, HOME_IDLE_MS);
     }
 
+    // The first directional key after the Home selection fades should wake the tile only.
+    // Holding the key still starts the normal repeat, so movement begins on the next repeat.
+    function wakeHomeIdle() {
+        var home = $('home');
+        if (!home || (!idleFocusEl && !home.querySelector('.idle-focus-hidden'))) return false;
+        resetHomeIdleTimer();
+        return true;
+    }
+
     function isMusicControl(el) {
         return el === $('music-btn-prev')
             || el === $('music-btn-play')
@@ -3396,6 +3405,9 @@
             // Hold ▲ is handled separately; a tap performs normal row navigation.
             // Hold OK on an app/console starts rearrange; while moving, ◀▶ swap and OK places.
             onKey: function (k) {
+                if ((k === KEY.LEFT || k === KEY.RIGHT || k === KEY.UP || k === KEY.DOWN) && wakeHomeIdle()) {
+                    return true;
+                }
                 if (rearrange.active) {
                     if (k === KEY.LEFT) return rearrangeMove(-1);
                     if (k === KEY.RIGHT) return rearrangeMove(1);
