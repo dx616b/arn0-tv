@@ -42,12 +42,8 @@
     function scrollDetails(direction) {
         var body = $('system-info-body');
         var top = nextDetailScrollTop(body.scrollTop, body.clientHeight, body.scrollHeight, direction);
-        if (typeof body.scrollTo === 'function') {
-            try {
-                body.scrollTo({ top: top, behavior: 'smooth' });
-                return;
-            } catch (e) { /* Older TV WebViews use the direct fallback. */ }
-        }
+        // Remote arrows can arrive before a smooth scroll finishes. Overlapping smooth
+        // animations made Resource details visibly stutter and sometimes land between rows.
         body.scrollTop = top;
     }
 

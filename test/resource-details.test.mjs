@@ -51,12 +51,13 @@ test('resource details reports used RAM bytes and percentage, rejecting invalid 
     assert.doesNotMatch(source, /Available RAM/);
 });
 
-test('Resource Details remote scrolling advances smoothly and clamps to the content bounds', () => {
+test('Resource Details remote scrolling advances directly and clamps to the content bounds', () => {
     assert.equal(context.nextDetailScrollTop(0, 600, 1200, -1), 0);
     assert.equal(context.nextDetailScrollTop(0, 600, 1200, 1), 120);
     assert.equal(context.nextDetailScrollTop(590, 600, 1200, 1), 600);
     context.scrollDetails(1);
-    assert.deepEqual(JSON.parse(JSON.stringify(scrollBody.scrollRequest)), { top: 120, behavior: 'smooth' });
+    assert.equal(scrollBody.scrollTop, 120);
+    assert.equal(scrollBody.scrollRequest, undefined);
     const css = readFileSync(new URL('../src/css/style.css', import.meta.url), 'utf8');
     assert.match(css, /#system-info-refresh \{[^}]*position: sticky/);
     assert.doesNotMatch(css.match(/#system-info-body \.resource-toolbar \{([^}]+)\}/)[1], /background:|position: sticky/);
