@@ -33,14 +33,15 @@ test('store and numeric ids are still listed', () => {
     assert.equal(apps.isConsumer(app('3201907018807', 'YouTube')), true);
 });
 
-test('hidden apps stay out, but a product id ending in Test is not a test app', () => {
+test('user apps remain listed despite development or service words', () => {
     const apps = appsApi();
-    const moonlight = app('MlWrtcTst1.MoonlightWebRTCTest', 'Moonlight WebRTC Client');
-    assert.equal(apps.isConsumer(moonlight), true);
-    assert.equal(apps.allSorted([moonlight], false)[0].id, moonlight.id);
+    const examples = [
+        app('MlWrtcTst1.MoonlightWebRTCTest', 'Moonlight WebRTC Client'),
+        app('devtools01.TestService', 'Test Service'),
+        app('com.example.preview-plugin', 'Preview Plugin')
+    ];
+    assert.deepEqual(apps.allSorted(examples, false).map((item) => item.id).sort(), examples.map((item) => item.id).sort());
     assert.equal(apps.isConsumer(app('rJeHak5zRg.Spotify', 'Spotify', false)), false);
-    assert.equal(apps.allSorted([app('rJeHak5zRg.Spotify', 'Spotify', false)], true).length, 0);
-    assert.equal(apps.isConsumer(app('org.example.Test', 'Test App')), false);
 });
 
 test('explicit inclusion exposes only chosen hidden apps in the normal list', () => {
@@ -58,7 +59,7 @@ test('system reverse-domain ids, internal apps and noise stay out', () => {
     const apps = appsApi();
     assert.equal(apps.isConsumer(app('org.tizen.volume-setting', 'Volume')), false);
     assert.equal(apps.isConsumer(app('com.samsung.tv.ep-dataservice-app', 'Data')), false);
-    assert.equal(apps.isConsumer(app('org.example.updater-service', 'Updater Service')), false);
+    assert.equal(apps.isConsumer(app('org.example.updater-service', 'Updater Service')), true);
     assert.equal(apps.isConsumer(app('adplatform.ADPlayer', 'ADPlayer')), false);
 });
 

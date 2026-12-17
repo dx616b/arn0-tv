@@ -19,10 +19,6 @@
         'ZODRT12q2l.WebAccountExtension', 'ByJlgt0XeD.CastSettingsApp', 'tv6pbVMQFF.PrivacyChoices',
         '2022ePop01.SmartTV', 'w2VwCK465D.OTApp', 'J9fZJDMi1v.SecurityCenter'
     ];
-    // Match "test" as a standalone name/id segment, not inside a legitimate product id such as
-    // Moonlight WebRTC's "MoonlightWebRTCTest".
-    var NOISE = /service|worker|preview|promotion|plugin|launcher|(^|[^a-z0-9])test($|[^a-z0-9])|sdk|^ep[ -]|factory|daemon|dummy|agent|e-?manual|account|adplayer|privacy|security/i;
-
     function withTimeout(promise, ms, what) {
         return new Promise(function (resolve, reject) {
             var timer = setTimeout(function () { reject(new Error(what + ': the TV did not respond')); }, ms);
@@ -111,7 +107,7 @@
         if (!app.show || INTERNAL.indexOf(app.id) >= 0) return false;
         var community = COMMUNITY_ID.test(app.id) && !SYSTEM_ID.test(app.id);
         if (!STORE_ID.test(app.id) && !NUMERIC_ID.test(app.id) && !community) return false;
-        return !NOISE.test(app.name + ' ' + app.id);
+        return true;
     }
 
     // Everything launchable with a name, minus ourselves. Curated entries match against this,

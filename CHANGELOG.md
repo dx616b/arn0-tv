@@ -4,7 +4,7 @@
 
 ### Home
 - All apps keeps hidden system helpers out by default, but **Show hidden apps** lets you explicitly include selected app IDs; the choice persists, stale IDs are pruned on refresh, and apps sharing a name remain separate.
-- App IDs containing `Test` inside a product name (such as Moonlight WebRTC) are no longer mistaken for test apps.
+- User-installed apps are not hidden just because their name or ID contains development words such as `test`, `dev`, `preview`, `service`, or `plugin`.
 
 ## 0.9.18
 
