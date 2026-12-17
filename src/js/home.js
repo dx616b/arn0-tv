@@ -3303,7 +3303,9 @@
             e.stopImmediatePropagation();
             var tap = !settingsUpFired && !settingsUpCancelled && settingsHoldAllowed();
             resetSettingsUp();
-            if (tap) UI.moveFocus(-1, 0);
+            if (tap) {
+                if (!window.Home || !Home.wakeHomeIdle || !Home.wakeHomeIdle()) UI.moveFocus(-1, 0);
+            }
         }, true);
         document.addEventListener('visibilitychange', function () { if (document.hidden) resetSettingsUp(); });
         window.addEventListener('blur', resetSettingsUp);
@@ -3680,6 +3682,7 @@
         updateClock: updateClock,
         updateWeather: updateWeather,
         updateHeaderSeparators: updateHeaderSeparators,
+        wakeHomeIdle: wakeHomeIdle,
         updateSystemStats: updateSystemStats,
         reloadApps: loadApps,
         miniTile: miniTile,
