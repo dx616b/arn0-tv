@@ -52,15 +52,15 @@ test('reopening unchanged All apps retains its tiles, loaded images and scroll p
     assert.equal(f.grid._pos, -400);
     assert.equal(f.builds(), 20, 'app tiles are not rebuilt when the grid is unchanged');
     assert.equal(f.resets(), 1);
-    assert.equal(f.loads(), 15, 'cached nearby tiles are not loaded again');
+    assert.equal(f.loads(), 10, 'cached nearby tiles are not loaded again');
 });
 
 test('retained All apps still lazy-loads previously unvisited rows', () => {
     const f = setup(60);
     f.ctx.renderAll();f.ctx.warmAllIcons(f.grid.children[0]);
-    assert.equal(f.loads(), 15);
+    assert.equal(f.loads(), 10);
     f.ctx.renderAll();f.ctx.warmAllIcons(f.grid.children[30]);
-    assert.equal(f.loads(), 35, 'only the newly reached row and its neighbours are loaded');
+    assert.equal(f.loads(), 20, 'only the newly reached row and its neighbour are loaded');
 });
 
 test('catalogue and appearance changes invalidate the retained grid', () => {

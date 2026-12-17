@@ -2582,7 +2582,8 @@
     }
 
     // All apps can contain hundreds of entries. Keep the grid available for focus navigation,
-    // but only decode/process native icons for the focused row and nearby rows.
+    // but only decode/process the focused row and one row ahead. Processing four rows at once
+    // made the first focus and fast remote navigation stutter on TV hardware.
     function warmAllIcons(focused) {
         var grid = $('all-grid');
         var tiles = UI.children(grid);
@@ -2591,8 +2592,8 @@
         var cols = window.Appearance && Appearance.gridCols ? Appearance.gridCols() : GRID_COLS;
         var row = Math.floor(index / cols);
         var rowCount = Math.ceil(tiles.length / cols);
-        var first = Math.max(0, row - 1);
-        var end = Math.min(rowCount, row + 3);
+        var first = row;
+        var end = Math.min(rowCount, row + 2);
         for (var r = first; r < end; r++) {
             var from = r * cols;
             var to = Math.min(tiles.length, from + cols);
