@@ -366,6 +366,7 @@
         if (cached) {
             img._stored = true;
             img.src = cached;
+            show();
         } else {
             img.src = raw;
             readIcon(key).then(function (value) {
@@ -373,6 +374,7 @@
                 iconCache[key] = value;
                 img._stored = true;
                 img.src = value;
+                show();
             });
         }
     }
