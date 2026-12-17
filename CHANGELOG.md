@@ -5,6 +5,7 @@
 ### Home
 - All apps keeps hidden system helpers out by default, but **Show hidden apps** lets you explicitly include selected app IDs; the choice persists, stale IDs are pruned on refresh, and apps sharing a name remain separate.
 - User-installed apps are not hidden just because their name or ID contains development words such as `test`, `dev`, `preview`, `service`, or `plugin`.
+- The TV tile mark is enlarged to match the visual weight of the other app icons.
 
 ## 0.9.18
 
