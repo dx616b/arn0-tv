@@ -284,38 +284,96 @@
         }
     }
 
-    // Processed icons are kept for the session, so each one is only drawn to a canvas once.
+    // Native icons are processed once and kept across restarts. The key includes the installed
+    // app identity, version and native path, so an update or icon replacement gets fresh work.
     var iconCache = {};
+    var iconDbPromise = null;
+
+    function iconCacheKey(item, path) {
+        return String(item && item.id || '') + '|' + String(item && item.version || '') + '|' + String(path || '');
+    }
+
+    function iconDb() {
+        if (!window.indexedDB) return Promise.resolve(null);
+        if (iconDbPromise) return iconDbPromise;
+        iconDbPromise = new Promise(function (resolve) {
+            var request;
+            try { request = indexedDB.open('arn0-icons', 1); } catch (e) { resolve(null); return; }
+            request.onupgradeneeded = function () {
+                if (!request.result.objectStoreNames.contains('icons')) request.result.createObjectStore('icons');
+            };
+            request.onsuccess = function () { resolve(request.result); };
+            request.onerror = function () { resolve(null); };
+        });
+        return iconDbPromise;
+    }
+
+    function readIcon(key) {
+        return iconDb().then(function (db) {
+            if (!db) return null;
+            return new Promise(function (resolve) {
+                var tx;
+                try {
+                    tx = db.transaction('icons', 'readonly');
+                    var request = tx.objectStore('icons').get(key);
+                    request.onsuccess = function () { resolve(request.result || null); };
+                    request.onerror = function () { resolve(null); };
+                } catch (e) { resolve(null); }
+            });
+        });
+    }
+
+    function writeIcon(key, value) {
+        if (!value) return;
+        iconDb().then(function (db) {
+            if (!db) return;
+            try { db.transaction('icons', 'readwrite').objectStore('icons').put(value, key); } catch (e) { /* optional cache */ }
+        });
+    }
 
     // Installed apps report a native path; it may or may not be readable from a web app.
     // pad: optional [vertical, horizontal] inset % override after auto-trim.
-    function tryIcon(tile, mono, path, pad) {
+    function tryIcon(tile, mono, path, pad, key) {
         var img = new Image();
         img.className = 'icon';
-        if (iconCache[path]) img._ready = true;
+        var raw = path.charAt(0) === '/' ? 'file://' + path : path;
+        var cached = iconCache[key];
         if (pad) {
             img.style.top = pad[0] + '%';
             img.style.height = (100 - 2 * pad[0]) + '%';
             img.style.left = pad[1] + '%';
             img.style.width = (100 - 2 * pad[1]) + '%';
         }
+        function show(url) {
+            if (img._shown) return;
+            img._shown = true;
+            mono.style.display = 'none';
+            if (url && url !== img.src) img.src = url;
+            else if (!img.parentNode) tile.appendChild(img);
+        }
         img.onload = function () {
-            if (img._ready) {
-                mono.style.display = 'none';
-                if (!img.parentNode) tile.appendChild(img);
-                return;
-            }
+            if (img._stored) { show(); return; }
             trimIconPadding(img, function (url) {
-                img._ready = true;
-                iconCache[path] = url || img.src;
+                var value = url || img.src;
+                iconCache[key] = value;
+                writeIcon(key, value);
+                img._stored = true;
                 if (url) img.src = url;
-                else {
-                    mono.style.display = 'none';
-                    tile.appendChild(img);
-                }
+                else show();
             });
         };
-        img.src = iconCache[path] || (path.charAt(0) === '/' ? 'file://' + path : path);
+        if (cached) {
+            img._stored = true;
+            img.src = cached;
+        } else {
+            img.src = raw;
+            readIcon(key).then(function (value) {
+                if (!value || img._stored) return;
+                iconCache[key] = value;
+                img._stored = true;
+                img.src = value;
+            });
+        }
     }
 
     function tileFace(item, deferIcon) {
@@ -335,9 +393,9 @@
             tile.appendChild(mono);
             if (item.iconPath) {
                 if (deferIcon) {
-                    tile._loadIcon = function () { tryIcon(tile, mono, item.iconPath, item.iconPad); };
+                    tile._loadIcon = function () { tryIcon(tile, mono, item.iconPath, item.iconPad, iconCacheKey(item, item.iconPath)); };
                 } else {
-                    tryIcon(tile, mono, item.iconPath, item.iconPad);
+                    tryIcon(tile, mono, item.iconPath, item.iconPad, iconCacheKey(item, item.iconPath));
                 }
             }
         }
@@ -802,7 +860,7 @@
                 }
                 var mono = el('div', 'mono', initials(item.label).toUpperCase());
                 logo.appendChild(mono);
-                if (item.iconPath) tryIcon(logo, mono, item.iconPath, item.iconPad);
+                if (item.iconPath) tryIcon(logo, mono, item.iconPath, item.iconPad, iconCacheKey(item, item.iconPath));
             }
         });
         if (plugged) {
@@ -3169,8 +3227,8 @@
         apps.forEach(function (app) {
             var old = previous[app.id];
             if (old && (old.iconPath !== app.iconPath || (old.version || '') !== (app.version || ''))) {
-                delete iconCache[old.iconPath];
-                delete iconCache[app.iconPath];
+                delete iconCache[iconCacheKey(old, old.iconPath)];
+                delete iconCache[iconCacheKey(app, app.iconPath)];
             }
         });
         state.appsSig = sig;

@@ -85,15 +85,16 @@ test('app updates invalidate processed icons even when the icon path is unchange
     const old = { id: 'app1', name: 'App', show: true, iconPath: '/icons/app.png', version: '1.0' };
     let repaints = 0;
     const ctx = vm.createContext({ state: { apps: [old], appsSig: null },
-        iconCache: { '/icons/app.png': 'old-processed-image' },
+        iconCache: { 'app1|1.0|/icons/app.png': 'old-processed-image' },
+        iconCacheKey: (item, path) => `${item.id}|${item.version || ''}|${path || ''}`,
         renderHome: () => repaints++, UI: { isVisible: () => false }, listeners: [] });
     vm.runInContext(fn('setApps'), ctx);
     ctx.setApps([{ ...old, version: '2.0' }]);
-    assert.equal(ctx.iconCache['/icons/app.png'], undefined);
+    assert.equal(ctx.iconCache['app1|1.0|/icons/app.png'], undefined);
     assert.equal(repaints, 1);
-    ctx.iconCache['/icons/app.png'] = 'updated-processed-image';
+    ctx.iconCache['app1|2.0|/icons/app.png'] = 'updated-processed-image';
     ctx.setApps([{ ...old, version: '2.0' }]);
-    assert.equal(ctx.iconCache['/icons/app.png'], 'updated-processed-image');
+    assert.equal(ctx.iconCache['app1|2.0|/icons/app.png'], 'updated-processed-image');
     assert.equal(repaints, 1, 'unchanged refreshes do not invalidate anything');
 });
 
