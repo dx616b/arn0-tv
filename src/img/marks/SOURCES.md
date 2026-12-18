@@ -39,6 +39,7 @@ Trademarks belong to their owners; used here only to identify apps and devices.
 - kodi.svg: https://commons.wikimedia.org/wiki/File:Kodi-top-bottom.svg (XBMC Foundation, PD-textlogo per Wikimedia Commons; trademarked; adapted for Arn0+)
 - amc.svg: https://commons.wikimedia.org/wiki/File:AMC%2B_logo.png (Ardi3005, CC BY-SA 4.0; converted to SVG and modified for Arn0+)
 - vetro.svg: https://github.com/andrearicci93/vetro/blob/main/app/icon.png (Vetro / andrearicci93, MIT repository; original PNG modified for Arn0+)
+- sportsnet.svg: https://commons.wikimedia.org/wiki/File:Sportsnet_icon.png (Sportsnet / Rogers Sports & Media; PD-textlogo per Wikimedia Commons; trademarked; SVG adaptation for Arn0+)
 - internet.svg: original globe mark for the TV browser tile (CC0)
 - livetv.svg: original TV mark for the Live TV tile (CC0)
 - tvsettings.svg: original symmetric rounded gear mark for the TV Settings tile (CC0)
