@@ -42,6 +42,17 @@
         return !test || test.test(wallhavenTopicQuery(topicKey));
     }
 
+    function wallhavenTopicAllowsGames(topicKey) {
+        return /(^|[^a-z])(?:video[\s-]+)?games?([^a-z]|$)/i.test(wallhavenTopicQuery(topicKey));
+    }
+
+    function wallhavenHasGameTag(tags) {
+        return (Array.isArray(tags) ? tags : []).some(function (tag) {
+            var name = tag && tag.name ? String(tag.name).trim() : '';
+            return /(^|[^a-z])(?:video[\s-]+)?games?([^a-z]|$)/i.test(name);
+        });
+    }
+
     function wallhavenTopicKeys() {
         return LiveState.wallhavenTopics && LiveState.wallhavenTopics.length
             ? LiveState.wallhavenTopics.slice()
@@ -119,6 +130,8 @@
         if (!w || !w.path || !w.id) return null;
         // Honour selected category even if the API ignores a bad flags string.
         if (!wallhavenCategoryAllowed(w.category, topicKey)) return null;
+        // Game-tagged pictures stay out unless the topic explicitly asks for games.
+        if (!wallhavenTopicAllowsGames(topicKey) && wallhavenHasGameTag(w.tags)) return null;
         // Landscape preferred (API ratios=16x9); still drop portraits unless Portrait photos is On.
         if (!PhotoUtil.allowPortrait() && w.dimension_x > 0 && w.dimension_y > 0 &&
                 w.dimension_x < w.dimension_y) {
@@ -143,16 +156,43 @@
         return entry;
     }
 
-    // After one failed detail request, stop asking for ten minutes; the photo still shows without its caption.
+    // After one failed detail request, stop asking for ten minutes; unverified pictures stay out.
+    var wallhavenDetails = Object.create(null);
+    var wallhavenDetailInflight = Object.create(null);
     function fetchWallhavenDetail(id) {
-        if (!id || LiveState.wallhavenDetailDownUntil > Date.now()) return Promise.resolve(null);
-        return xhrGet(wallhavenApi('/w/' + encodeURIComponent(id))).then(function (res) {
-            return (res && res.data) || null;
+        if (!id) return Promise.resolve(null);
+        if (wallhavenDetails[id]) return Promise.resolve(wallhavenDetails[id]);
+        if (LiveState.wallhavenDetailDownUntil > Date.now()) return Promise.resolve(null);
+        if (wallhavenDetailInflight[id]) return wallhavenDetailInflight[id];
+        var request = xhrGet(wallhavenApi('/w/' + encodeURIComponent(id))).then(function (res) {
+            var full = (res && res.data) || null;
+            if (full) {
+                wallhavenDetails[id] = full;
+                var keys = Object.keys(wallhavenDetails);
+                if (keys.length > 100) delete wallhavenDetails[keys[0]];
+            }
+            return full;
         }, function (e) {
             LiveState.wallhavenDetailDownUntil = Date.now() + 10 * 60 * 1000;
             DevLog.log('Live wallpaper: Wallhaven detail failed (paused 10 min): ' +
                 (e && e.message ? e.message : e));
             return null;
+        }).then(function (full) {
+            delete wallhavenDetailInflight[id];
+            return full;
+        });
+        wallhavenDetailInflight[id] = request;
+        return request;
+    }
+
+    function prepareWallhavenImage(w, topicKey) {
+        var entry = parseWallhavenImage(w, topicKey);
+        if (!entry || wallhavenTopicAllowsGames(topicKey) || Array.isArray(w.tags)) {
+            return Promise.resolve(entry);
+        }
+        // Search rows omit tags, so inspect detail before allowing an unqualified picture into rotation.
+        return fetchWallhavenDetail(w.id).then(function (full) {
+            return !full || wallhavenHasGameTag(full.tags) ? null : entry;
         });
     }
 
@@ -216,46 +256,76 @@
         if (!search) {
             search = st.wallhavenTopicSearches[topicKey] = { page: 1, seed: '', wrapped: false, pendingEntries: [] };
         }
-        while (search.pendingEntries && search.pendingEntries.length) {
-            var pending = search.pendingEntries.shift();
-            if (!pending || !wallhavenTopicAllowed(pending.whTopic)) continue;
-            st.wallhavenTopicCursor = (slot + 1) % topics.length;
-            return Promise.resolve({ entries: [pending] });
+
+        function nextPending() {
+            while (search.pendingEntries && search.pendingEntries.length) {
+                var pending = search.pendingEntries.shift();
+                if (!pending) continue;
+                if (pending.wallhavenRaw) {
+                    return prepareWallhavenImage(pending.wallhavenRaw, pending.whTopic).then(function (entry) {
+                        if (!entry || !wallhavenTopicAllowed(entry.whTopic)) return nextPending();
+                        return { entries: [entry] };
+                    });
+                }
+                if (!wallhavenTopicAllowed(pending.whTopic)) continue;
+                return { entries: [pending] };
+            }
+            return null;
         }
-        var page = search.page || 1;
-        var seed = search.seed || '';
-        var path = wallhavenSearchPath(page, seed, topicKey);
-        DevLog.log('Live wallpaper: Wallhaven ' + path.replace(/^\//, '') +
-            ' (topic ' + wallhavenTopicMeta(topicKey).label + ')');
-        return xhrGet(wallhavenApi(path)).then(function (res) {
-            // Topics changed while this search ran: discard results for the old selection.
-            if (signature !== wallhavenTopicSignature()) {
-                return { entries: [], stale: true };
-            }
-            st.wallhavenTopicCursor = (slot + 1) % topics.length;
-            var list = (res && Array.isArray(res.data)) ? res.data : [];
-            var meta = (res && res.meta) || {};
-            if (meta.seed && !search.seed) search.seed = String(meta.seed);
-            var entries = list.map(function (w) {
-                return parseWallhavenImage(w, topicKey);
-            }).filter(Boolean);
-            if (!entries.length) {
-                if (page > 1 && !search.wrapped) {
-                    search.page = 1;
-                    search.seed = '';
-                    search.wrapped = true;
-                    return { entries: [], wrapped: true };
+
+        function fetchSearchPage() {
+            var page = search.page || 1;
+            var seed = search.seed || '';
+            var path = wallhavenSearchPath(page, seed, topicKey);
+            DevLog.log('Live wallpaper: Wallhaven ' + path.replace(/^\//, '') +
+                ' (topic ' + wallhavenTopicMeta(topicKey).label + ')');
+            return xhrGet(wallhavenApi(path)).then(function (res) {
+                // Topics changed while this search ran: discard results for the old selection.
+                if (signature !== wallhavenTopicSignature()) {
+                    return { entries: [], stale: true };
                 }
-                if (topics.length > 1 && (tries || 0) < topics.length - 1) {
-                    return fetchWallhavenPageNow((tries || 0) + 1);
-                }
-                if (page <= 1) throw new Error('empty Wallhaven topic: ' + wallhavenTopicMeta(topicKey).label);
-                return { entries: [], done: true };
+                st.wallhavenTopicCursor = (slot + 1) % topics.length;
+                var list = (res && Array.isArray(res.data)) ? res.data : [];
+                var meta = (res && res.meta) || {};
+                if (meta.seed && !search.seed) search.seed = String(meta.seed);
+                search.pendingEntries = list.map(function (w) {
+                    return { wallhavenRaw: w, whTopic: topicKey };
+                });
+                var first = nextPending();
+                return Promise.resolve(first).then(function (entryResult) {
+                    if (!entryResult) {
+                        if (list.length) {
+                            search.page = page + 1;
+                            search.wrapped = false;
+                            return { entries: [], done: true };
+                        }
+                        if (page > 1 && !search.wrapped) {
+                            search.page = 1;
+                            search.seed = '';
+                            search.wrapped = true;
+                            return { entries: [], wrapped: true };
+                        }
+                        if (topics.length > 1 && (tries || 0) < topics.length - 1) {
+                            return fetchWallhavenPageNow((tries || 0) + 1);
+                        }
+                        if (page <= 1) throw new Error('empty Wallhaven topic: ' + wallhavenTopicMeta(topicKey).label);
+                        return { entries: [], done: true };
+                    }
+                    search.page = page + 1;
+                    search.wrapped = false;
+                    return entryResult;
+                });
+            });
+        }
+
+        var pendingResult = nextPending();
+        if (!pendingResult) return fetchSearchPage();
+        return Promise.resolve(pendingResult).then(function (result) {
+            if (result) {
+                st.wallhavenTopicCursor = (slot + 1) % topics.length;
+                return result;
             }
-            search.page = page + 1;
-            search.wrapped = false;
-            search.pendingEntries = entries.slice(1);
-            return { entries: [entries[0]] };
+            return fetchSearchPage();
         });
     }
 

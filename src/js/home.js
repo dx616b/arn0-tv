@@ -121,16 +121,8 @@
             .replace(/hsl\(([^)]+)\)/g, function (_, body) { return 'hsla(' + body + ',' + alpha + ')'; });
     }
 
-    // Shared "no background" glyph for the Background → Off Quick pick (Home tile and the
-    // Add-shortcut menu's mini preview) — a crossed-out picture frame reads as "no wallpaper
-    // image", which is what Off actually means here (not the TV/screen itself turning off).
-    var BG_OFF_ICON = '<svg class="quick-off-icon" viewBox="0 0 24 24" fill="none">' +
-        '<rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/>' +
-        '<circle cx="8.5" cy="9.5" r="1.4" fill="currentColor"/>' +
-        '<path d="M4 16l4.5-5 3.5 4 2.5-2.8 3.8 4.6" stroke="currentColor" stroke-width="1.8" ' +
-            'stroke-linecap="round" stroke-linejoin="round"/>' +
-        '<path d="M2.5 2.5l19 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
-        '</svg>';
+    // Shared Pepicons Print "photo off" glyph for both Background → Off previews.
+    var BG_OFF_ICON = '<img class="quick-glyph quick-off-glyph" src="img/quickpick/photo-off.svg" alt="">';
 
 
     var ICON_PX = 192;
@@ -379,8 +371,9 @@
         }
     }
 
-    function tileFace(item, deferIcon) {
+    function tileFace(item, deferIcon, markOptions) {
         var tile = el('div', 'tile');
+        markOptions = markOptions || { pad: true, home: true };
         if (item && item.id === 'OdaTVApp00.Launcher') tile.classList.add('tile-oda-icon');
         if (item.brand) {
             tile.style.background = glassBg(item.brand.bg);
@@ -389,7 +382,7 @@
                 word.style.color = item.brand.fg;
                 tile.appendChild(word);
             } else {
-                tile.appendChild(markEl(item.brand, { pad: true, home: true }));
+                tile.appendChild(markEl(item.brand, markOptions));
             }
         } else {
             tile.style.background = glassBg('hsl(' + hue(item.label) + ',32%,28%)');
@@ -406,9 +399,9 @@
         return tile;
     }
 
-    function appTile(item, deferIcon) {
+    function appTile(item, deferIcon, markOptions) {
         var wrap = el('div', 'app');
-        var face = tileFace(item, deferIcon);
+        var face = tileFace(item, deferIcon, markOptions);
         wrap.appendChild(face);
         if (face._loadIcon) {
             wrap._loadIcon = face._loadIcon;
@@ -632,6 +625,27 @@
         }] })[0] || null;
     }
 
+    var QUICK_PICK_GLYPHS = {
+        radio: 'img/quickpick/radio.svg',
+        'radio-list': 'img/quickpick/radio.svg',
+        soma: 'img/quickpick/radio.svg',
+        playlist: 'img/quickpick/music-note-double.svg',
+        'navidrome-random': 'img/quickpick/shuffle.svg',
+        photo: 'img/quickpick/photo.svg',
+        live: 'img/quickpick/cloud.svg',
+        screensaver: 'img/quickpick/moon.svg',
+        'samsung-home': 'img/tiles/samsunghome.svg'
+    };
+
+    function appendQuickGlyph(target, path, className) {
+        if (!path) return;
+        var img = el('img', className || 'quick-glyph');
+        img.alt = '';
+        img.src = path;
+        img.onerror = function () { img.classList.add('hidden'); };
+        target.appendChild(img);
+    }
+
     function quickPickTile(item, index) {
         var wrap = el('div', 'quick-item');
         var face;
@@ -646,7 +660,7 @@
                     iconPath: ''
                 };
             }
-            face = tileFace(appItem);
+            face = tileFace(appItem, false, { pad: true, home: false });
         } else if (item.type === 'console') {
             var brand = findBrand(item.brand || '') || { bg: '#2a2f3a', fg: '#fff', mark: null };
             face = el('div', 'tile quick-tile quick-tile-console');
@@ -678,26 +692,15 @@
             if (item.type === 'usb' && !usbPresent(item.usb)) wrap.classList.add('usb-off');
         } else {
             face = el('div', 'tile quick-tile quick-tile-' + item.type);
-            var somaIcon = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13a1 1 0 0 1 1-1c6.1 0 11 4.9 11 11a1 1 0 1 1-2 0c0-5-4-9-9-9a1 1 0 0 1-1-1z"/><path d="M3 8a1 1 0 0 1 1-1c8.8 0 16 7.2 16 16a1 1 0 1 1-2 0C18 15.6 11.4 9 3 9H3a1 1 0 0 1 0-1z"/><circle cx="4" cy="20" r="2"/></svg>';
-            var icons = {
-                radio: somaIcon,
-                'radio-list': somaIcon,
-                soma: somaIcon,
-                playlist: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h9v1.8H3zm0 4h9v1.8H3zm0 4h7v1.8H3zm13-7.5 5-1v8.2a1.6 1.6 0 1 1-1.4-1.6V7l-2 .4v5.3a1.6 1.6 0 1 1-1.4-1.6V5.5z"/></svg>',
-                'navidrome-random': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h9v1.8H3zm0 4h9v1.8H3zm0 4h7v1.8H3zm13-7.5 5-1v8.2a1.6 1.6 0 1 1-1.4-1.6V7l-2 .4v5.3a1.6 1.6 0 1 1-1.4-1.6V5.5z"/></svg>',
-                background: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5H3v14h18zM5 7h14v10H5zm2 8 3.2-4 2.4 3 1.8-2 2.6 3z"/><circle cx="9" cy="10" r="1.2"/></svg>',
-                'live-provider': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5H3v14h18zM5 7h14v10H5zm2 8 3.2-4 2.4 3 1.8-2 2.6 3z"/><circle cx="9" cy="10" r="1.2"/><path d="M17.5 3.5a3 3 0 0 0-2.9 2.4A2.2 2.2 0 0 0 15.2 10h4.5a1.8 1.8 0 0 0 .1-3.6 2.5 2.5 0 0 0-2.3-2.9z"/></svg>',
-                screensaver: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 3.1a9 9 0 1 0 7.7 13.6A7.4 7.4 0 0 1 13.2 3.1z"/></svg>',
-                'samsung-home': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5 3 10v10.5h6v-6h6v6h6V10z"/></svg>'
-            };
-            var graphic = icons[item.type] || icons.background;
-            if (item.type === 'background' && item.mode === 'live') {
-                graphic = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18h12a4 4 0 0 0 .4-8A6.5 6.5 0 0 0 6 9a4.5 4.5 0 0 0 0 9z"/><path d="M10 12v4l3-2z"/></svg>';
-            } else if (item.type === 'background' && item.mode === 'off') {
-                graphic = BG_OFF_ICON;
-            }
             face.style.background = glassBg(quickPickColor(item));
-            face.innerHTML = graphic;
+            if (item.type === 'background' && item.mode === 'off') {
+                face.innerHTML = BG_OFF_ICON;
+            } else {
+                var glyphPath = item.type === 'background'
+                    ? QUICK_PICK_GLYPHS[item.mode === 'live' ? 'live' : 'photo']
+                    : QUICK_PICK_GLYPHS[item.type];
+                appendQuickGlyph(face, glyphPath || QUICK_PICK_GLYPHS.photo);
+            }
             var image = '';
             if (item.type === 'background' && (item.mode === 'photo' || item.mode === 'live')) {
                 var preview = item.mode === 'live' ? liveBackgroundPreview() : localBackgroundPreview();
@@ -2124,19 +2127,15 @@
         var mini = el('div', 'mini');
         var tile = el('div', 'tile quick-menu-mini quick-menu-' + kind);
         var icons = {
-            app: '<svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg>',
-            radio: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-5.7 16l1.3-1.6A7 7 0 1 1 19 12h2a9 9 0 0 0-9-9zm-1 12v6l5-3z"/></svg>',
-            playlist: '<svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 5h12v2H4zm0 5h9v2H4zm14-1 4 3-4 3z"/></svg>',
-            background: '<svg viewBox="0 0 24 24"><path d="M21 19V5H3v14h18zM5 7h14v10H5zm2 8 3.2-4 2.4 3 1.8-2 2.6 3z"/><circle cx="9" cy="10" r="1.2"/></svg>'
+            app: '<svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg>'
         };
-        var graphic = icons[kind] || icons.background;
-        if (kind === 'background' && variant === 'live') {
-            graphic = '<svg viewBox="0 0 24 24"><path d="M6 18h12a4 4 0 0 0 .4-8A6.5 6.5 0 0 0 6 9a4.5 4.5 0 0 0 0 9zm0-2a2.5 2.5 0 0 1 .2-5 4.5 4.5 0 0 1 8.7-.7 2 2 0 0 1 2.7 2.2 2 2 0 0 1 .4 3.5z"/><path d="M10 12v4l3-2z"/></svg>';
-        } else if (kind === 'background' && variant === 'off') {
-            graphic = BG_OFF_ICON;
-        }
+        var glyphPath = kind === 'background'
+            ? (variant === 'live' ? QUICK_PICK_GLYPHS.live : QUICK_PICK_GLYPHS.photo)
+            : QUICK_PICK_GLYPHS[kind];
         tile.style.background = glassBg(quickPickColor({ type: 'background', mode: variant }));
-        tile.innerHTML = graphic;
+        if (kind === 'background' && variant === 'off') tile.innerHTML = BG_OFF_ICON;
+        else if (glyphPath) appendQuickGlyph(tile, glyphPath, 'quick-menu-glyph');
+        else tile.innerHTML = icons[kind] || icons.app;
         if (imageUrl) {
             var img = el('img', 'quick-menu-thumb');
             img.alt = '';

@@ -127,29 +127,55 @@
                             UI.toast('No icons found');
                             return;
                         }
-                        var loading = icons.map(function (icon) {
-                            return window.IconProvider.fetchSvg(icon).then(function (custom) {
-                                return { icon: icon, custom: custom };
-                            }, function () { return null; });
-                        });
-                        UI.busy(Promise.all(loading)).then(function (loaded) {
-                            loaded = loaded.filter(Boolean);
-                            if (!loaded.length) {
-                                UI.toast('Could not load icon previews');
-                                return;
+                        var previewTimer = null;
+                        var previewToken = 0;
+                        var choices = icons.map(function (icon) {
+                            var choice = { custom: null, request: null, preview: iconPreview(null) };
+                            function load() {
+                                if (choice.custom) return Promise.resolve(choice.custom);
+                                if (choice.request) return choice.request;
+                                choice.request = window.IconProvider.fetchSvg(icon).then(function (custom) {
+                                    choice.custom = custom;
+                                    choice.request = null;
+                                    return custom;
+                                }, function (e) {
+                                    choice.request = null;
+                                    throw e;
+                                });
+                                return choice.request;
                             }
-                            sub('Choose icon', loaded.map(function (entry) {
-                                return {
-                                    label: entry.icon.name,
-                                    value: entry.icon.prefix,
-                                    icon: iconPreview(entry.custom),
-                                    run: function () {
-                                        set(function (t) { t.customIcon = entry.custom; });
+                            function paintPreview(custom) {
+                                choice.preview.innerHTML = '';
+                                var svg = window.IconProvider.element(custom);
+                                if (svg) choice.preview.appendChild(svg);
+                            }
+                            return {
+                                label: icon.name,
+                                value: icon.prefix,
+                                icon: choice.preview,
+                                focus: function () {
+                                    var token = ++previewToken;
+                                    if (previewTimer) clearTimeout(previewTimer);
+                                    previewTimer = setTimeout(function () {
+                                        load().then(function (custom) {
+                                            if (token === previewToken) paintPreview(custom);
+                                        }, function () { /* Keep the preview blank; selection can retry. */ });
+                                    }, 250);
+                                },
+                                run: function () {
+                                    if (previewTimer) clearTimeout(previewTimer);
+                                    previewToken++;
+                                    UI.busy(load()).then(function (custom) {
+                                        set(function (t) { t.customIcon = custom; });
                                         reopen();
-                                    }
-                                };
-                            }));
+                                    }, function () {
+                                        UI.toast('Could not load icon');
+                                        reopen();
+                                    });
+                                }
+                            };
                         });
+                        sub('Choose icon', choices);
                     }, function () { UI.toast('Icon search unavailable'); });
                 }, { maxLength: 40, title: 'Search external logos' });
             }
