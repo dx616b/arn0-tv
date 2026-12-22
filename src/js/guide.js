@@ -142,8 +142,8 @@
             text: function (c) {
                 return c.already
                     ? 'The lower shelf is already Quick picks. Hold ▲ and open Home & Appearance → Lower shelf to see the choices ' +
-                        '(Consoles, Quick picks, Hidden), then go back to Home.'
-                    : 'Hold ▲, then Home & Appearance → Lower shelf, and choose Quick picks. It swaps the Consoles shelf for shortcuts you pick yourself.';
+                        '(' + (window.Home && Home.shelfLabel ? Home.shelfLabel() : 'Devices') + ', Quick picks, Hidden), then go back to Home.'
+                    : 'Hold ▲, then Home & Appearance → Lower shelf, and choose Quick picks. It swaps the ' + (window.Home && Home.shelfLabel ? Home.shelfLabel() : 'Devices') + ' shelf for shortcuts you pick yourself.';
             },
             keys: [['Hold ▲', 'Settings']],
             needsHome: true,

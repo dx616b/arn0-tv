@@ -121,16 +121,8 @@
             .replace(/hsl\(([^)]+)\)/g, function (_, body) { return 'hsla(' + body + ',' + alpha + ')'; });
     }
 
-    // Shared "no background" glyph for the Background → Off Quick pick (Home tile and the
-    // Add-shortcut menu's mini preview) — a crossed-out picture frame reads as "no wallpaper
-    // image", which is what Off actually means here (not the TV/screen itself turning off).
-    var BG_OFF_ICON = '<svg class="quick-off-icon" viewBox="0 0 24 24" fill="none">' +
-        '<rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/>' +
-        '<circle cx="8.5" cy="9.5" r="1.4" fill="currentColor"/>' +
-        '<path d="M4 16l4.5-5 3.5 4 2.5-2.8 3.8 4.6" stroke="currentColor" stroke-width="1.8" ' +
-            'stroke-linecap="round" stroke-linejoin="round"/>' +
-        '<path d="M2.5 2.5l19 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
-        '</svg>';
+    // Shared Pepicons Print "photo off" glyph for both Background → Off previews.
+    var BG_OFF_ICON = '<img class="quick-glyph quick-off-glyph" src="img/quickpick/photo-off.svg" alt="">';
 
 
     var ICON_PX = 192;
@@ -379,8 +371,9 @@
         }
     }
 
-    function tileFace(item, deferIcon) {
+    function tileFace(item, deferIcon, markOptions) {
         var tile = el('div', 'tile');
+        markOptions = markOptions || { pad: true, home: true };
         if (item && item.id === 'OdaTVApp00.Launcher') tile.classList.add('tile-oda-icon');
         if (item.brand) {
             tile.style.background = glassBg(item.brand.bg);
@@ -389,7 +382,7 @@
                 word.style.color = item.brand.fg;
                 tile.appendChild(word);
             } else {
-                tile.appendChild(markEl(item.brand, { pad: true, home: true }));
+                tile.appendChild(markEl(item.brand, markOptions));
             }
         } else {
             tile.style.background = glassBg('hsl(' + hue(item.label) + ',32%,28%)');
@@ -406,9 +399,9 @@
         return tile;
     }
 
-    function appTile(item, deferIcon) {
+    function appTile(item, deferIcon, markOptions) {
         var wrap = el('div', 'app');
-        var face = tileFace(item, deferIcon);
+        var face = tileFace(item, deferIcon, markOptions);
         wrap.appendChild(face);
         if (face._loadIcon) {
             wrap._loadIcon = face._loadIcon;
@@ -428,13 +421,14 @@
         var base = key ? findBrand(key) : null;
         return {
             label: (drive && drive.name) || 'USB',
+            hideName: !!saved.hideName,
             brand: base ? Object.assign({}, base, { bg: consoleTileBg(saved, base.bg) }) : null
         };
     }
 
     function usbSlotItem(port, extra) {
         var slot = usbSlot(port, extra && extra.drive);
-        return Object.assign({ kind: 'usb', id: 'arn0:usb:' + port, label: slot.label, brand: slot.brand }, extra);
+        return Object.assign({ kind: 'usb', id: 'arn0:usb:' + port, label: slot.label, brand: slot.brand, hideName: slot.hideName }, extra);
     }
 
     // Drives get a tile automatically unless the shelf being shown already has a shortcut for their port.
@@ -475,7 +469,7 @@
     function usbTile(item, port) {
         var drive = item.drive || (window.USB && USB.drive(port));
         var tile = consoleStyleEntryTile(item, drive
-            ? (drive.size ? 'Connected · ' + drive.size : 'Connected') : 'Not plugged in', !!drive);
+            ? (drive.size || 'USB') : 'Not plugged in', !!drive);
         if (!drive) tile.classList.add('usb-off');
         return tile;
     }
@@ -512,12 +506,12 @@
         var list = inputs().slice();
         var label = usbSlot(port).label;
         if (list.some(function (input) { return input.usb === port; })) {
-            UI.toast(label + ' is already in the Consoles row');
+            UI.toast(label + ' is already in the ' + shelfLabel() + ' row');
             return;
         }
         list.push({ app: true, usb: port, id: 'arn0:usb:' + port });
         setInputs(list);
-        UI.toast('Added ' + label + ' to the Consoles row');
+        UI.toast('Added ' + label + ' to the ' + shelfLabel() + ' row');
         if (window.Sound) Sound.play('ok');
     }
 
@@ -565,7 +559,7 @@
         if (item.type === 'playlist') return 'Playlist · ' + (item.label || 'Playlist');
         if (item.type === 'navidrome-random') return 'Navidrome · Random tracks';
         if (item.type === 'live-provider') return 'Live photos · ' + liveProviderShortName(item.provider);
-        if (item.type === 'console') return 'Console · ' + (item.label || 'HDMI ' + item.hdmi);
+        if (item.type === 'console') return shelfNoun() + ' · ' + (item.label || 'HDMI ' + item.hdmi);
         if (item.type === 'background') {
             return 'Background · ' + ({ photo: 'Photo', live: 'Live', off: 'Off' }[item.mode] || item.label || '');
         }
@@ -591,7 +585,8 @@
         }
         if (item.type === 'screensaver') return '';
         if (item.type === 'samsung-home') return '';
-        if (item.type === 'tvsettings' || item.type === 'usb') return '';
+        if (item.type === 'usb') return 'USB';
+        if (item.type === 'tvsettings') return '';
         return 'SHORTCUT';
     }
 
@@ -630,6 +625,27 @@
         }] })[0] || null;
     }
 
+    var QUICK_PICK_GLYPHS = {
+        radio: 'img/quickpick/radio.svg',
+        'radio-list': 'img/quickpick/radio.svg',
+        soma: 'img/quickpick/radio.svg',
+        playlist: 'img/quickpick/music-note-double.svg',
+        'navidrome-random': 'img/quickpick/shuffle.svg',
+        photo: 'img/quickpick/photo.svg',
+        live: 'img/quickpick/cloud.svg',
+        screensaver: 'img/quickpick/moon.svg',
+        'samsung-home': 'img/tiles/samsunghome.svg'
+    };
+
+    function appendQuickGlyph(target, path, className) {
+        if (!path) return;
+        var img = el('img', className || 'quick-glyph');
+        img.alt = '';
+        img.src = path;
+        img.onerror = function () { img.classList.add('hidden'); };
+        target.appendChild(img);
+    }
+
     function quickPickTile(item, index) {
         var wrap = el('div', 'quick-item');
         var face;
@@ -644,12 +660,14 @@
                     iconPath: ''
                 };
             }
-            face = tileFace(appItem);
+            face = tileFace(appItem, false, { pad: true, home: false });
         } else if (item.type === 'console') {
             var brand = findBrand(item.brand || '') || { bg: '#2a2f3a', fg: '#fff', mark: null };
             face = el('div', 'tile quick-tile quick-tile-console');
             face.style.background = glassBg(consoleTileBg(item, brand.bg), 0.62);
-            if (brand.mark) face.appendChild(markEl(brand, { pad: true }));
+            var customConsoleIcon = customIconElement(item.customIcon);
+            if (customConsoleIcon) face.appendChild(customConsoleIcon);
+            else if (brand.mark) face.appendChild(markEl(brand, { pad: true }));
             else if (brand.text) {
                 var consoleWord = el('div', 'wordmark', brand.text);
                 consoleWord.style.color = brand.fg || '#fff';
@@ -674,26 +692,15 @@
             if (item.type === 'usb' && !usbPresent(item.usb)) wrap.classList.add('usb-off');
         } else {
             face = el('div', 'tile quick-tile quick-tile-' + item.type);
-            var somaIcon = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13a1 1 0 0 1 1-1c6.1 0 11 4.9 11 11a1 1 0 1 1-2 0c0-5-4-9-9-9a1 1 0 0 1-1-1z"/><path d="M3 8a1 1 0 0 1 1-1c8.8 0 16 7.2 16 16a1 1 0 1 1-2 0C18 15.6 11.4 9 3 9H3a1 1 0 0 1 0-1z"/><circle cx="4" cy="20" r="2"/></svg>';
-            var icons = {
-                radio: somaIcon,
-                'radio-list': somaIcon,
-                soma: somaIcon,
-                playlist: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h9v1.8H3zm0 4h9v1.8H3zm0 4h7v1.8H3zm13-7.5 5-1v8.2a1.6 1.6 0 1 1-1.4-1.6V7l-2 .4v5.3a1.6 1.6 0 1 1-1.4-1.6V5.5z"/></svg>',
-                'navidrome-random': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h9v1.8H3zm0 4h9v1.8H3zm0 4h7v1.8H3zm13-7.5 5-1v8.2a1.6 1.6 0 1 1-1.4-1.6V7l-2 .4v5.3a1.6 1.6 0 1 1-1.4-1.6V5.5z"/></svg>',
-                background: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5H3v14h18zM5 7h14v10H5zm2 8 3.2-4 2.4 3 1.8-2 2.6 3z"/><circle cx="9" cy="10" r="1.2"/></svg>',
-                'live-provider': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5H3v14h18zM5 7h14v10H5zm2 8 3.2-4 2.4 3 1.8-2 2.6 3z"/><circle cx="9" cy="10" r="1.2"/><path d="M17.5 3.5a3 3 0 0 0-2.9 2.4A2.2 2.2 0 0 0 15.2 10h4.5a1.8 1.8 0 0 0 .1-3.6 2.5 2.5 0 0 0-2.3-2.9z"/></svg>',
-                screensaver: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 3.1a9 9 0 1 0 7.7 13.6A7.4 7.4 0 0 1 13.2 3.1z"/></svg>',
-                'samsung-home': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5 3 10v10.5h6v-6h6v6h6V10z"/></svg>'
-            };
-            var graphic = icons[item.type] || icons.background;
-            if (item.type === 'background' && item.mode === 'live') {
-                graphic = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18h12a4 4 0 0 0 .4-8A6.5 6.5 0 0 0 6 9a4.5 4.5 0 0 0 0 9z"/><path d="M10 12v4l3-2z"/></svg>';
-            } else if (item.type === 'background' && item.mode === 'off') {
-                graphic = BG_OFF_ICON;
-            }
             face.style.background = glassBg(quickPickColor(item));
-            face.innerHTML = graphic;
+            if (item.type === 'background' && item.mode === 'off') {
+                face.innerHTML = BG_OFF_ICON;
+            } else {
+                var glyphPath = item.type === 'background'
+                    ? QUICK_PICK_GLYPHS[item.mode === 'live' ? 'live' : 'photo']
+                    : QUICK_PICK_GLYPHS[item.type];
+                appendQuickGlyph(face, glyphPath || QUICK_PICK_GLYPHS.photo);
+            }
             var image = '';
             if (item.type === 'background' && (item.mode === 'photo' || item.mode === 'live')) {
                 var preview = item.mode === 'live' ? liveBackgroundPreview() : localBackgroundPreview();
@@ -726,7 +733,16 @@
         }
         face.classList.add('quick-tile');
         var badgeText = quickPickBadge(item);
-        if (badgeText) face.appendChild(el('span', 'quick-home-badge', badgeText));
+        if (badgeText) {
+            var badge = el('span', 'quick-home-badge', badgeText);
+            if (item.type === 'console' || item.type === 'usb') {
+                var statusDot = el('span', 'dot');
+                statusDot.classList.toggle('on', item.type === 'usb' ? usbPresent(item.usb) : state.hdmi[item.hdmi] === true);
+                badge.insertBefore(statusDot, badge.firstChild);
+                wrap._dot = statusDot;
+            }
+            face.appendChild(badge);
+        }
         wrap.appendChild(face);
         var labelText = quickPickLabel(item);
         if (labelText) {
@@ -788,7 +804,7 @@
             var face = el('div', 'tile all-tile add-tile');
             face.innerHTML = plus;
             app.appendChild(face);
-            app.appendChild(el('div', 'label', 'Add console'));
+            app.appendChild(el('div', 'label', 'Add ' + shelfNoun().toLowerCase()));
             app._item = { kind: 'add-console' };
             return app;
         }
@@ -798,6 +814,10 @@
         wrap.appendChild(tile);
         wrap._item = { kind: 'add-console' };
         return wrap;
+    }
+
+    function customIconElement(icon) {
+        return window.IconProvider && window.IconProvider.element ? window.IconProvider.element(icon) : null;
     }
 
     function fillBrandLogo(logo, brand) {
@@ -827,9 +847,10 @@
         var portLabel = document.createTextNode(o.sub || '');
         if (o.dot) port.appendChild(dot);
         port.appendChild(portLabel);
-        meta.appendChild(port);
         tile.appendChild(meta);
+        if (o.hideName) tile.classList.add('no-name');
         wrap.appendChild(tile);
+        wrap.appendChild(port);
         wrap._dot = dot;
         wrap._portLabel = portLabel;
         wrap._name = name;
@@ -843,9 +864,14 @@
             label: input.label,
             sub: 'HDMI ' + input.hdmi,
             dot: true,
-            fillLogo: function (logo) { fillBrandLogo(logo, brand); }
+            hideName: !!input.hideName,
+            fillLogo: function (logo) {
+                var custom = customIconElement(input.customIcon);
+                if (custom) logo.appendChild(custom);
+                else fillBrandLogo(logo, brand);
+            }
         });
-        wrap._item = { kind: 'input', hdmi: input.hdmi, label: input.label, method: input.method };
+        wrap._item = { kind: 'input', hdmi: input.hdmi, label: input.label, method: input.method, customIcon: input.customIcon };
         return wrap;
     }
 
@@ -857,6 +883,7 @@
             label: item.label,
             sub: sub,
             dot: plugged != null,
+            hideName: !!item.hideName,
             fillLogo: function (logo) {
                 if (brand) {
                     fillBrandLogo(logo, brand);
@@ -964,6 +991,22 @@
         return Prefs.get().shelfLabelsVisible !== false;
     }
 
+    function shelfLabel() {
+        return Prefs.get().shelfLabel || 'Devices';
+    }
+
+    function shelfNoun() {
+        var l = shelfLabel();
+        return l.length > 3 && /[^s]s$/i.test(l) ? l.slice(0, -1) : l;
+    }
+
+    function setShelfLabel(label) {
+        label = String(label || '').trim().slice(0, 24).trim();
+        Prefs.get().shelfLabel = label || 'Devices';
+        Prefs.save();
+        renderHome();
+    }
+
     function setShelfLabelsVisible(visible) {
         Prefs.get().shelfLabelsVisible = !!visible;
         Prefs.save();
@@ -1020,6 +1063,8 @@
     function renderQuickPickManageList() {
         var list = $('quick-pick-manage-list');
         if (!list) return;
+        var head = document.querySelector('#console-manage h1');
+        if (head) head.textContent = shelfLabel();
         list.innerHTML = '';
         var addLi = el('li', 'setting-row setting-row-action');
         addLi.appendChild(el('span', 'setting-label', 'Add shortcut'));
@@ -1206,7 +1251,7 @@
         if (!list) return;
         list.innerHTML = '';
         var addLi = el('li', 'setting-row setting-row-action');
-        addLi.appendChild(el('span', 'setting-label', 'Add console'));
+        addLi.appendChild(el('span', 'setting-label', 'Add ' + shelfNoun().toLowerCase()));
         addLi._item = { kind: 'console-add' };
         list.appendChild(addLi);
         inputs().forEach(function (input, i) {
@@ -1617,7 +1662,7 @@
         section2.classList.toggle('quick-picks', mode === 'quick');
         var mixed = visible.some(function (input) { return input.app; });
         section2.querySelector('h2').textContent = mode === 'quick' ? 'Quick picks'
-            : (mixed ? 'Consoles & apps' : 'Consoles');
+            : (mixed ? shelfLabel() + ' & apps' : shelfLabel());
         applyMovingClass();
         applyInputStatus();
         syncAllShelfMore();
@@ -1897,7 +1942,7 @@
         }
         var item = items[idx];
         var name = (item && (item.label || item.name || item.title)) ||
-            (rearrange.kind === 'app' ? 'this app' : (rearrange.kind === 'quick' ? 'this shortcut' : 'this console'));
+            (rearrange.kind === 'app' ? 'this app' : (rearrange.kind === 'quick' ? 'this shortcut' : 'this ' + shelfNoun().toLowerCase()));
         var title = rearrange.kind === 'app'
             ? ('Remove ' + name + ' from Home?')
             : ('Remove ' + name + '?');
@@ -1941,10 +1986,10 @@
         var fromApps = rearrange.kind === 'app';
         var options = [];
         if (isConsole) {
-            options.push({ label: item.usb ? 'USB options' : 'Console options', kind: 'action', run: openConsoleOptions });
+            options.push({ label: item.usb ? 'USB options' : shelfNoun() + ' options', kind: 'action', run: openConsoleOptions });
         }
         if (!item.usb) options.push({
-            label: fromApps ? 'Move to Consoles row' : 'Move to Apps row',
+            label: fromApps ? 'Move to ' + shelfLabel() + ' row' : 'Move to Apps row',
             kind: 'action',
             run: moveToOtherRow
         });
@@ -1982,9 +2027,9 @@
         }
         Prefs.save();
         renderHome();
-        var where = fromApps ? 'Consoles row' : 'Apps row';
+        var where = fromApps ? shelfLabel() + ' row' : 'Apps row';
         UI.toast('Moved to ' + where + (fromApps && shelfMode() !== 'consoles'
-            ? ' (lower shelf is not set to Consoles)' : ''));
+            ? ' (lower shelf is not set to ' + shelfLabel() + ')' : ''));
         if (UI.refreshHints) UI.refreshHints();
         if (window.Sound) Sound.play('ok');
     }
@@ -1998,6 +2043,7 @@
         if (qitem && qitem.type === 'usb' && window.SettingsConsoles) {
             var usbIndex = rearrange.index;
             SettingsConsoles.openUsbMenu(qitem.usb, {
+                noName: true,
                 onChange: renderHome,
                 onRemove: function () {
                     rearrange.items.splice(usbIndex, 1);
@@ -2011,32 +2057,22 @@
         }
         if (!qitem || qitem.type !== 'console') return true;
         if (!window.SettingsConsoles || !SettingsConsoles.openMenu) return true;
-        var consoles = inputs();
-        var ci = consoles.findIndex(function (c) { return c.hdmi === qitem.hdmi; });
-        if (ci < 0) {
-            UI.toast('That console no longer exists');
-            return true;
-        }
+        // A Quick pick owns its own copy (name, logo, icon, port…); editing it never touches the Devices list.
         var quickIndex = rearrange.index;
-        SettingsConsoles.openMenu(ci, {
+        SettingsConsoles.openMenu(0, {
+            noHide: true,
+            noName: true,
+            getList: function () { return [rearrange.items[quickIndex]]; },
+            onRemove: function () {
+                rearrange.items.splice(quickIndex, 1);
+                rearrange.index = pickVisibleIndex(rearrange.items, quickIndex);
+                renderHome();
+                if (rearrange.index >= 0) focusRearrangeTile();
+                else if (UI.refreshHints) UI.refreshHints();
+            },
             apply: function (list) {
-                setInputs(list);
-                var updated = list[ci];
-                var items = rearrange.items;
-                if (updated) {
-                    items[quickIndex] = Object.assign({}, items[quickIndex], {
-                        hdmi: updated.hdmi,
-                        label: updated.label,
-                        brand: updated.brand,
-                        color: updated.color,
-                        method: updated.method
-                    });
-                    rearrange.index = quickIndex;
-                } else {
-                    // Removed from Options → Remove: the shortcut has nothing left to point at.
-                    items.splice(quickIndex, 1);
-                    rearrange.index = pickVisibleIndex(items, quickIndex);
-                }
+                rearrange.items[quickIndex] = Object.assign({}, rearrange.items[quickIndex], list[0]);
+                rearrange.index = quickIndex;
                 renderHome();
                 if (rearrange.index >= 0) focusRearrangeTile();
                 else if (UI.refreshHints) UI.refreshHints();
@@ -2091,19 +2127,15 @@
         var mini = el('div', 'mini');
         var tile = el('div', 'tile quick-menu-mini quick-menu-' + kind);
         var icons = {
-            app: '<svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg>',
-            radio: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-5.7 16l1.3-1.6A7 7 0 1 1 19 12h2a9 9 0 0 0-9-9zm-1 12v6l5-3z"/></svg>',
-            playlist: '<svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 5h12v2H4zm0 5h9v2H4zm14-1 4 3-4 3z"/></svg>',
-            background: '<svg viewBox="0 0 24 24"><path d="M21 19V5H3v14h18zM5 7h14v10H5zm2 8 3.2-4 2.4 3 1.8-2 2.6 3z"/><circle cx="9" cy="10" r="1.2"/></svg>'
+            app: '<svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg>'
         };
-        var graphic = icons[kind] || icons.background;
-        if (kind === 'background' && variant === 'live') {
-            graphic = '<svg viewBox="0 0 24 24"><path d="M6 18h12a4 4 0 0 0 .4-8A6.5 6.5 0 0 0 6 9a4.5 4.5 0 0 0 0 9zm0-2a2.5 2.5 0 0 1 .2-5 4.5 4.5 0 0 1 8.7-.7 2 2 0 0 1 2.7 2.2 2 2 0 0 1 .4 3.5z"/><path d="M10 12v4l3-2z"/></svg>';
-        } else if (kind === 'background' && variant === 'off') {
-            graphic = BG_OFF_ICON;
-        }
+        var glyphPath = kind === 'background'
+            ? (variant === 'live' ? QUICK_PICK_GLYPHS.live : QUICK_PICK_GLYPHS.photo)
+            : QUICK_PICK_GLYPHS[kind];
         tile.style.background = glassBg(quickPickColor({ type: 'background', mode: variant }));
-        tile.innerHTML = graphic;
+        if (kind === 'background' && variant === 'off') tile.innerHTML = BG_OFF_ICON;
+        else if (glyphPath) appendQuickGlyph(tile, glyphPath, 'quick-menu-glyph');
+        else tile.innerHTML = icons[kind] || icons.app;
         if (imageUrl) {
             var img = el('img', 'quick-menu-thumb');
             img.alt = '';
@@ -2130,7 +2162,7 @@
         }
         UI.menu('Add Quick pick', [
             { label: 'App', value: 'Browse', run: openQuickApps },
-            { label: 'Console', value: 'Browse', run: openQuickConsoles },
+            { label: shelfNoun(), value: 'Browse', run: openQuickConsoles },
             { label: 'Radio station', value: 'Browse', run: openQuickRadio },
             { label: 'Navidrome', value: 'Random tracks or playlist', run: openQuickNavidrome },
             { label: 'Background mode', value: 'Browse', run: openQuickBackground },
@@ -2149,51 +2181,61 @@
         ], { stayOpen: true });
     }
 
+    // A Quick pick owns its own copy, so a brand-new one is created here (never in the Devices list)
+    // and then opened in the options menu to customise logo, icon, colour, name and port.
+    function openQuickPickCustomize(hdmi) {
+        function indexOfPick() {
+            return quickPicks().findIndex(function (p) { return p.type === 'console' && p.hdmi === hdmi; });
+        }
+        if (!window.SettingsConsoles || !SettingsConsoles.openMenu || indexOfPick() < 0) return;
+        SettingsConsoles.openMenu(0, {
+            noHide: true,
+            noName: true,
+            getList: function () { return [quickPicks()[indexOfPick()]]; },
+            onRemove: function () {
+                setQuickPicks(quickPicks().filter(function (p) { return !(p.type === 'console' && p.hdmi === hdmi); }));
+            },
+            apply: function (list) {
+                var picks = quickPicks().slice();
+                var at = indexOfPick();
+                if (at < 0) return;
+                picks[at] = Object.assign({}, picks[at], list[0]);
+                hdmi = picks[at].hdmi;
+                setQuickPicks(picks);
+            }
+        });
+    }
+
+    // Lists every HDMI port; ports already in Quick picks are greyed out. Picking a free one adds it
+    // and opens its options so the user can set name, logo, icon, colour and so on.
     function openQuickConsoles() {
-        var list = inputs().filter(function (input) { return !input.hidden && !input.app; });
-        var rows = list.map(function (input) {
+        var added = {};
+        quickPicks().forEach(function (pick) { if (pick.type === 'console') added[pick.hdmi] = true; });
+        var ports = [1, 2, 3, 4];
+        inputs().forEach(function (input) {
+            if (input.hdmi != null && !input.app && !input.usb && ports.indexOf(input.hdmi) < 0) ports.push(input.hdmi);
+        });
+        ports.sort(function (x, y) { return x - y; });
+        var rows = ports.map(function (port) {
+            var taken = !!added[port];
             return {
-                label: input.label,
-                mini: miniInputTile(input),
+                label: 'HDMI ' + port,
+                value: taken ? 'Already added' : '',
+                dot: state.hdmi[port] === true,
+                disabled: taken,
                 run: function () {
-                    addQuickPick({
-                        type: 'console',
-                        hdmi: input.hdmi,
-                        label: input.label,
-                        brand: input.brand,
-                        color: input.color,
-                        method: input.method
-                    });
+                    if (taken) return;
+                    addQuickPick({ type: 'console', hdmi: port, label: 'HDMI ' + port, brand: 'hdmi' + port });
+                    openQuickPickCustomize(port);
                 }
             };
         });
-        rows.push({
-            label: 'Add new console…',
-            run: function () {
-                if (!window.SettingsConsoles || !SettingsConsoles.add) {
-                    UI.toast('Could not add a console here');
-                    return;
-                }
-                SettingsConsoles.add(function (index) {
-                    var created = inputs()[index];
-                    if (!created) return;
-                    addQuickPick({
-                        type: 'console',
-                        hdmi: created.hdmi,
-                        label: created.label,
-                        brand: created.brand,
-                        color: created.color,
-                        method: created.method
-                    });
-                });
-            }
-        });
-        quickActionMenu('Add console shortcut', rows, { onBack: quickPickerRoot });
+        quickActionMenu('Add ' + shelfNoun().toLowerCase() + ' shortcut', rows, { onBack: quickPickerRoot });
     }
 
     // The Consoles row takes consoles and apps alike.
     function openAddToConsoleRow() {
-        UI.menu('Add to Consoles row', [
+        UI.menu('Add to ' + shelfLabel() + ' row', [
             { label: 'Console', value: 'HDMI input', run: function () {
                 if (window.SettingsConsoles && SettingsConsoles.add) SettingsConsoles.add();
             } },
@@ -2495,14 +2537,16 @@
 
     function applyInputStatus() {
         UI.children($('inputs-row')).concat(UI.children($('apps-row'))).forEach(function (tile) {
+            if (tile._item && tile._item.kind === 'quick-pick' && tile._item.pick.type === 'console' && tile._dot) {
+                tile._dot.classList.toggle('on', state.hdmi[tile._item.pick.hdmi] === true);
+                return;
+            }
             if (!tile._item || tile._item.kind !== 'input') return;
             var on = state.hdmi[tile._item.hdmi] === true;
             if (tile._dot) tile._dot.classList.toggle('on', on);
             tile.classList.toggle('input-on', on);
             if (tile._portLabel) {
-                tile._portLabel.textContent = on
-                    ? ('Connected · HDMI ' + tile._item.hdmi)
-                    : ('HDMI ' + tile._item.hdmi);
+                tile._portLabel.textContent = 'HDMI ' + tile._item.hdmi;
             }
         });
     }
@@ -3668,6 +3712,9 @@
         setAppsVisible: setAppsVisible,
         shelfLabelsVisible: shelfLabelsVisible,
         setShelfLabelsVisible: setShelfLabelsVisible,
+        shelfLabel: shelfLabel,
+        shelfNoun: shelfNoun,
+        setShelfLabel: setShelfLabel,
         shelfMode: shelfMode,
         setShelfMode: setShelfMode,
         quickCols: quickCols,

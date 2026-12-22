@@ -12,6 +12,7 @@ test('new shelf preferences keep Consoles as the non-breaking default', function
     var prefs = ctx.Prefs.get();
     assert.equal(prefs.appsVisible, true);
     assert.equal(prefs.shelfLabelsVisible, true);
+    assert.equal(prefs.shelfLabel, 'Devices');
     assert.equal(prefs.shelfMode, 'consoles');
     assert.equal(prefs.quickRows, 1);
     assert.deepEqual(Array.from(prefs.quickPicks), []);
@@ -68,6 +69,16 @@ test('all new appearance and Home visibility preferences survive a reload', func
     assert.equal(prefs.appsVisible, false);
     assert.equal(prefs.shelfLabelsVisible, false);
     assert.equal(prefs.quickAllAppsPosition, 0);
+});
+
+test('custom shelf name is trimmed, bounded, and restored', function () {
+    var ctx = createLauncherSandbox({
+        prefs: { shelfLabel: '  My home theatre devices with a long name  ' }
+    });
+    assert.equal(ctx.Prefs.get().shelfLabel, 'My home theatre devices');
+
+    assert.match(homeSource, /function setShelfLabel\(label\)[\s\S]*slice\(0, 24\).trim\(\)/);
+    assert.match(homeSource, /shelfLabel: shelfLabel,[\s\S]*setShelfLabel: setShelfLabel/);
 });
 
 test('legacy and invalid Vetro settings migrate to safe central defaults', function () {

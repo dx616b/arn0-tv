@@ -54,6 +54,36 @@ createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     const path = decodeURIComponent(u.pathname);
 
+    if (path === '/api/icons/search') {
+        const query = u.searchParams.get('query') || '';
+        await proxyJson(res, 'https://api.iconify.design/search?query=' +
+            encodeURIComponent(query));
+        return;
+    }
+
+    if (path === '/api/icons/svg') {
+        const prefix = u.searchParams.get('prefix') || '';
+        const name = u.searchParams.get('name') || '';
+        if (!/^[\w-]+$/.test(prefix) || !/^[\w-]+$/.test(name)) {
+            res.writeHead(400).end();
+            return;
+        }
+        try {
+            const upstream = await fetch('https://api.iconify.design/' + encodeURIComponent(prefix) +
+                '/' + encodeURIComponent(name) + '.svg', { signal: AbortSignal.timeout(15000) });
+            const body = Buffer.from(await upstream.arrayBuffer());
+            res.writeHead(upstream.status, {
+                'Content-Type': 'image/svg+xml; charset=utf-8',
+                'Cache-Control': 'no-store'
+            });
+            res.end(body);
+        } catch (e) {
+            res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end(String(e && e.message ? e.message : e));
+        }
+        return;
+    }
+
     if (path === '/api/live/bing') {
         const idx = u.searchParams.get('idx') || '0';
         const n = u.searchParams.get('n') || '1';

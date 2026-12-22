@@ -67,6 +67,16 @@ test('Wallhaven: anime and people are excluded unless the topic explicitly asks 
     assert.ok(WALL.wallhavenSearchPath(1, '', 'custom:people').includes('categories=101'));
 });
 
+test('Wallhaven: games and video games are excluded unless the topic explicitly asks for them', function () {
+    const game = {
+        id: 'g1', path: 'https://w.wallhaven.cc/full/g/g1.jpg', category: 'general',
+        dimension_x: 1920, dimension_y: 1080, tags: [{ name: 'Video Games' }]
+    };
+    assert.equal(WALL.parseWallhavenImage(game, 'any'), null);
+    assert.notEqual(WALL.parseWallhavenImage(game, 'custom:games'), null);
+    assert.notEqual(WALL.parseWallhavenImage(game, 'custom:video games'), null);
+});
+
 test('Wallhaven: selected topics rotate as separate searches and custom topics persist', function () {
     try {
         ctx.window.LiveStores.setWallhavenTopics(['space', 'cars']);
@@ -129,6 +139,7 @@ test('Wallhaven queue filling rotates across selected topics and keeps each resu
     const calls = [];
     c.window.LiveCore.xhrGet = function (url) {
         calls.push(url);
+        if (/\/w\//.test(url)) return Promise.resolve({ data: { tags: [] } });
         const topic = new URL(url).searchParams.get('q');
         return Promise.resolve({
             data: [0, 1].map(function (i) {
@@ -147,7 +158,8 @@ test('Wallhaven queue filling rotates across selected topics and keeps each resu
     await c.window.LiveFill.fillSourceQueue('wallhaven', 4);
     const topics = Array.from(c.window.LivePool.sourceQueue('wallhaven').buf, entry => entry.whTopic).sort();
     assert.deepEqual(topics, ['custom:night sky', 'custom:night sky', 'custom:sports cars', 'custom:sports cars']);
-    assert.deepEqual(calls.map(url => new URL(url).searchParams.get('q')).sort(), ['night sky', 'sports cars']);
+    assert.deepEqual(calls.filter(url => new URL(url).searchParams.has('q'))
+        .map(url => new URL(url).searchParams.get('q')).sort(), ['night sky', 'sports cars']);
 });
 
 test('Wallhaven topic reset prevents an old in-flight fill from clobbering the new topic', async function () {
@@ -177,6 +189,9 @@ test('Wallhaven topic reset prevents an old in-flight fill from clobbering the n
     assert.equal(c.window.LivePool.sourceQueue('wallhaven').filling, newFill,
         'the stale fill must not clear the new fill handle');
     pending[1].resolve(result('space'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(pending.length, 3, 'the accepted search row is checked for excluded tags');
+    pending[2].resolve({ data: { tags: [] } });
     await newFill;
     await oldFill;
     assert.deepEqual(Array.from(c.window.LivePool.sourceQueue('wallhaven').buf, entry => entry.whTopic), ['space']);
@@ -315,6 +330,7 @@ test('Wallhaven: requests and tags results from multiple topics in rotation', as
     const calls = [];
     c.window.LiveCore.xhrGet = function (url) {
         calls.push(url);
+        if (/\/w\//.test(url)) return Promise.resolve({ data: { tags: [] } });
         const topic = new URL(url).searchParams.get('q');
         return Promise.resolve({
             data: [0, 1, 2].map(function (i) {
@@ -334,12 +350,37 @@ test('Wallhaven: requests and tags results from multiple topics in rotation', as
     const first = await W.fetchWallhavenPage();
     const second = await W.fetchWallhavenPage();
     const third = await W.fetchWallhavenPage();
-    assert.equal(new URL(calls[0]).searchParams.get('q'), 'nature');
-    assert.equal(new URL(calls[1]).searchParams.get('q'), 'space');
-    assert.equal(calls.length, 2, 'cached results from the first topic do not need another request');
+    const searchCalls = calls.filter(function (url) { return decodeURIComponent(url).includes('/search?'); });
+    assert.equal(new URL(searchCalls[0]).searchParams.get('q'), 'nature');
+    assert.equal(new URL(searchCalls[1]).searchParams.get('q'), 'space');
+    assert.equal(searchCalls.length, 2,
+        'cached results from the first topic do not need another search request');
     assert.equal(first.entries[0].whTopic, 'nature');
     assert.equal(second.entries[0].whTopic, 'space');
     assert.equal(third.entries[0].whTopic, 'nature');
+});
+
+test('Wallhaven: searches inspect detail tags and skip game pictures before rotation', async function () {
+    const c = createLauncherSandbox();
+    const calls = [];
+    c.window.LiveCore.xhrGet = function (url) {
+        calls.push(decodeURIComponent(url));
+        if (/\/w\/game1/.test(decodeURIComponent(url))) {
+            return Promise.resolve({ data: { tags: [{ name: 'Video Games' }] } });
+        }
+        if (/\/w\/scene1/.test(decodeURIComponent(url))) {
+            return Promise.resolve({ data: { tags: [{ name: 'Nature' }] } });
+        }
+        return Promise.resolve({ data: [
+            { id: 'game1', path: 'https://w.wallhaven.cc/full/g/game1.jpg', category: 'general', dimension_x: 1920, dimension_y: 1080 },
+            { id: 'scene1', path: 'https://w.wallhaven.cc/full/s/scene1.jpg', category: 'general', dimension_x: 1920, dimension_y: 1080 }
+        ], meta: { seed: 'abc123' } });
+    };
+    vm.runInContext(fs.readFileSync(path.join(root, 'src/js/live-source-wallhaven.js'), 'utf8'), c, { filename: 'live-source-wallhaven.js' });
+    const result = await c.window.LiveSources.wallhaven.fetchWallhavenPage();
+    assert.equal(result.entries[0].key, 'wallhaven:scene1');
+    assert.ok(calls.some(function (url) { return url.includes('/w/game1'); }));
+    assert.ok(calls.some(function (url) { return url.includes('/w/scene1'); }));
 });
 
 test('Unsplash: a position past a short collection falls back to its first page', async function () {
