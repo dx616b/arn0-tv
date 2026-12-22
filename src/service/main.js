@@ -20,7 +20,9 @@ var APP_ROLE = 'arn0plus';
 var APP_PACKAGE_ID = '';
 try {
     var appRoot = typeof __dirname === 'string' ? path.resolve(__dirname, '..') : '';
-    if (appRoot) APP_PACKAGE_ID = path.basename(appRoot);
+    var pkgMatch = /[\\/]apps[\\/]([^\\/]+)[\\/]/.exec(String(__dirname || '') + '/');
+    if (pkgMatch) APP_PACKAGE_ID = pkgMatch[1];
+    if (!APP_PACKAGE_ID && appRoot) APP_PACKAGE_ID = path.basename(appRoot);
     if (!APP_PACKAGE_ID && typeof process !== 'undefined' && process.env && process.env.AUL_ROOT_PATH) {
         APP_PACKAGE_ID = path.basename(process.env.AUL_ROOT_PATH);
     }
@@ -78,12 +80,40 @@ function allowedOrigin(origin) {
     return !origin || origin === 'null' || !/^https?:\/\//i.test(origin);
 }
 
+function probeExisting(port, done) {
+    var finished = false;
+    function finish(value) { if (!finished) { finished = true; done(value); } }
+    try {
+        var req = http.get({ host: '127.0.0.1', port: port, path: '/companion-info', timeout: 500,
+            headers: { Host: '127.0.0.1:' + port } }, function (res) {
+            var body = '';
+            res.on('data', function (c) { body += c; });
+            res.on('end', function () {
+                try {
+                    var info = JSON.parse(body);
+                    finish(!!(APP_PACKAGE_ID && APP_PACKAGE_ID !== 'wgt' && info &&
+                        info.role === APP_ROLE && info.packageId === APP_PACKAGE_ID));
+                } catch (e) { finish(false); }
+            });
+        });
+        req.on('timeout', function () { req.abort(); finish(false); });
+        req.on('error', function () { finish(false); });
+    } catch (e) { finish(false); }
+}
+
 function listenInRange(server, port) {
     function tryPort(candidate) {
         function failed(error) {
             server.removeListener('listening', ready);
             if (error && error.code === 'EADDRINUSE' && candidate < PORT_MAX) {
-                tryPort(candidate + 1);
+                // A companion from this same package is already serving: do not stack a second one.
+                probeExisting(candidate, function (same) {
+                    if (same) {
+                        console.log('Local companion already running on ' + candidate + '; exiting');
+                        process.exit(0);
+                    }
+                    tryPort(candidate + 1);
+                });
                 return;
             }
             console.error('Local companion could not bind:', error && error.message);
