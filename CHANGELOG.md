@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.10.0
+
+### Home
+- Device icons now use Iconify icons in a fixed icon box, with clearer naming for external devices and a per-device name toggle.
+- The device picker shows a status dot for each device.
+- Quick picks keep their own copies instead of sharing settings with the matching Home tile.
+- The clock lifts onto a second row when the layout needs the room.
+- Refined TV, TV Settings, Samsung Home, Live TV and other launcher icons.
+
+### Wallhaven
+- Game-tagged pictures stay out of Wallhaven sources unless the topic itself asks for games. If tag details cannot be fetched, unverified pictures stay out and the app retries after ten minutes.
+
+### Companion
+- Fix the companion stopping after a short while: the service now reports its real package ID instead of `wgt`, so each app finds its own companion.
+- A service start exits when a companion for the same app already runs, instead of taking another port and leaving stale listeners behind.
+
 ## 0.9.21
 
 ### Guided tour
