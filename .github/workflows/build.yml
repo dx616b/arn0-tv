@@ -104,18 +104,35 @@ jobs:
             dist/dev-logs-*.vplugin.sha256
           fail_on_unmatched_files: true
 
+      - name: Build release notes from the previous version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          PREV=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | { cat; echo "$TAG"; } | sort -Vu \
+            | grep -B1 -x "$TAG" | head -1)
+          [ "$PREV" = "$TAG" ] && PREV=""
+          echo "Previous tag: ${PREV:-none}"
+          {
+            echo 'Unsigned `.wgt` — install with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) → Custom WGT.'
+            echo
+            echo '**Dev logs Vetro Shard:** download `dev-logs-*.vplugin`, then install in Vetro via Developer mode → Install from file. It requires `exec` permission and only collects logs when you explicitly export them.'
+            echo
+            if [ -n "$PREV" ]; then
+              gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" -f tag_name="$TAG" -f previous_tag_name="$PREV" -q .body
+            fi
+          } > release-notes.md
+
       - name: Publish versioned release (tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ contains(github.ref_name, '-') }}
           make_latest: ${{ contains(github.ref_name, '-') && 'false' || 'true' }}
-          generate_release_notes: true
           overwrite_files: true
-          body: |
-            Unsigned `.wgt` — install with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) → Custom WGT.
-
-            **Dev logs Vetro Shard:** download `dev-logs-*.vplugin`, then install in Vetro via Developer mode → Install from file. It requires `exec` permission and only collects logs when you explicitly export them.
+          body_path: release-notes.md
           files: |
             dist/Arn0Plus-*.wgt
             dist/Arn0Plus-*.wgt.sha256
