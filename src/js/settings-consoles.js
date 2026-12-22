@@ -251,6 +251,7 @@
                 }
             }
         ];
+        if (opts.noName) options = options.filter(function (o) { return o.label !== 'Show name'; });
         if (opts.onRemove) options.push(removeOption(c, sub, reopen, opts.onRemove));
         options.push({ label: 'Cancel', kind: 'action' });
         UI.menu(c.label, options);
@@ -369,9 +370,10 @@
                     reopen();
                 }
             },
-            removeOption(c, sub, reopen, function () { edit(function (l) { l.splice(i, 1); }); }),
+            removeOption(c, sub, reopen, opts.onRemove || function () { edit(function (l) { l.splice(i, 1); }); }),
             { label: 'Cancel', kind: 'action' }
         ];
+        if (opts.noName) options = options.filter(function (o) { return o.label !== 'Show name'; });
         if (opts.noHide) {
             options = options.filter(function (o) {
                 return o.label !== 'Hide from Home' && o.label !== 'Show on Home';

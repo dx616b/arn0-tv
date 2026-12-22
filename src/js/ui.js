@@ -557,6 +557,7 @@
         for (i = menuStart; i < end; i++) {
             var o = menuOpts[i];
             var cls = o.checked ? 'checked' : '';
+            if (o.disabled) cls = (cls ? cls + ' ' : '') + 'menu-disabled';
             if (o.mini) cls = (cls ? cls + ' ' : '') + 'has-mini';
             // Settings-style rows: value set, or kind action/danger (Rename / Remove / …).
             var isSetting = o.value != null || o.kind === 'action' || o.kind === 'danger';
@@ -571,7 +572,12 @@
                 li.appendChild(el('span', 'menu-label', o.label));
             } else if (isSetting) {
                 if (o.icon) li.appendChild(o.icon);
-                li.appendChild(el('span', 'setting-label', o.label));
+                var labelEl = el('span', 'setting-label', o.label);
+                if (o.dot != null) {
+                    var statusDot = el('span', o.dot ? 'dot on' : 'dot');
+                    labelEl.insertBefore(statusDot, labelEl.firstChild);
+                }
+                li.appendChild(labelEl);
                 if (o.value) li.appendChild(el('span', 'setting-value', o.value));
                 if (!o.checked && o.kind !== 'action' && o.kind !== 'danger') {
                     li.appendChild(el('span', 'setting-chevron', '\u203A'));
@@ -734,6 +740,7 @@
                 return false;
             },
             activate: function (o) {
+                if (o.disabled) return;
                 if (o.keep || o.stayOpen) {
                     if (o.run) o.run();
                     return;

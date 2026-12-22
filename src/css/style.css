@@ -310,6 +310,12 @@ html.tiles-compact #home {
     --home-music-drop: 8px;
 }
 
+/* Two Home rows: lift clock and weather to make room. */
+html #home.home-apps-multi,
+html.tiles-compact #home.home-apps-multi {
+    --home-clock-visible-drop: -40px;
+}
+
 /* Hiding Apps uses the full drop, including in Compact. Offsets never accumulate.
    Resources and shelves stay put in either mode. */
 html #home.home-apps-hidden {
@@ -1221,6 +1227,13 @@ html.tiles-compact .quick-item .quick-tile-console .wordmark {
     font-weight: 500;
     line-height: 26px;
     color: var(--faint);
+}
+
+.quick-home-badge .dot {
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    vertical-align: 1px;
 }
 
 /* Centering a nowrap+ellipsis text node directly clips it asymmetrically (the browser
@@ -2761,6 +2774,8 @@ html.tiles-compact #home.home-apps-multi .input .tile.no-name .input-logo { padd
     flex-direction: column;
     gap: 0;
 }
+
+#menu-list li.menu-disabled { opacity: 0.4; }
 
 #menu-list li.menu-setting {
     display: flex;

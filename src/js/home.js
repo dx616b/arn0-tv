@@ -592,7 +592,8 @@
         }
         if (item.type === 'screensaver') return '';
         if (item.type === 'samsung-home') return '';
-        if (item.type === 'tvsettings' || item.type === 'usb') return '';
+        if (item.type === 'usb') return 'USB';
+        if (item.type === 'tvsettings') return '';
         return 'SHORTCUT';
     }
 
@@ -729,7 +730,16 @@
         }
         face.classList.add('quick-tile');
         var badgeText = quickPickBadge(item);
-        if (badgeText) face.appendChild(el('span', 'quick-home-badge', badgeText));
+        if (badgeText) {
+            var badge = el('span', 'quick-home-badge', badgeText);
+            if (item.type === 'console' || item.type === 'usb') {
+                var statusDot = el('span', 'dot');
+                statusDot.classList.toggle('on', item.type === 'usb' ? usbPresent(item.usb) : state.hdmi[item.hdmi] === true);
+                badge.insertBefore(statusDot, badge.firstChild);
+                wrap._dot = statusDot;
+            }
+            face.appendChild(badge);
+        }
         wrap.appendChild(face);
         var labelText = quickPickLabel(item);
         if (labelText) {
@@ -2030,6 +2040,7 @@
         if (qitem && qitem.type === 'usb' && window.SettingsConsoles) {
             var usbIndex = rearrange.index;
             SettingsConsoles.openUsbMenu(qitem.usb, {
+                noName: true,
                 onChange: renderHome,
                 onRemove: function () {
                     rearrange.items.splice(usbIndex, 1);
@@ -2043,32 +2054,22 @@
         }
         if (!qitem || qitem.type !== 'console') return true;
         if (!window.SettingsConsoles || !SettingsConsoles.openMenu) return true;
-        var consoles = inputs();
-        var ci = consoles.findIndex(function (c) { return c.hdmi === qitem.hdmi; });
-        if (ci < 0) {
-            UI.toast('That ' + shelfNoun().toLowerCase() + ' no longer exists');
-            return true;
-        }
+        // A Quick pick owns its own copy (name, logo, icon, port…); editing it never touches the Devices list.
         var quickIndex = rearrange.index;
-        SettingsConsoles.openMenu(ci, {
+        SettingsConsoles.openMenu(0, {
+            noHide: true,
+            noName: true,
+            getList: function () { return [rearrange.items[quickIndex]]; },
+            onRemove: function () {
+                rearrange.items.splice(quickIndex, 1);
+                rearrange.index = pickVisibleIndex(rearrange.items, quickIndex);
+                renderHome();
+                if (rearrange.index >= 0) focusRearrangeTile();
+                else if (UI.refreshHints) UI.refreshHints();
+            },
             apply: function (list) {
-                setInputs(list);
-                var updated = list[ci];
-                var items = rearrange.items;
-                if (updated) {
-                    items[quickIndex] = Object.assign({}, items[quickIndex], {
-                        hdmi: updated.hdmi,
-                        label: updated.label,
-                        brand: updated.brand,
-                        color: updated.color,
-                        method: updated.method
-                    });
-                    rearrange.index = quickIndex;
-                } else {
-                    // Removed from Options → Remove: the shortcut has nothing left to point at.
-                    items.splice(quickIndex, 1);
-                    rearrange.index = pickVisibleIndex(items, quickIndex);
-                }
+                rearrange.items[quickIndex] = Object.assign({}, rearrange.items[quickIndex], list[0]);
+                rearrange.index = quickIndex;
                 renderHome();
                 if (rearrange.index >= 0) focusRearrangeTile();
                 else if (UI.refreshHints) UI.refreshHints();
@@ -2181,44 +2182,54 @@
         ], { stayOpen: true });
     }
 
+    // A Quick pick owns its own copy, so a brand-new one is created here (never in the Devices list)
+    // and then opened in the options menu to customise logo, icon, colour, name and port.
+    function openQuickPickCustomize(hdmi) {
+        function indexOfPick() {
+            return quickPicks().findIndex(function (p) { return p.type === 'console' && p.hdmi === hdmi; });
+        }
+        if (!window.SettingsConsoles || !SettingsConsoles.openMenu || indexOfPick() < 0) return;
+        SettingsConsoles.openMenu(0, {
+            noHide: true,
+            noName: true,
+            getList: function () { return [quickPicks()[indexOfPick()]]; },
+            onRemove: function () {
+                setQuickPicks(quickPicks().filter(function (p) { return !(p.type === 'console' && p.hdmi === hdmi); }));
+            },
+            apply: function (list) {
+                var picks = quickPicks().slice();
+                var at = indexOfPick();
+                if (at < 0) return;
+                picks[at] = Object.assign({}, picks[at], list[0]);
+                hdmi = picks[at].hdmi;
+                setQuickPicks(picks);
+            }
+        });
+    }
+
+    // Lists every HDMI port; ports already in Quick picks are greyed out. Picking a free one adds it
+    // and opens its options so the user can set name, logo, icon, colour and so on.
     function openQuickConsoles() {
-        var list = inputs().filter(function (input) { return !input.hidden && !input.app; });
-        var rows = list.map(function (input) {
+        var added = {};
+        quickPicks().forEach(function (pick) { if (pick.type === 'console') added[pick.hdmi] = true; });
+        var ports = [1, 2, 3, 4];
+        inputs().forEach(function (input) {
+            if (input.hdmi != null && !input.app && !input.usb && ports.indexOf(input.hdmi) < 0) ports.push(input.hdmi);
+        });
+        ports.sort(function (x, y) { return x - y; });
+        var rows = ports.map(function (port) {
+            var taken = !!added[port];
             return {
-                label: input.label,
-                mini: miniInputTile(input),
+                label: 'HDMI ' + port,
+                value: taken ? 'Already added' : '',
+                dot: state.hdmi[port] === true,
+                disabled: taken,
                 run: function () {
-                    addQuickPick({
-                        type: 'console',
-                        hdmi: input.hdmi,
-                        label: input.label,
-                        brand: input.brand,
-                        color: input.color,
-                        method: input.method
-                    });
+                    if (taken) return;
+                    addQuickPick({ type: 'console', hdmi: port, label: 'HDMI ' + port, brand: 'hdmi' + port });
+                    openQuickPickCustomize(port);
                 }
             };
-        });
-        rows.push({
-            label: 'Add new ' + shelfNoun().toLowerCase() + '…',
-            run: function () {
-                if (!window.SettingsConsoles || !SettingsConsoles.add) {
-                    UI.toast('Could not add a ' + shelfNoun().toLowerCase() + ' here');
-                    return;
-                }
-                SettingsConsoles.add(function (index) {
-                    var created = inputs()[index];
-                    if (!created) return;
-                    addQuickPick({
-                        type: 'console',
-                        hdmi: created.hdmi,
-                        label: created.label,
-                        brand: created.brand,
-                        color: created.color,
-                        method: created.method
-                    });
-                });
-            }
         });
         quickActionMenu('Add ' + shelfNoun().toLowerCase() + ' shortcut', rows, { onBack: quickPickerRoot });
     }
@@ -2527,6 +2538,10 @@
 
     function applyInputStatus() {
         UI.children($('inputs-row')).concat(UI.children($('apps-row'))).forEach(function (tile) {
+            if (tile._item && tile._item.kind === 'quick-pick' && tile._item.pick.type === 'console' && tile._dot) {
+                tile._dot.classList.toggle('on', state.hdmi[tile._item.pick.hdmi] === true);
+                return;
+            }
             if (!tile._item || tile._item.kind !== 'input') return;
             var on = state.hdmi[tile._item.hdmi] === true;
             if (tile._dot) tile._dot.classList.toggle('on', on);
