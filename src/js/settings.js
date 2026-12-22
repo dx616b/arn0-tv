@@ -121,8 +121,16 @@
     }
 
     function shelfLabel() {
-        if (!window.Home) return 'Consoles';
-        return { consoles: 'Consoles', quick: 'Quick picks', hidden: 'Hidden' }[Home.shelfMode()] || 'Consoles';
+        if (!window.Home) return 'Devices';
+        return { consoles: Home.shelfLabel ? Home.shelfLabel() : 'Devices', quick: 'Quick picks', hidden: 'Hidden' }[Home.shelfMode()] || 'Devices';
+    }
+
+    function setShelfLabelMenu() {
+        var current = window.Home && Home.shelfLabel ? Home.shelfLabel() : 'Devices';
+        SettingsCore.rename(current, function (name) {
+            if (window.Home && Home.setShelfLabel) Home.setShelfLabel(name);
+            refreshHomeSettings();
+        }, { maxLength: 24, title: 'Shelf name' });
     }
 
     function refreshHomeSettings() {
@@ -136,7 +144,7 @@
             refreshHomeSettings();
         }
         UI.menu('Lower shelf', [
-            { label: 'Consoles', kind: 'action', checked: current === 'consoles', run: function () { choose('consoles'); } },
+            { label: Home.shelfLabel(), kind: 'action', checked: current === 'consoles', run: function () { choose('consoles'); } },
             { label: 'Quick picks', kind: 'action', checked: current === 'quick', run: function () { choose('quick'); } },
             { label: 'Hidden', kind: 'action', checked: current === 'hidden', run: function () { choose('hidden'); } }
         ]);
@@ -195,10 +203,11 @@
             { label: 'Apps row', value: appsRowLabel(), run: setAppsRowMenu },
             { label: 'Shelf labels', value: shelfLabelsLabel(), run: setShelfLabelsMenu },
             { label: 'Lower shelf', value: shelfLabel(), run: setShelfModeMenu },
+            { label: 'Shelf name', value: window.Home && Home.shelfLabel ? Home.shelfLabel() : 'Devices', run: setShelfLabelMenu },
             { label: 'Quick picks', value: quickCountLabel(), run: function () {
                 UI.show('quick-pick-manage');
             } },
-            { label: 'Consoles', value: consoleCountLabel(), run: function () {
+            { label: Home.shelfLabel(), value: consoleCountLabel(), run: function () {
                 UI.show('console-manage');
             } }
         ]
@@ -221,7 +230,7 @@
             .concat(SettingsAdvanced.entries());
         return entries.map(function (entry) {
             if (!entry.section && entry.label !== 'Top Home layout') {
-                entry.description = entry.description || HUB_DESCRIPTIONS[entry.label] ||
+                entry.description = entry.description || HUB_DESCRIPTIONS[entry.label === Home.shelfLabel() ? 'Consoles' : entry.label] ||
                     'Open to view or change this setting.';
             }
             return entry;
@@ -232,7 +241,8 @@
         'How Arn0+ works': 'Home, shortcuts, backgrounds, music, and controls.',
         'Apps row': 'Show or hide Home apps.',
         'Shelf labels': 'Show or hide shelf headings.',
-        'Lower shelf': 'Choose Consoles, Quick picks, or hide it.',
+        'Lower shelf': 'Choose Devices, Quick picks, or hide it.',
+        'Shelf name': 'Rename the Devices shelf shown on Home.',
         'Quick picks': 'Manage shortcuts on Home.',
         'Consoles': 'Manage HDMI and USB shortcuts.',
         'Clock': 'Set time, date, format, zone, and sync.',

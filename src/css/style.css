@@ -310,6 +310,12 @@ html.tiles-compact #home {
     --home-music-drop: 8px;
 }
 
+/* Two Home rows: lift clock and weather to make room. */
+html #home.home-apps-multi,
+html.tiles-compact #home.home-apps-multi {
+    --home-clock-visible-drop: -40px;
+}
+
 /* Hiding Apps uses the full drop, including in Compact. Offsets never accumulate.
    Resources and shelves stay put in either mode. */
 html #home.home-apps-hidden {
@@ -902,7 +908,6 @@ html.tiles-compact #home.home-apps-multi #apps-row.home-apps-grid .app .label {
     padding: 10px 16px 4px;
 }
 
-#home.home-apps-multi .input-logo .mark,
 #home.home-apps-multi .input-logo .wordmark {
     max-width: 132px;
     max-height: 104px;
@@ -922,7 +927,7 @@ html.tiles-compact #home.home-apps-multi #apps-row.home-apps-grid .app .label {
 
 #home.home-apps-multi .input .port {
     margin-top: 4px;
-    font-size: 15px;
+    font-size: 21px;
 }
 
 #home.home-apps-multi .dot {
@@ -946,7 +951,6 @@ html.tiles-compact #home.home-apps-multi .input-logo {
     padding: 8px 14px 2px;
 }
 
-html.tiles-compact #home.home-apps-multi .input-logo .mark,
 html.tiles-compact #home.home-apps-multi .input-logo .wordmark {
     max-width: 112px;
     max-height: 84px;
@@ -965,7 +969,7 @@ html.tiles-compact #home.home-apps-multi .input .name {
 }
 
 html.tiles-compact #home.home-apps-multi .input .port {
-    font-size: 14px;
+    font-size: 19px;
 }
 
 /* App tiles — five fit the same 1680px as three consoles (5×w + 4×36). */
@@ -1139,14 +1143,20 @@ html.tiles-compact #home.home-apps-multi .input .port {
     justify-content: center;
 }
 
-.quick-item .quick-tile svg {
+.quick-item .quick-tile svg,
+.quick-item .quick-tile .quick-glyph {
     width: 88px;
     height: 88px;
     color: rgba(255,255,255,0.94);
     flex: none;
 }
 
-.quick-item .quick-tile svg.quick-off-icon {
+.quick-item .quick-tile .quick-glyph {
+    object-fit: contain;
+}
+
+.quick-item .quick-tile svg.quick-off-icon,
+.quick-item .quick-tile .quick-off-glyph {
     width: 50px;
     height: 50px;
 }
@@ -1225,6 +1235,13 @@ html.tiles-compact .quick-item .quick-tile-console .wordmark {
     color: var(--faint);
 }
 
+.quick-home-badge .dot {
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    vertical-align: 1px;
+}
+
 /* Centering a nowrap+ellipsis text node directly clips it asymmetrically (the browser
    centers the full, untruncated text first, then cuts it — the visible remainder ends up
    shifted left of center). Constraining the inner span's own width to 100% sidesteps that:
@@ -1247,12 +1264,14 @@ html.tiles-compact .quick-item .quick-tile {
     border-radius: 16px;
 }
 
-html.tiles-compact .quick-item .quick-tile svg {
+html.tiles-compact .quick-item .quick-tile svg,
+html.tiles-compact .quick-item .quick-tile .quick-glyph {
     width: 70px;
     height: 70px;
 }
 
-html.tiles-compact .quick-item .quick-tile svg.quick-off-icon {
+html.tiles-compact .quick-item .quick-tile svg.quick-off-icon,
+html.tiles-compact .quick-item .quick-tile .quick-off-glyph {
     width: 42px;
     height: 42px;
 }
@@ -1328,24 +1347,39 @@ html.tiles-compact .quick-home-badge {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px 24px 6px;
+    padding: 14px 24px 2px;
     box-sizing: border-box;
 }
 
+/* Every device icon (brand mark or Iconify) is fitted into a square --icon-box. */
+.input-logo { --icon-box: 164px; }
+.tiles-compact .input-logo { --icon-box: 120px; }
+#home.home-apps-multi .input-logo { --icon-box: 116px; }
+html.tiles-compact #home.home-apps-multi .input-logo { --icon-box: 92px; }
+
 /* Kill app-tile absolute .mark / .wordmark so the glyph centres in the zone. */
-.input-logo .mark {
+.input-logo .mark,
+.input-logo .custom-mark {
     position: static;
     top: auto;
     left: auto;
     right: auto;
     bottom: auto;
-    width: 100%;
+    flex: none;
     height: 100%;
-    max-width: 196px;
-    max-height: 136px;
+    width: auto;
+    aspect-ratio: 1;
+    max-width: var(--icon-box);
+    max-height: var(--icon-box);
     margin: 0;
     object-fit: contain;
     object-position: center center;
+}
+
+.input-logo .custom-mark { color: #fff; }
+.input-logo .custom-mark-round {
+    max-width: calc(var(--icon-box) * 0.8);
+    max-height: calc(var(--icon-box) * 0.8);
 }
 
 .input-logo .wordmark {
@@ -1374,13 +1408,19 @@ html.tiles-compact .quick-home-badge {
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    padding: 8px 20px 16px;
+    padding: 4px 20px 6px;
     box-sizing: border-box;
     text-align: center;
 }
 
+.input .tile.no-name .meta { display: none; }
+.input .tile.no-name .input-logo,
+.tiles-compact .input .tile.no-name .input-logo,
+#home.home-apps-multi .input .tile.no-name .input-logo,
+html.tiles-compact #home.home-apps-multi .input .tile.no-name .input-logo { padding-top: 12px; padding-bottom: 12px; }
+
 .input .name {
-    font-size: 28px;
+    font-size: 24px;
     font-weight: 700;
     color: #fff;
     line-height: 1.15;
@@ -1393,11 +1433,11 @@ html.tiles-compact .quick-home-badge {
 }
 
 .input .port {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
-    margin-top: 5px;
-    font-size: 16px;
+    margin-top: 10px;
+    font-size: 24px;
     font-weight: 500;
     color: rgba(255, 255, 255, 0.52);
     letter-spacing: 0.01em;
@@ -1711,7 +1751,6 @@ html.tiles-compact .quick-home-badge {
     padding: 12px 18px 4px;
 }
 
-.tiles-compact .input-logo .mark,
 .tiles-compact .input-logo .wordmark {
     max-width: 152px;
     max-height: 108px;
@@ -1731,7 +1770,7 @@ html.tiles-compact .quick-home-badge {
 
 .tiles-compact .input .port {
     margin-top: 4px;
-    font-size: 14px;
+    font-size: 21px;
 }
 
 .tiles-compact .dot {
@@ -2604,7 +2643,9 @@ html.tiles-compact .quick-home-badge {
     justify-content: center;
 }
 
-.mini .tile.quick-menu-mini svg {
+.mini .tile.quick-menu-mini svg,
+.mini .tile.quick-menu-mini .quick-menu-glyph,
+.mini .tile.quick-menu-mini .quick-glyph {
     width: 30px;
     height: 30px;
     color: rgba(255,255,255,0.94);
@@ -2612,7 +2653,12 @@ html.tiles-compact .quick-home-badge {
     flex: none;
 }
 
-.mini .tile.quick-menu-mini svg.quick-off-icon {
+.mini .tile.quick-menu-mini .quick-menu-glyph {
+    object-fit: contain;
+}
+
+.mini .tile.quick-menu-mini svg.quick-off-icon,
+.mini .tile.quick-menu-mini .quick-off-glyph {
     width: 20px;
     height: 20px;
     fill: none;
@@ -2744,6 +2790,8 @@ html.tiles-compact .quick-home-badge {
     gap: 0;
 }
 
+#menu-list li.menu-disabled { opacity: 0.4; }
+
 #menu-list li.menu-setting {
     display: flex;
     align-items: center;
@@ -2760,6 +2808,24 @@ html.tiles-compact .quick-home-badge {
     text-align: left;
     color: var(--fg);
     box-sizing: border-box;
+}
+
+#menu-list li.menu-setting .menu-icon {
+    flex: none;
+    width: 52px;
+    height: 52px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+#menu-list li.menu-setting .menu-icon .custom-mark {
+    width: 34px;
+    height: 34px;
+    color: #fff;
+    fill: currentColor;
 }
 
 #menu-list li.menu-setting .setting-label {

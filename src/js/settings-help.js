@@ -17,14 +17,14 @@
                     'Apps row and an optional lower shelf.',
                 'Settings → Home & Appearance → Apps row hides or restores Apps. When hidden, Clock and Weather move down ' +
                     'while the lower shelf stays put. Shelf labels hides the shelf headings without moving either row.',
-                'Use Settings → Home & Appearance → Lower shelf to show Consoles, Quick picks, or no lower shelf.',
-                'Hold OK on an app, console, or Quick pick to pick it up. Use ◀▶ to move it, then OK or Back ' +
-                    'to place it. ▼ removes it from Home. ▲ moves an app or console to the other row; for consoles it ' +
-                    'also opens options such as rename, logo, HDMI port, and remove. The + tile on the Consoles row ' +
-                    'adds a console or an app, and Quick picks ends with an All apps tile.',
+                'Use Settings → Home & Appearance → Lower shelf to show {shelf}, Quick picks, or no lower shelf.',
+                'Hold OK on an app, external device, or Quick pick to pick it up. Use ◀▶ to move it, then OK or Back ' +
+                    'to place it. ▼ removes it from Home. ▲ moves an app or external device to the other row; for external devices it ' +
+                    'also opens options such as rename, logo, HDMI port, and remove. The + tile on the {shelf} row ' +
+                    'adds an external device or an app, and Quick picks ends with an All apps tile.',
                 'Removing an app from Home only removes its Home tile; it remains installed and available in ' +
-                    'All apps. Removing a console or Quick pick removes that shortcut. Consoles can be added ' +
-                    'again in Settings → Home & Appearance → Consoles; Quick picks can be added again from the + tile.',
+                    'All apps. Removing an external device or Quick pick removes that shortcut. External devices can be added ' +
+                    'again in Settings → Home & Appearance → {shelf}; Quick picks can be added again from the + tile.',
                 'Hold OK on an app in All apps to add it to Home instead of launching it. The last All apps tile opens ' +
                     'Show hidden apps; hold OK on an app there to keep it in All apps, or hold again to remove that choice. ' +
                     'These choices use exact app IDs, so versions stay separate and removed apps disappear on Refresh.'
@@ -33,14 +33,14 @@
         {
             title: 'Quick picks',
             body: [
-                'Quick picks is a shelf for shortcuts you choose. It can contain apps, consoles, radio ' +
+                'Quick picks is a shelf for shortcuts you choose. It can contain apps, external devices, radio ' +
                     'stations, playlists, or wallpaper actions.',
                 'Add a shortcut from the + tile on Home, or choose Settings → Home & Appearance → Quick picks → Add ' +
-                    'shortcut. Pick a shortcut type, then choose the app, station, playlist, console, or ' +
+                    'shortcut. Pick a shortcut type, then choose the app, station, playlist, external device, or ' +
                     'background action it should open.',
                 'Radio shortcuts can open a Radio Browser station, a SomaFM channel, or one of your custom URLs. ' +
                     '“Your list · all streams” steps through your custom URLs when you press Next.',
-                'Console shortcuts use a console already in Settings → Home & Appearance → Consoles, or let you add one ' +
+                'External device shortcuts use an external device already in Settings → Home & Appearance → {shelf}, or let you add one ' +
                     'without leaving the picker.',
                 'Wallpaper shortcuts can select Photo, Off, or a specific Live provider. A provider shortcut ' +
                     'shows a thumbnail after its first photo is cached.',
@@ -54,17 +54,19 @@
             ]
         },
         {
-            title: 'Consoles (HDMI)',
+            title: 'External devices (HDMI)',
             body: [
-                'Add a console from the + tile on the Consoles shelf or from Quick picks → Console → Add ' +
-                    'new console. Choose an HDMI port, a name, and a brand for its tile artwork.',
-                'Hold OK on a console tile, then press ▲ to open its options. You can change its HDMI port, ' +
+                'External devices are things plugged into your TV, such as a game console, streaming box, or USB drive. ' +
+                    'Add them to Home for one-click access. The shelf name ({shelf}) can be changed in Settings.',
+                'Add an external device from the + tile on the {shelf} shelf or from Quick picks → {device} → Add ' +
+                    'new device. Choose an HDMI port, a name, and a brand for its tile artwork.',
+                'Hold OK on an external device tile, then press ▲ to open its options. You can change its HDMI port, ' +
                     'logo, color, name, or what happens when you open it.',
                 'The Opens setting either switches the TV to that HDMI input or keeps you inside Arn0+. ' +
                     'In-app mode is useful for a media box you access through an app; Back returns to Home.',
-                'Console shortcuts can also live on the Quick picks shelf. Manage all consoles from ' +
-                    'Settings → Home & Appearance → Consoles, no matter which lower shelf is active.',
-                'In the console list, tap OK for options or hold OK and use ▲▼ to reorder. A console used as ' +
+                'External device shortcuts can also live on the Quick picks shelf. Manage all external devices from ' +
+                    'Settings → Home & Appearance → {shelf}, no matter which lower shelf is active.',
+                'In the external device list, tap OK for options or hold OK and use ▲▼ to reorder. An external device used as ' +
                     'a Quick pick has the same options menu.'
             ]
         },
@@ -180,8 +182,9 @@
         $('help-detail-title').textContent = topic.title;
         var body = $('help-detail-body');
         body.innerHTML = '';
+        var shelf = window.Home && Home.shelfLabel ? Home.shelfLabel() : 'Devices';
         topic.body.forEach(function (p) {
-            body.appendChild(el('p', 'help-detail-p', p));
+            body.appendChild(el('p', 'help-detail-p', p.replace(/\{shelf\}/g, shelf).replace(/\{device\}/g, window.Home && Home.shelfNoun ? Home.shelfNoun() : 'Device')));
         });
         body.scrollTop = 0;
         UI.show('help-detail');

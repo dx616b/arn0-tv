@@ -141,7 +141,8 @@
             usbSlots: {},               // { n: { label, brand, color } } look of USB slot n (Nth drive)
             appsVisible: true,          // Home: show the Apps row
             shelfLabelsVisible: true,   // Home: show Apps / lower-shelf headings
-            shelfMode: 'consoles',      // 'consoles' | 'quick' | 'hidden'; existing installs keep Consoles
+            shelfLabel: 'Devices',       // Visible name for the HDMI / USB lower shelf
+            shelfMode: 'consoles',      // 'consoles' | 'quick' | 'hidden'; internal value kept for compatibility
             quickRows: 1,                // legacy; rows are no longer forced, kept for old saves
             quickPicks: [],              // app / radio / playlist / background shortcut definitions
             quickAllAppsPosition: null,  // Quick picks: null means after the last shortcut
@@ -264,6 +265,9 @@
                 if (typeof saved.appsVisible === 'boolean') prefs.appsVisible = saved.appsVisible;
                 if (typeof saved.shelfLabelsVisible === 'boolean') {
                     prefs.shelfLabelsVisible = saved.shelfLabelsVisible;
+                }
+                if (typeof saved.shelfLabel === 'string') {
+                    prefs.shelfLabel = saved.shelfLabel.trim().slice(0, 24).trim() || 'Devices';
                 }
                 if (saved.shelfMode === 'consoles' || saved.shelfMode === 'quick' || saved.shelfMode === 'hidden') {
                     prefs.shelfMode = saved.shelfMode;
